@@ -1,0 +1,35 @@
+# ECHOBOUND Autonomous AI Studio - Pinned Project-Local Python Dependencies
+# Install target: S:\ECHO BOUND\.venv
+# Note: Only free, open-source packages with pinned exact versions for reproducibility.
+
+# GDScript linter, formatter, and parser (MIT)
+# Source: https://pypi.org/project/gdtoolkit/ | https://github.com/Scony/godot-gdscript-toolkit
+gdtoolkit==4.8.0
+
+# 3D mesh & GLB geometry inspection/validation (MIT)
+# Source: https://pypi.org/project/trimesh/ | https://github.com/mikedh/trimesh
+trimesh==5.2.5
+
+# glTF 2.0 / GLB JSON & binary structure validation (MIT)
+# Source: https://pypi.org/project/pygltflib/ | https://gitlab.com/dodgyville/pygltflib
+pygltflib==1.16.5
+
+# Image/texture validation and processing (MIT-CMU / HPND)
+# Source: https://pypi.org/project/pillow/ | https://python-pillow.org
+pillow==13.0.0
+
+# Numerical array utilities for mesh bounds and UV validation (BSD-3-Clause)
+# Source: https://pypi.org/project/numpy/ | https://numpy.org
+numpy==2.5.5
+
+# JSON Schema validation for MCP, hooks, and asset manifests (MIT)
+# Source: https://pypi.org/project/jsonschema/ | https://github.com/python-jsonschema/jsonschema
+jsonschema==4.26.0
+
+# YAML frontmatter validation for Antigravity skills and subagents (MIT)
+# Source: https://pypi.org/project/pyyaml/ | https://pyyaml.org
+pyyaml==6.0.5
+
+# Official Model Context Protocol Python SDK for stdio verification harnesses (MIT)
+# Source: https://pypi.org/project/mcp/ | https://github.com/modelcontextprotocol/python-sdk
+mcp==2.3.0

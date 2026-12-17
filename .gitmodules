@@ -1,0 +1,8 @@
+[submodule "EchoBoundGame/addons/character-controller"]
+	path = EchoBoundGame/addons/character-controller
+	url = https://github.com/expressobits/character-controller.git
+	ignore = dirty
+[submodule "EchoBoundGame/addons/csg_blockout"]
+	path = EchoBoundGame/addons/csg_blockout
+	url = https://github.com/qwqzhanqwq/Godot-CSG-Blockout.git
+	ignore = dirty

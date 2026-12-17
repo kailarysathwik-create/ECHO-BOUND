@@ -1,0 +1,45 @@
+[gd_resource type="BehaviorTree" format=3 uid="uid://d3h7npcwander1"]
+
+[ext_resource type="Script" path="res://ai/tasks/bt_pick_patrol_point.gd" id="1_pick"]
+[ext_resource type="Script" path="res://ai/tasks/bt_move_to_nav_point.gd" id="2_move"]
+
+[sub_resource type="BlackboardPlan" id="BlackboardPlan_npc"]
+var/speed/name = &"speed"
+var/speed/type = 3
+var/speed/value = 2.4
+var/speed/hint = 1
+var/speed/hint_string = "0.5,8.0,0.1"
+var/patrol_pos/name = &"patrol_pos"
+var/patrol_pos/type = 9
+var/patrol_pos/value = Vector3(0, 0, 0)
+var/patrol_pos/hint = 0
+var/patrol_pos/hint_string = ""
+
+[sub_resource type="BTRandomWait" id="BTRandomWait_idle"]
+min_duration = 0.8
+max_duration = 2.4
+
+[sub_resource type="BTAction" id="BTAction_pick"]
+script = ExtResource("1_pick")
+min_radius = 4.0
+max_radius = 16.0
+target_pos_var = &"patrol_pos"
+
+[sub_resource type="BTAction" id="BTAction_move"]
+script = ExtResource("2_move")
+target_pos_var = &"patrol_pos"
+speed_var = &"speed"
+arrival_tolerance = 0.85
+
+[sub_resource type="BTTimeLimit" id="BTTimeLimit_move"]
+children = [SubResource("BTAction_move")]
+time_limit = 8.0
+
+[sub_resource type="BTSequence" id="BTSequence_wander"]
+custom_name = "City Patrol Loop"
+children = [SubResource("BTRandomWait_idle"), SubResource("BTAction_pick"), SubResource("BTTimeLimit_move")]
+
+[resource]
+description = "LimboAI wander loop for Helios City NPCs using NavigationAgent3D."
+blackboard_plan = SubResource("BlackboardPlan_npc")
+root_task = SubResource("BTSequence_wander")

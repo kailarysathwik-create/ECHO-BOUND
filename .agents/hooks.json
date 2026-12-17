@@ -1,0 +1,17 @@
+{
+  "echobound-post-write-guard": {
+    "enabled": true,
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"S:\\ECHO BOUND\\.venv\\Scripts\\python.exe\" \"S:\\ECHO BOUND\\Tools\\hooks\\post_write_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,71 @@
+[gd_scene format=3 uid="uid://pause_menu_scene_id"]
+
+[ext_resource type="Script" path="res://ui/pause_menu.gd" id="1_pause"]
+
+[node name="PauseMenu" type="CanvasLayer"]
+process_mode = 3
+script = ExtResource("1_pause")
+
+[node name="ColorRect" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.72)
+
+[node name="VBoxContainer" type="VBoxContainer" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -150.0
+offset_top = -170.0
+offset_right = 150.0
+offset_bottom = 170.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 12
+
+[node name="BtnResume" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "RESUME"
+
+[node name="BtnRespawn" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "RESPAWN (R)"
+
+[node name="SensLabel" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+text = "Sensitivity: 1.00x"
+
+[node name="SensSlider" type="HSlider" parent="VBoxContainer"]
+layout_mode = 2
+min_value = 0.25
+max_value = 2.5
+step = 0.05
+value = 1.0
+
+[node name="FovLabel" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+text = "Base FOV: 75"
+
+[node name="FovSlider" type="HSlider" parent="VBoxContainer"]
+layout_mode = 2
+min_value = 65.0
+max_value = 100.0
+step = 1.0
+value = 75.0
+
+[node name="DebugCheck" type="CheckButton" parent="VBoxContainer"]
+layout_mode = 2
+button_pressed = true
+text = "Debug HUD & Rays (F3)"
+
+[node name="BtnQuit" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "QUIT TO MENU"

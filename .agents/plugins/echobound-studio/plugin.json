@@ -1,0 +1,12 @@
+{
+  "name": "echobound-studio",
+  "displayName": "ECHOBOUND Studio",
+  "version": "1.0.0",
+  "description": "Project-local autonomous Godot 4.6 MCP integration and studio automation for ECHOBOUND.",
+  "disabled": false,
+  "suggestedPrompts": [
+    "Validate the ECHOBOUND Godot project and run tests",
+    "Generate and validate a low-poly cel-shaded prop through the Asset Factory",
+    "Audit scene hierarchy and GDScript lint health in EchoBoundGame"
+  ]
+}

@@ -1,0 +1,34 @@
+ECHOBOUND - KAI MASTER ANIMATION LIST
+-------------------------------------
+Checklist of all animations required for a complete action-parkour character. 
+[x] means we already have it wired in the game.
+[ ] means we still need to download and wire it.
+
+--- 1. MOVEMENT ---
+[x] Idle
+[x] Walk
+[x] Sprint
+[x] Strafe Left (Walk & Sprint)
+[x] Strafe Right (Walk & Sprint)
+[x] Walk Backwards
+[x] Turn 90 Left
+[x] Turn 90 Right
+[ ] Crouch Idle
+[ ] Crouch Walk
+
+--- 2. AIR & PARKOUR ---
+[x] Jump Start
+[x] Falling Loop
+[x] Landing (Soft)
+[x] Sliding
+[x] Wall Run (Left & Right)
+[ ] Hard Landing Roll (To negate fall damage)
+[ ] Ledge Grab / Hang Idle
+[ ] Ledge Climb Up
+[ ] Vault (Over waist-high obstacle)
+
+--- 3. COMBAT & HEALTH ---
+[ ] Light Punch (Left / Right)
+[ ] Heavy Kick
+[ ] Hit Reaction / Flinch (Taking damage)
+[ ] Death (Ragdoll or animation)

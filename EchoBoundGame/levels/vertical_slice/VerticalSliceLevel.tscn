@@ -1,0 +1,60 @@
+[gd_scene format=3 uid="uid://d3a4b5c6"]
+
+[ext_resource type="PackedScene" uid="uid://cxab34r2" path="res://entities/player/Player.tscn" id="1_player"]
+[ext_resource type="Script" uid="uid://c28cw0fy6vcl3" path="res://levels/vertical_slice/city_generator.gd" id="2_citygen"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_dawn"]
+sky_top_color = Color(0.11, 0.14, 0.38, 1)
+sky_horizon_color = Color(0.98, 0.56, 0.30, 1)
+ground_bottom_color = Color(0.08, 0.07, 0.14, 1)
+ground_horizon_color = Color(0.88, 0.48, 0.26, 1)
+sun_angle_max = 12.0
+sun_curve = 0.04
+
+[sub_resource type="Sky" id="Sky_dawn"]
+sky_material = SubResource("ProceduralSkyMaterial_dawn")
+
+[sub_resource type="Environment" id="Environment_dawn"]
+background_mode = 2
+sky = SubResource("Sky_dawn")
+ambient_light_source = 3
+ambient_light_color = Color(0.45, 0.42, 0.64, 1)
+ambient_light_sky_contribution = 0.65
+ambient_light_energy = 0.75
+tonemap_mode = 3
+tonemap_white = 4.0
+glow_enabled = true
+glow_intensity = 0.45
+glow_bloom = 0.12
+glow_hdr_threshold = 1.15
+fog_enabled = true
+fog_light_color = Color(0.92, 0.60, 0.38, 1)
+fog_density = 0.0022
+fog_sky_affect = 0.45
+
+[node name="VerticalSliceLevel" type="Node3D" unique_id=656650425]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=220950166]
+environment = SubResource("Environment_dawn")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=856883968]
+transform = Transform3D(0.866025, 0.086824, -0.492404, 0, 0.984808, 0.173648, 0.5, -0.150384, 0.852868, 0, 50, 0)
+light_color = Color(1, 0.78, 0.55, 1)
+light_energy = 2.6
+light_indirect_energy = 0.7
+shadow_enabled = true
+shadow_bias = 0.025
+shadow_blur = 0.35
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 180.0
+
+[node name="FillLight" type="DirectionalLight3D" parent="." unique_id=1954155944]
+transform = Transform3D(-0.866, -0.25, -0.433, 0, 0.866, -0.5, 0.5, -0.433, -0.75, 0, 30, 0)
+light_color = Color(0.55, 0.62, 0.95, 1)
+light_energy = 0.45
+
+[node name="CityGenerator" type="Node3D" parent="." unique_id=1172242282]
+script = ExtResource("2_citygen")
+
+[node name="Player" parent="." unique_id=1819259982 instance=ExtResource("1_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 10.05, 20)

@@ -1,0 +1,47 @@
+# ECHOBOUND Studio & Godot 4.6 Git Ignore
+
+# Python virtual environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+
+# Node.js / MCP dependencies & external scratch installs
+Tools/mcp/node_modules/
+node_modules/
+Tools/mcp_external/
+Tools/external/
+
+# Godot 4.6 engine cache, shader caches & mono temp artifacts
+.godot/
+EchoBoundGame/.godot/
+.import/
+EchoBoundGame/.import/
+EchoBoundGame/mono_crash.*.json
+
+# Blender automatic backups & untitled scratch scenes
+*.blend1
+*.blend2
+1Untitled.blend*
+Untitled.blend*
+output.txt
+
+# Heavy reference / backup / generated media folders preserved on disk
+Backups/
+VIDs/
+AI_IMG/
+_references/
+
+# Temporary files, logs, caches & OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.temp
+*.log
+*.bak
+*.swp
+*.swo
+*~

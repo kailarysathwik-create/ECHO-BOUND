@@ -1,0 +1,153 @@
+[gd_scene format=3 uid="uid://cxab34r2"]
+
+[ext_resource type="Script" path="res://entities/player/player.gd" id="1_a"]
+[ext_resource type="Script" path="res://utils/state_machine.gd" id="2_b"]
+[ext_resource type="Script" path="res://entities/player/states/idle_state.gd" id="3_c"]
+[ext_resource type="Script" path="res://entities/player/states/walk_state.gd" id="4_d"]
+[ext_resource type="Script" path="res://entities/player/states/sprint_state.gd" id="5_e"]
+[ext_resource type="Script" path="res://entities/player/states/jump_state.gd" id="6_f"]
+[ext_resource type="Script" path="res://entities/player/states/fall_state.gd" id="7_g"]
+[ext_resource type="Script" path="res://entities/player/states/slide_state.gd" id="8_h"]
+[ext_resource type="Script" path="res://entities/player/states/wall_run_state.gd" id="9_i"]
+[ext_resource type="Script" path="res://components/health_component.gd" id="10_health"]
+[ext_resource type="Script" path="res://components/hurtbox_component.gd" id="11_hurtbox"]
+[ext_resource type="Script" path="res://components/hitbox_component.gd" id="12_hitbox"]
+[ext_resource type="PackedScene" uid="uid://bd3a4c5d6e7f8" path="res://ui/PlayerHUD.tscn" id="13_hud"]
+[ext_resource type="Script" path="res://entities/player/states/crouch_state.gd" id="14_crouch"]
+[ext_resource type="Script" path="res://entities/player/states/vertical_wall_run_state.gd" id="15_vwall"]
+[ext_resource type="Script" path="res://entities/player/states/vault_state.gd" id="16_vault"]
+[ext_resource type="Script" path="res://entities/player/ability_manager.gd" id="17_ability"]
+[ext_resource type="Script" path="res://entities/player/components/traversal_detector.gd" id="18_trav"]
+[ext_resource type="Script" path="res://entities/player/components/camera_rig.gd" id="19_camrig"]
+[ext_resource type="Script" path="res://entities/player/states/ledge_grab_state.gd" id="20_ledge"]
+[ext_resource type="Script" path="res://entities/player/components/movement_debug_visuals.gd" id="21_dbgvis"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_1"]
+radius = 0.35
+height = 1.8
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_sensor"]
+radius = 0.28
+
+[node name="Player" type="CharacterBody3D"]
+floor_stop_on_slope = true
+floor_max_angle = 0.802851
+floor_snap_length = 0.3
+script = ExtResource("1_a")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_1")
+
+[node name="Visuals" type="Node3D" parent="."]
+
+[node name="TraversalSensors" type="Node3D" parent="."]
+
+[node name="WallRayLeft" type="RayCast3D" parent="TraversalSensors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+target_position = Vector3(-0.9, 0, 0)
+collide_with_areas = false
+
+[node name="WallRayRight" type="RayCast3D" parent="TraversalSensors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+target_position = Vector3(0.9, 0, 0)
+collide_with_areas = false
+
+[node name="ForwardWallRay" type="RayCast3D" parent="TraversalSensors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+target_position = Vector3(0, 0, -0.85)
+collide_with_areas = false
+
+[node name="CeilingCast" type="ShapeCast3D" parent="TraversalSensors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+shape = SubResource("SphereShape3D_sensor")
+target_position = Vector3(0, 0.85, 0)
+collide_with_areas = false
+
+[node name="GroundShapeCast" type="ShapeCast3D" parent="TraversalSensors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+shape = SubResource("SphereShape3D_sensor")
+target_position = Vector3(0, -2.5, 0)
+collide_with_areas = false
+
+[node name="CameraPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraPivot"]
+transform = Transform3D(1, 0, 0, 0, 0.984808, 0.173648, 0, -0.173648, 0.984808, 0, 0, 0)
+spring_length = 2.8
+margin = 0.3
+
+[node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0.2, 0)
+current = true
+fov = 75.0
+
+[node name="StateMachine" type="Node" parent="." node_paths=PackedStringArray("initial_state")]
+script = ExtResource("2_b")
+initial_state = NodePath("Idle")
+
+[node name="Idle" type="Node" parent="StateMachine"]
+script = ExtResource("3_c")
+
+[node name="Walk" type="Node" parent="StateMachine"]
+script = ExtResource("4_d")
+
+[node name="Sprint" type="Node" parent="StateMachine"]
+script = ExtResource("5_e")
+
+[node name="Crouch" type="Node" parent="StateMachine"]
+script = ExtResource("14_crouch")
+
+[node name="Jump" type="Node" parent="StateMachine"]
+script = ExtResource("6_f")
+
+[node name="Fall" type="Node" parent="StateMachine"]
+script = ExtResource("7_g")
+
+[node name="Slide" type="Node" parent="StateMachine"]
+script = ExtResource("8_h")
+
+[node name="WallRun" type="Node" parent="StateMachine"]
+script = ExtResource("9_i")
+
+[node name="VerticalWallRun" type="Node" parent="StateMachine"]
+script = ExtResource("15_vwall")
+
+[node name="Vault" type="Node" parent="StateMachine"]
+script = ExtResource("16_vault")
+
+[node name="LedgeGrab" type="Node" parent="StateMachine"]
+script = ExtResource("20_ledge")
+
+[node name="AbilityManager" type="Node" parent="."]
+script = ExtResource("17_ability")
+
+[node name="TraversalDetector" type="Node" parent="."]
+script = ExtResource("18_trav")
+
+[node name="CameraRig" type="Node" parent="."]
+script = ExtResource("19_camrig")
+
+[node name="MovementDebugVisuals" type="MeshInstance3D" parent="."]
+script = ExtResource("21_dbgvis")
+
+[node name="HealthComponent" type="Node" parent="."]
+script = ExtResource("10_health")
+
+[node name="HurtboxComponent" type="Area3D" parent="." node_paths=PackedStringArray("health_component")]
+script = ExtResource("11_hurtbox")
+health_component = NodePath("../HealthComponent")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HurtboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_1")
+
+[node name="HitboxComponent" type="Area3D" parent="."]
+script = ExtResource("12_hitbox")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitboxComponent"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 1.0)
+shape = SubResource("CapsuleShape3D_1")
+
+[node name="PlayerHUD" parent="." instance=ExtResource("13_hud")]

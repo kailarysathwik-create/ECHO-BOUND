@@ -1,0 +1,10 @@
+{
+  "name": "echobound-mcp-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned project-local MCP servers for ECHOBOUND Autonomous AI Studio",
+  "license": "MIT",
+  "dependencies": {
+    "@tugcantopaloglu/godot-mcp": "3.4.0"
+  }
+}
