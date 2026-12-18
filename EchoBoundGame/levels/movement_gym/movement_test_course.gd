@@ -3,10 +3,11 @@ extends Node3D
 ## Dedicated cel-shaded low-poly Movement Test Course for TASK 01.
 ## Tests all 10 parkour mechanics without unrelated combat/city systems.
 
-const CEL_SHADER := preload("res://shaders/cel_shaded.gdshader")
+const CelLib := preload("res://materials/cel_material_library.gd")
 const SCIFI_CRATE_SCENE := preload("res://assets/props/scifi_crate/SciFiCrate.tscn")
 
 var _shared_cel_mat: ShaderMaterial
+var _parkour_cel_mat: ShaderMaterial
 var _box_cache: Dictionary = {}
 
 
@@ -19,16 +20,13 @@ func _ready() -> void:
 	_build_station_vault_crates()
 	_build_station_ledge_tower()
 	_build_station_wall_run_canyon()
+	_build_station_climb_tower()
+	_build_station_skydrop_rings()
 
 
 func _init_material() -> void:
-	_shared_cel_mat = ShaderMaterial.new()
-	_shared_cel_mat.shader = CEL_SHADER
-	_shared_cel_mat.set_shader_parameter("use_box_edge_lines", true)
-	_shared_cel_mat.set_shader_parameter("edge_thickness", 1.35)
-	_shared_cel_mat.set_shader_parameter("edge_strength", 0.55)
-	_shared_cel_mat.set_shader_parameter("rim_strength", 0.28)
-	_shared_cel_mat.set_shader_parameter("rim_color", Color(0.25, 0.88, 1.0))
+	_shared_cel_mat = CelLib.architecture()
+	_parkour_cel_mat = CelLib.parkour_surface()
 
 
 func _get_box(size: Vector3) -> BoxMesh:
@@ -56,7 +54,7 @@ func _add_block(
 	inst.mesh = _get_box(size)
 	inst.position = pos
 	inst.rotation_degrees = rot_deg
-	inst.material_override = _shared_cel_mat
+	inst.material_override = _parkour_cel_mat if wall_runnable else _shared_cel_mat
 
 	if with_col:
 		var body := StaticBody3D.new()
@@ -92,17 +90,26 @@ func _add_label(title: String, pos: Vector3, color: Color = Color(0.92, 0.96, 1.
 
 func _build_floor_and_borders() -> void:
 	_add_block(
-		"CourseFloor", Vector3(120.0, 1.0, 120.0),
-		Vector3(0.0, -0.5, -18.0), Color(0.24, 0.27, 0.34)
+		"CourseFloor", Vector3(160.0, 1.0, 170.0),
+		Vector3(0.0, -0.5, -35.0), Color(0.24, 0.27, 0.34)
 	)
 	_add_block(
 		"SpawnPad", Vector3(6.0, 0.06, 6.0),
 		Vector3(0.0, 0.03, 4.0), Color(0.14, 0.78, 0.92), self, 0.4, false
 	)
+	_add_block(
+		"EmoteDais", Vector3(4.5, 0.14, 4.5),
+		Vector3(7.5, 0.07, 4.0), Color(0.18, 0.85, 0.78), self, 0.35, true
+	)
 	_add_label(
-		"SPAWN | KAI VANCE PARKOUR TEST COURSE",
+		"SPAWN | SHIFT SPRINT | F AIR DASH | Q/E FLIPS | V SLOW-MO CAM | H CONTROLS SHEET",
 		Vector3(0.0, 3.1, 1.2),
 		Color(0.18, 0.90, 1.0)
+	)
+	_add_label(
+		"EMOTE STAGE (KEYS 1-5 | WAIT 3.5s FOR RELAXED IDLE)",
+		Vector3(7.5, 2.2, 4.0),
+		Color(0.45, 0.95, 0.88)
 	)
 
 
@@ -127,7 +134,7 @@ func _build_station_sprint_crouch() -> void:
 		"CrouchArchBeam", Vector3(5.4, 0.85, 1.6),
 		Vector3(0.0, 1.375, -12.0), Color(0.95, 0.62, 0.16), root
 	)
-	_add_label("1. SPRINT / CROUCH / SLIDE UNDER (0.95m)", Vector3(0.0, 2.8, -12.0))
+	_add_label("1. RUN / SLIDE (C) / STRAFE LOCK (TAB)", Vector3(0.0, 2.8, -12.0))
 
 
 func _build_station_jump_air() -> void:
@@ -151,7 +158,7 @@ func _build_station_jump_air() -> void:
 		"AirSteerPad", Vector3(4.0, 1.6, 4.0),
 		Vector3(19.0, 0.8, -24.5), Color(0.20, 0.88, 0.72), root, 0.35
 	)
-	_add_label("2. VARIABLE JUMP & AIR STEER", Vector3(14.0, 2.8, -6.0))
+	_add_label("2. SPRINT JUMP (SHIFT+SPACE) / F AIR DASH / Q-E FLIPS", Vector3(14.0, 2.8, -6.0))
 
 
 func _build_station_slide_slope() -> void:
@@ -192,25 +199,29 @@ func _build_station_vault_crates() -> void:
 	add_child(root)
 
 	_add_block(
-		"Hurdle1", Vector3(4.5, 0.85, 0.35),
-		Vector3(0.0, 0.425, -26.0), Color(0.14, 0.88, 1.0), root, 0.4
+		"Hurdle1", Vector3(4.5, 0.72, 0.34),
+		Vector3(0.0, 0.36, -26.0), Color(0.95, 0.72, 0.29), root, 0.3
 	)
 	_add_block(
-		"Hurdle2", Vector3(4.5, 1.05, 0.35),
-		Vector3(0.0, 0.525, -31.5), Color(0.14, 0.88, 1.0), root, 0.4
+		"Hurdle2", Vector3(4.5, 0.95, 0.34),
+		Vector3(0.0, 0.475, -31.5), Color(0.95, 0.72, 0.29), root, 0.3
+	)
+	_add_block(
+		"Hurdle3", Vector3(4.5, 1.12, 0.34),
+		Vector3(0.0, 0.56, -36.5), Color(0.95, 0.72, 0.29), root, 0.3
 	)
 	_add_block(
 		"MantleDeck", Vector3(5.0, 1.5, 4.0),
-		Vector3(0.0, 0.75, -42.5), Color(0.68, 0.72, 0.78), root
+		Vector3(0.0, 0.75, -43.5), Color(0.68, 0.72, 0.78), root
 	)
 
-	for cx: float in [-1.5, 1.5]:
+	for cx: float in [-3.4, 3.4]:
 		var crate := SCIFI_CRATE_SCENE.instantiate() as Node3D
 		if crate:
-			crate.position = Vector3(cx, 0.0, -37.0)
+			crate.position = Vector3(cx, 0.0, -39.5)
 			root.add_child(crate)
 
-	_add_label("4. OBSTACLE VAULT & CRATE MANTLE", Vector3(0.0, 2.5, -26.0))
+	_add_label("4. AMBER VAULTS, SIDE VAULTS & CRATE MANTLE", Vector3(0.0, 2.5, -26.0))
 
 
 func _build_station_ledge_tower() -> void:
@@ -234,7 +245,7 @@ func _build_station_ledge_tower() -> void:
 		"LedgeTrim2", Vector3(0.16, 0.16, 7.0),
 		Vector3(31.5, 2.38, -20.0), Color(0.12, 0.92, 1.0), root, 1.5, false
 	)
-	_add_label("5. LEDGE GRAB (SPACE/W CLIMB, C/S DROP, A/D SHIMMY)", Vector3(26.5, 3.3, -17.0))
+	_add_label("5. LEDGE MANTLE STAIRCASE (SPACE NEAR EDGE)", Vector3(26.5, 3.3, -17.0))
 
 
 func _build_station_wall_run_canyon() -> void:
@@ -243,24 +254,123 @@ func _build_station_wall_run_canyon() -> void:
 	add_child(root)
 
 	_add_block(
-		"CanyonLaunch", Vector3(4.0, 1.2, 4.0),
-		Vector3(-28.0, 0.6, -15.0), Color(0.55, 0.60, 0.68), root
+		"CanyonLaunch", Vector3(4.2, 1.2, 4.0),
+		Vector3(-28.6, 0.6, -14.5), Color(0.55, 0.60, 0.68), root
 	)
 	_add_block(
-		"DesignatedWallL", Vector3(0.5, 4.5, 11.0),
-		Vector3(-30.5, 2.5, -24.0), Color(1.0, 0.22, 0.26), root, 1.4, true, true
+		"DesignatedWallL", Vector3(0.5, 4.8, 13.0),
+		Vector3(-30.6, 2.5, -24.5), Color(0.48, 0.42, 0.66), root, 0.25, true, true
 	)
 	_add_block(
-		"DesignatedWallR", Vector3(0.5, 4.5, 11.0),
-		Vector3(-25.5, 3.0, -34.0), Color(1.0, 0.22, 0.26), root, 1.4, true, true
+		"DesignatedWallR", Vector3(0.5, 4.8, 14.0),
+		Vector3(-26.7, 2.8, -32.5), Color(0.48, 0.42, 0.66), root, 0.25, true, true
 	)
+	for si: int in range(8):
+		var z_off: float = -19.0 - float(si) * 1.5
+		_add_block(
+			"SeamL_%d" % si, Vector3(0.06, 4.2, 0.10),
+			Vector3(-30.32, 2.5, z_off), Color(0.18, 0.85, 0.78), root, 1.2, false
+		)
+		_add_block(
+			"SeamR_%d" % si, Vector3(0.06, 4.2, 0.10),
+			Vector3(-26.98, 2.8, z_off - 7.5), Color(0.18, 0.85, 0.78), root, 1.2, false
+		)
 	_add_block(
-		"CanyonLanding", Vector3(5.5, 2.4, 5.5),
-		Vector3(-28.0, 1.2, -44.0), Color(0.16, 0.88, 0.56), root, 0.35
+		"CanyonLanding", Vector3(5.6, 2.6, 5.5),
+		Vector3(-28.6, 1.3, -44.0), Color(0.16, 0.88, 0.56), root, 0.35
 	)
 	_add_block(
 		"NonRunnableWall", Vector3(0.5, 4.5, 10.0),
 		Vector3(-36.5, 2.25, -24.0), Color(0.30, 0.32, 0.36), root, 0.0, true, false
 	)
-	_add_label("6. DESIGNATED WALL-RUN CANYON", Vector3(-28.0, 5.2, -20.0), Color(1.0, 0.45, 0.35))
+	_add_label(
+		"6. PARALLEL WALL-RUN & WALL-LEAP CANYON (SPACE ACROSS)",
+		Vector3(-28.6, 5.4, -20.0),
+		Color(0.35, 0.96, 0.92)
+	)
 	_add_label("NON-RUNNABLE WALL (LAYER 1)", Vector3(-36.5, 5.0, -24.0), Color(0.75, 0.78, 0.82))
+
+
+func _build_station_climb_tower() -> void:
+	var root := Node3D.new()
+	root.name = "Station7_ClimbAndWallLeapBack"
+	add_child(root)
+
+	_add_block(
+		"ClimbApproachPad", Vector3(5.0, 0.12, 5.0),
+		Vector3(0.0, 0.06, -51.0), Color(0.18, 0.85, 0.78), root, 0.3, false
+	)
+	_add_block(
+		"ClimbTowerWall", Vector3(4.6, 9.2, 3.6),
+		Vector3(0.0, 4.6, -57.8), Color(0.48, 0.42, 0.66), root, 0.15, true
+	)
+	for ri: int in range(15):
+		_add_block(
+			"ClimbRung_%d" % ri, Vector3(4.4, 0.08, 0.10),
+			Vector3(0.0, 0.6 + float(ri) * 0.6, -55.94),
+			Color(0.18, 0.88, 0.82), root, 1.35, false
+		)
+	_add_block(
+		"WallLeapBackDeck", Vector3(5.0, 0.5, 4.0),
+		Vector3(0.0, 4.2, -50.2), Color(0.16, 0.85, 0.68), root, 0.35, true
+	)
+	_add_block(
+		"LeapDeckPillarL", Vector3(0.45, 4.0, 0.45),
+		Vector3(-2.1, 2.0, -48.6), Color(0.42, 0.44, 0.52), root, 0.0, true
+	)
+	_add_block(
+		"LeapDeckPillarR", Vector3(0.45, 4.0, 0.45),
+		Vector3(2.1, 2.0, -48.6), Color(0.42, 0.44, 0.52), root, 0.0, true
+	)
+	_add_label(
+		"7. VERTICAL WALL CLIMB (W+SPACE -> TOP MANTLE OR SPACE LEAP BACK)",
+		Vector3(0.0, 6.4, -55.2),
+		Color(0.4, 0.96, 0.92)
+	)
+
+
+func _build_station_skydrop_rings() -> void:
+	var root := Node3D.new()
+	root.name = "Station8_SkyDropAndBulletTime"
+	add_child(root)
+
+	_add_block(
+		"SkyBridge", Vector3(12.0, 0.5, 3.6),
+		Vector3(8.2, 8.95, -57.8), Color(0.48, 0.42, 0.66), root, 0.15, true
+	)
+	_add_block(
+		"SkyStepRamp", Vector3(4.0, 0.45, 4.8),
+		Vector3(16.0, 10.1, -57.8), Color(0.95, 0.72, 0.29),
+		root, 0.25, true, false, Vector3(0.0, 0.0, 22.0)
+	)
+	_add_block(
+		"SkyDropDeck", Vector3(7.0, 0.6, 7.0),
+		Vector3(20.5, 11.2, -57.8), Color(0.18, 0.85, 0.78), root, 0.35, true
+	)
+	_add_block(
+		"RollImpactZone", Vector3(12.0, 0.12, 12.0),
+		Vector3(20.5, 0.06, -71.0), Color(0.95, 0.72, 0.29), root, 0.45, true
+	)
+
+	var hoop_mesh := TorusMesh.new()
+	hoop_mesh.inner_radius = 2.0
+	hoop_mesh.outer_radius = 2.22
+	hoop_mesh.rings = 24
+	hoop_mesh.ring_segments = 8
+	for hi: int in range(2):
+		var hoop := MeshInstance3D.new()
+		hoop.name = "AerialTrickRing_%d" % hi
+		hoop.mesh = hoop_mesh
+		hoop.material_override = _shared_cel_mat
+		hoop.position = Vector3(20.5, 8.0 - float(hi) * 3.6, -65.5 - float(hi) * 4.2)
+		hoop.rotation_degrees = Vector3(68.0, 0.0, 0.0)
+		root.add_child(hoop)
+		if DisplayServer.get_name() != "headless":
+			hoop.set_instance_shader_parameter("instance_tint", Color(0.35, 0.96, 0.92))
+			hoop.set_instance_shader_parameter("instance_emission", 1.8)
+
+	_add_label(
+		"8. SKY-DROP TRICKS (SPACE / Q / E / S+SPACE FLIPS | F DASH -> ROLL LAND)",
+		Vector3(20.5, 12.8, -60.0),
+		Color(1.0, 0.84, 0.38)
+	)

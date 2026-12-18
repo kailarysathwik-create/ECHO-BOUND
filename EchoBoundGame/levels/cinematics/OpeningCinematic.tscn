@@ -1,0 +1,189 @@
+[gd_scene format=3 uid="uid://opening_cinematic_d"]
+
+[ext_resource type="Script" path="res://levels/cinematics/opening_cinematic.gd" id="1_cin"]
+[ext_resource type="Script" uid="uid://c28cw0fy6vcl3" path="res://levels/vertical_slice/city_generator.gd" id="2_citygen"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_cin"]
+sky_top_color = Color(0.11, 0.14, 0.38, 1)
+sky_horizon_color = Color(0.98, 0.56, 0.3, 1)
+ground_bottom_color = Color(0.08, 0.07, 0.14, 1)
+ground_horizon_color = Color(0.88, 0.48, 0.26, 1)
+sun_angle_max = 14.0
+sun_curve = 0.05
+
+[sub_resource type="Sky" id="Sky_cin"]
+sky_material = SubResource("ProceduralSkyMaterial_cin")
+
+[sub_resource type="Environment" id="Environment_cin"]
+background_mode = 2
+sky = SubResource("Sky_cin")
+ambient_light_source = 3
+ambient_light_color = Color(0.45, 0.42, 0.64, 1)
+ambient_light_sky_contribution = 0.65
+ambient_light_energy = 0.75
+tonemap_mode = 3
+tonemap_white = 4.0
+glow_enabled = true
+glow_intensity = 0.32
+glow_bloom = 0.03
+glow_hdr_threshold = 1.65
+fog_enabled = true
+fog_light_color = Color(0.92, 0.6, 0.38, 1)
+fog_density = 0.0022
+fog_sky_affect = 0.45
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sub"]
+bg_color = Color(0.05, 0.07, 0.13, 0.88)
+border_width_left = 4
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(0.2, 0.9, 1, 0.92)
+corner_radius_top_left = 4
+corner_radius_top_right = 8
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 8
+
+[node name="OpeningCinematic" type="Node3D"]
+script = ExtResource("1_cin")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_cin")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, 0.086824, -0.492404, 0, 0.984808, 0.173648, 0.5, -0.150384, 0.852868, 0, 50, 0)
+light_color = Color(1, 0.78, 0.55, 1)
+light_energy = 2.6
+light_indirect_energy = 0.7
+shadow_enabled = true
+shadow_bias = 0.045
+shadow_normal_bias = 1.6
+shadow_blur = 1.4
+directional_shadow_split_1 = 0.08
+directional_shadow_split_2 = 0.22
+directional_shadow_split_3 = 0.52
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 88.0
+
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866, -0.25, -0.433, 0, 0.866, -0.5, 0.5, -0.433, -0.75, 0, 30, 0)
+light_color = Color(0.55, 0.62, 0.95, 1)
+light_energy = 0.45
+
+[node name="CityGenerator" type="Node3D" parent="."]
+script = ExtResource("2_citygen")
+
+[node name="CinematicCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 72, 54, -76)
+fov = 60.0
+far = 650.0
+
+[node name="CinematicOverlay" type="CanvasLayer" parent="."]
+
+[node name="TopBar" type="ColorRect" parent="CinematicOverlay"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 78.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.05, 1)
+
+[node name="BotBar" type="ColorRect" parent="CinematicOverlay"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -84.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.05, 1)
+
+[node name="TitleLabel" type="Label" parent="CinematicOverlay"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -360.0
+offset_top = -42.0
+offset_right = 360.0
+offset_bottom = 42.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 1, 1)
+theme_override_colors/font_outline_color = Color(0.04, 0.14, 0.24, 0.95)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 28
+text = "ECHOBOUND  //  ACT I: DAYBREAK OVER HELIOS"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SubtitlePanel" type="PanelContainer" parent="CinematicOverlay"]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -380.0
+offset_top = -176.0
+offset_right = 380.0
+offset_bottom = -96.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_sub")
+
+[node name="Margin" type="MarginContainer" parent="CinematicOverlay/SubtitlePanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="CinematicOverlay/SubtitlePanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="SpeakerLabel" type="Label" parent="CinematicOverlay/SubtitlePanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.28, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "KAI VANCE"
+
+[node name="LineLabel" type="Label" parent="CinematicOverlay/SubtitlePanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 16
+text = ""
+autowrap_mode = 3
+
+[node name="SkipHint" type="Label" parent="CinematicOverlay"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -280.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 52.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.84, 0.9, 0.98, 0.85)
+theme_override_font_sizes/font_size = 13
+text = "[SPACE / ESC / A] Skip Opening"
+horizontal_alignment = 2
+
+[node name="FadeRect" type="ColorRect" parent="CinematicOverlay"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)

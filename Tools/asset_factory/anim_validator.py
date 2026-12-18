@@ -597,5 +597,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     rc = main()
-    if bpy.app.background:
+    if bpy.app.background and rc != 0:
         sys.exit(rc)

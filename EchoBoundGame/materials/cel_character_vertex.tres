@@ -1,0 +1,26 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://shaders/cel_shaded.gdshader" id="1_cel"]
+[ext_resource type="Material" path="res://materials/cel_outline_pass.tres" id="2_outline"]
+
+[resource]
+render_priority = 0
+next_pass = ExtResource("2_outline")
+shader = ExtResource("1_cel")
+shader_parameter/base_color = Color(1, 1, 1, 1)
+shader_parameter/has_albedo_texture = false
+shader_parameter/use_vertex_color = true
+shader_parameter/shadow_tint = Color(0.3, 0.28, 0.46, 1)
+shader_parameter/shadow_threshold = 0.06
+shader_parameter/highlight_threshold = 0.66
+shader_parameter/band_softness = 0.025
+shader_parameter/specular_strength = 0.2
+shader_parameter/rim_color = Color(0.25, 0.92, 0.96, 1)
+shader_parameter/rim_power = 3.6
+shader_parameter/rim_strength = 0.32
+shader_parameter/emission_color = Color(0, 0, 0, 1)
+shader_parameter/emission_energy = 0.0
+shader_parameter/use_box_edge_lines = false
+shader_parameter/edge_color = Color(0.03, 0.03, 0.06, 1)
+shader_parameter/edge_thickness = 1.2
+shader_parameter/edge_strength = 0.0

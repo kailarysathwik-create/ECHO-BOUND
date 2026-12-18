@@ -1,11 +1,9 @@
 extends SceneTree
 
 ## Comprehensive verification test for ECHOBOUND:
-## - Cel shaders & water shader loading/compilation
-## - Baked AnimationLibrary & instant Player spawn
-## - 3D physics parkour probes (Vault, WallRun, VerticalWallRun, CeilingCast, Wall-regrab cooldown, Respawn)
-## - Optimized CityGenerator (zero runtime CSGBox3D lag) & Minimap SubViewport optimization
-## - LimboAI NPC BehaviorTree & OSIK foot modifiers
+## - Uploaded parkour_moves.glb (Runner rig, 28 clips, TOON/OUTLINE shaders, Smoother)
+## - Strict parkour_controller mechanics (Vault, WallRun, Slide, LAND_AT, Roll, RMB Cam, Respawn)
+## - Levels (MovementTestCourse, VerticalSliceLevel), PlayerHUD, MainMenu, and LimboAI NPCs
 
 var _failures: Array[String] = []
 
@@ -16,10 +14,8 @@ func _init() -> void:
 
 func _run_all() -> void:
 	_test_addon_and_shader_resources()
-	await _test_player_rig_and_states()
-	await _test_locomotion_accel_jump_air()
-	await _test_slide_vault_ledge()
-	await _test_parkour_geometry_probes()
+	await _test_runner_rig_and_animations()
+	await _test_parkour_physics_and_probes()
 	await _test_npc_limboai()
 	await _test_level_and_perf_optimizations()
 
@@ -38,6 +34,10 @@ func _assert(cond: bool, msg: String) -> void:
 		_failures.append(msg)
 
 
+func _load_player_scene() -> PackedScene:
+	return load("res://entities/player/Player.tscn") as PackedScene
+
+
 func _make_static_box(size: Vector3, pos: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	var col := CollisionShape3D.new()
@@ -53,11 +53,23 @@ func _test_addon_and_shader_resources() -> void:
 	_assert(ClassDB.class_exists(&"BTPlayer"), "LimboAI BTPlayer class missing")
 	_assert(ClassDB.class_exists(&"BehaviorTree"), "LimboAI BehaviorTree class missing")
 	_assert(ClassDB.class_exists(&"BTAction"), "LimboAI BTAction class missing")
-	_assert(FileAccess.file_exists("res://addons/csg_blockout/plugin.cfg"), "CSG_Blockout plugin.cfg missing")
-	_assert(load("res://addons/csg_blockout/csg_blockout.gd") != null, "CSG_Blockout failed to compile")
+	_assert(
+		FileAccess.file_exists("res://addons/csg_blockout/plugin.cfg"),
+		"CSG_Blockout plugin.cfg missing"
+	)
+	_assert(
+		load("res://addons/csg_blockout/csg_blockout.gd") != null,
+		"CSG_Blockout failed to compile"
+	)
 	_assert(load("res://addons/OSIK/OS_IK.gd") != null, "OSIK failed to compile")
-	_assert(load("res://addons/character-controller/core/character_controller_3d.gd") != null, "ExpressoBits character-controller failed to compile")
-	_assert(ResourceLoader.exists("res://entities/player/kai_animations.res"), "Baked kai_animations.res missing")
+	_assert(
+		load("res://addons/character-controller/core/character_controller_3d.gd") != null,
+		"ExpressoBits character-controller failed to compile"
+	)
+	_assert(
+		ResourceLoader.exists("res://entities/player/parkour_moves.glb"),
+		"Uploaded parkour_moves.glb missing"
+	)
 
 	for shader_path: String in [
 		"res://shaders/cel_shaded.gdshader",
@@ -66,10 +78,20 @@ func _test_addon_and_shader_resources() -> void:
 	]:
 		var sh: Shader = load(shader_path) as Shader
 		_assert(sh != null and not sh.code.is_empty(), "Shader missing/empty: " + shader_path)
+	for mat_path: String in [
+		"res://materials/cel_outline_pass.tres",
+		"res://materials/cel_architecture.tres",
+		"res://materials/cel_prop_outlined.tres",
+		"res://materials/cel_parkour_surface.tres",
+		"res://materials/cel_character_vertex.tres",
+		"res://materials/cel_water.tres",
+	]:
+		var mat: ShaderMaterial = load(mat_path) as ShaderMaterial
+		_assert(mat != null and mat.shader != null, "Phase A material invalid: " + mat_path)
 
 
-func _test_player_rig_and_states() -> void:
-	var player_scene: PackedScene = load("res://entities/player/Player.tscn") as PackedScene
+func _test_runner_rig_and_animations() -> void:
+	var player_scene: PackedScene = _load_player_scene()
 	_assert(player_scene != null, "Failed to load Player.tscn")
 	if not player_scene:
 		return
@@ -85,159 +107,115 @@ func _test_player_rig_and_states() -> void:
 	await physics_frame
 	await physics_frame
 
-	_assert(player.anim_player != null, "Kai AnimationPlayer missing")
+	_assert(player.model != null, "Runner model missing on Player")
+	_assert(player.anim != null, "parkour_moves AnimationPlayer missing")
+	_assert(player.skel != null and player.skel.get_bone_count() == 20, "Runner Skeleton3D invalid")
 	_assert(
-		player.anim_tree != null and player.anim_tree.active,
-		"Kai speed-matched AnimationTree missing or inactive"
+		player.smooth != null and player.smooth.active,
+		"Smoother inertialization SkeletonModifier3D missing or inactive"
 	)
-	if player.anim_player:
-		var expected_anims: Array[String] = [
-			"idle",
-			"walk",
-			"run",
-			"sprint",
-			"crouch_idle",
-			"crouch_walk",
-			"jump",
-			"fall",
-			"land",
-			"land_roll",
-			"slide",
-			"vault",
-			"wall_run",
-			"wall_run_left",
-			"wall_run_right",
-			"wall_climb",
-			"ledge_hang",
-			"ledge_shimmy_l",
-			"ledge_shimmy_r",
-			"ledge_climb",
-		]
+	var runner_mesh := player.find_child("Runner", true, false) as MeshInstance3D
+	_assert(
+		runner_mesh != null and runner_mesh.material_override is ShaderMaterial,
+		"Runner MeshInstance3D missing TOON ShaderMaterial override"
+	)
+
+	var expected_anims: Array[String] = [
+		"idle", "idle_relaxed", "run", "jump", "antigrav_flip", "corkscrew", "wall_kick",
+		"air_dash", "antigrav_float", "vault", "wall_run", "wall_run_left", "wall_climb",
+		"slide", "roll_land", "run_back", "strafe_right", "side_flip_right",
+		"back_flip", "dash_right", "side_vault_right", "strafe_left",
+		"side_flip_left", "dash_left", "side_vault_left", "jump_left",
+		"slide_left", "wall_kick_left", "corkscrew_left", "roll_land_left",
+		"mantle", "wall_leap_left", "wall_leap_right", "wall_leap_back",
+		"emote_wave", "emote_stretch", "emote_look", "emote_box", "emote_dance",
+	]
+	if player.anim:
 		for anim_name: String in expected_anims:
+			_assert(player.anim.has_animation(anim_name), "Missing clip: " + anim_name)
+		_assert(
+			player.anim.get_animation_list().size() == 39,
+			"Expected 39 animations on parkour_moves.glb"
+		)
+		for loop_name: String in player.LOOPS:
+			var a: Animation = player.anim.get_animation(loop_name)
 			_assert(
-				player.anim_player.has_animation(anim_name),
-				"Missing Kai animation: " + anim_name
+				a != null and a.loop_mode == Animation.LOOP_LINEAR,
+				"Loop clip missing LOOP_LINEAR: " + loop_name
+			)
+		for clip_key: String in player.LAND_AT:
+			var catch_sec: float = float(player.LAND_AT[clip_key])
+			var anim_res: Animation = player.anim.get_animation(clip_key)
+			_assert(
+				anim_res != null and catch_sec > 0.5 and catch_sec <= anim_res.length + 0.01,
+				"LAND_AT out of bounds for clip: " + clip_key
 			)
 
-	_assert(
-		not player.enable_foot_ik
-		and player._left_foot_ik == null
-		and player._right_foot_ik == null,
-		"OSIK foot IK must stay disabled on Mixamo skeleton"
-	)
-
-	var sm: StateMachine = player.state_machine
-	_assert(sm != null, "StateMachine missing")
-	if sm:
-		for s_name: String in [
-			"Idle", "Walk", "Sprint", "Crouch", "Jump",
-			"Fall", "Slide", "WallRun", "VerticalWallRun", "Vault", "LedgeGrab",
-		]:
-			_assert(sm.states.has(s_name.to_lower()), "Missing Player state: " + s_name)
-
-		sm.change_state("Walk")
-		_assert(sm.is_in_state("Walk"), "Failed transition to Walk")
-		sm.change_state("Sprint")
-		_assert(sm.is_in_state("Sprint"), "Failed transition to Sprint")
-		sm.change_state("Crouch")
-		_assert(sm.is_in_state("Crouch"), "Failed transition to Crouch")
-		sm.change_state("Slide")
-		_assert(sm.is_in_state("Slide"), "Failed transition to Slide")
-		sm.change_state("Jump")
-		_assert(sm.is_in_state("Jump"), "Failed transition to Jump")
-		_assert(player.velocity.y > 0.0, "Jump failed to apply upward velocity")
-		sm.change_state("Idle")
-
-	_assert(player.ability_manager != null, "AbilityManager missing")
-	if player.ability_manager:
-		var before_y: float = player.velocity.y
-		player.ability_manager.apply_impulse_to_player(Vector3(0.0, 2.5, 0.0))
-		_assert(player.velocity.y > before_y, "AbilityManager impulse failed")
-
-	# Verify grounded animations (no floating / no XZ root teleport) & unblocked HUD camera input
+	# Verify grounded animations (no floating / no XZ root teleport)
 	player.velocity = Vector3.ZERO
 	player.global_position = Vector3.ZERO
-	if sm:
-		sm.change_state("Idle")
-	await physics_frame
-	if player.anim_player and player._skeleton:
-		if player.anim_tree:
-			player.anim_tree.active = false
-		player.set_physics_process(false)
-		if sm:
-			sm.set_physics_process(false)
-		var toe_idx: int = player._skeleton.find_bone("LeftToeBase")
-		if toe_idx == -1:
-			toe_idx = player._skeleton.find_bone("mixamorig_LeftToeBase")
-		var hips_idx: int = player._skeleton.find_bone("Hips")
-		if hips_idx == -1:
-			hips_idx = player._skeleton.find_bone("mixamorig_Hips")
-		_assert(toe_idx != -1 and hips_idx != -1, "Kai Hips or LeftToeBase bone missing")
+	player.set_physics_process(false)
+	if player.anim and player.skel:
+		var l_foot: int = player.skel.find_bone("LeftFoot")
+		var r_foot: int = player.skel.find_bone("RightFoot")
+		var hips_idx: int = player.skel.find_bone("Hips")
+		_assert(
+			l_foot != -1 and r_foot != -1 and hips_idx != -1,
+			"Runner Hips/LeftFoot/RightFoot bone missing"
+		)
 		var inv_root: Transform3D = player.global_transform.affine_inverse()
-		for anim_name: String in ["idle", "walk", "run", "sprint", "crouch_idle"]:
-			player.anim_player.play(anim_name, 0.0)
-			player.anim_player.advance(0.25)
+		for anim_name: String in ["idle", "run", "run_back", "strafe_left", "strafe_right"]:
+			player.anim.play(anim_name, 0.0)
+			player.anim.advance(0.25)
 			await process_frame
-			var skel_local: Transform3D = inv_root * player._skeleton.global_transform
-			var toe_pos: Vector3 = (
-				skel_local * player._skeleton.get_bone_global_pose(toe_idx)
-			).origin
+			var skel_local: Transform3D = inv_root * player.skel.global_transform
+			var ly: float = (skel_local * player.skel.get_bone_global_pose(l_foot)).origin.y
+			var ry: float = (skel_local * player.skel.get_bone_global_pose(r_foot)).origin.y
+			var support_y: float = minf(ly, ry)
 			var hips_pos: Vector3 = (
-				skel_local * player._skeleton.get_bone_global_pose(hips_idx)
+				skel_local * player.skel.get_bone_global_pose(hips_idx)
 			).origin
 			_assert(
-				toe_pos.y < 0.35,
-				"Animation '%s' floating off ground (toe_y=%.2f)" % [anim_name, toe_pos.y]
+				support_y < 0.35,
+				"Animation '%s' floating off ground (foot_y=%.2f)" % [anim_name, support_y]
 			)
 			_assert(
 				Vector2(hips_pos.x, hips_pos.z).length() < 0.05,
-				"Animation '%s' has unstripped XZ root drift" % anim_name
+				"Animation '%s' has XZ root drift" % anim_name
 			)
-		for cyclic_name: String in ["idle", "walk", "run", "sprint", "wall_run", "wall_run_left", "wall_run_right"]:
-			var anim_res: Animation = player.anim_player.get_animation(cyclic_name)
-			var worst_seam: float = 0.0
-			for tr_i in anim_res.get_track_count():
-				if anim_res.track_get_type(tr_i) == Animation.TYPE_ROTATION_3D:
-					var kc: int = anim_res.track_get_key_count(tr_i)
-					if kc >= 2:
-						var q0: Quaternion = anim_res.track_get_key_value(tr_i, 0)
-						var qn: Quaternion = anim_res.track_get_key_value(tr_i, kc - 1)
-						worst_seam = maxf(worst_seam, rad_to_deg(q0.angle_to(qn)))
-			_assert(
-				worst_seam < 1.5,
-				"Cyclic clip '%s' has loop-seam snap %.2f deg" % [cyclic_name, worst_seam]
-			)
-		player.set_physics_process(true)
-		if sm:
-			sm.set_physics_process(true)
-		if player.anim_tree:
-			player.anim_tree.active = true
-			player.play_locomotion(8.2, 0.5)
-			var blend_pos: float = float(
-				player.anim_tree.get("parameters/Locomotion/blend_position")
-			)
-			var loco_scale: float = float(player.anim_tree.get("parameters/LocoScale/scale"))
-			_assert(
-				blend_pos > 7.5 and loco_scale > 1.05,
-				"AnimationTree sprint speed match did not scale cleanly"
-			)
-			player.play_locomotion(0.0, 1.0)
+	player.set_physics_process(true)
 
-	var before_yaw: float = player.camera_pivot.rotation_degrees.y
-	var drag_motion := InputEventMouseMotion.new()
-	drag_motion.relative = Vector2(80.0, -25.0)
-	drag_motion.button_mask = MOUSE_BUTTON_MASK_LEFT
-	player._input(drag_motion)
+	# 1. Free mouse look (captured mode, no button held) & right-drag camera orbit
+	var before_yaw: float = player.yaw
+	var before_pitch: float = player.pitch
+	var prev_mode := Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var free_motion := InputEventMouseMotion.new()
+	free_motion.relative = Vector2(90.0, -30.0)
+	root.push_input(free_motion)
+	await process_frame
 	_assert(
-		absf(player.camera_pivot.rotation_degrees.y - before_yaw) > 2.0,
-		"Mouse motion failed to rotate CameraPivot"
+		absf(player.yaw - before_yaw) > 0.1 and absf(player.pitch - before_pitch) > 0.05,
+		"Free mouse motion in captured mode failed to rotate camera yaw/pitch"
 	)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var drag_yaw: float = player.yaw
+	var drag_motion := InputEventMouseMotion.new()
+	drag_motion.relative = Vector2(-60.0, 15.0)
+	drag_motion.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	root.push_input(drag_motion)
+	await process_frame
+	Input.mouse_mode = prev_mode
+	_assert(absf(player.yaw - drag_yaw) > 0.1, "Right-drag fallback failed to rotate camera yaw")
 
 	for overlay_name: String in [
 		"PlayerHUD/HealthBar",
 		"PlayerHUD/StaminaBar",
 		"PlayerHUD/MovementDebugPanel",
-		"PlayerHUD/Reticle"
+		"PlayerHUD/Reticle",
+		"PlayerHUD/BulletTimeVignette",
+		"PlayerHUD/DamageVignette",
+		"PlayerHUD/FlowComboLabel",
 	]:
 		var ctrl := player.get_node_or_null(overlay_name) as Control
 		_assert(
@@ -245,8 +223,9 @@ func _test_player_rig_and_states() -> void:
 			"HUD overlay must use MOUSE_FILTER_IGNORE: " + overlay_name
 		)
 
-	# Verify optimized Minimap SubViewport settings
-	var minimap_vp: SubViewport = player.get_node_or_null("PlayerHUD/MinimapContainer/SubViewport") as SubViewport
+	var minimap_vp: SubViewport = (
+		player.get_node_or_null("PlayerHUD/MinimapContainer/SubViewport") as SubViewport
+	)
 	_assert(minimap_vp != null, "Minimap SubViewport missing")
 	if minimap_vp:
 		_assert(minimap_vp.positional_shadow_atlas_size == 0, "Minimap shadow atlas should be 0")
@@ -256,204 +235,185 @@ func _test_player_rig_and_states() -> void:
 	await physics_frame
 
 
-func _test_locomotion_accel_jump_air() -> void:
-	var player_scene: PackedScene = load("res://entities/player/Player.tscn") as PackedScene
-	if not player_scene:
-		return
-
-	var host := Node3D.new()
-	root.add_child(host)
-	host.add_child(_make_static_box(Vector3(40.0, 1.0, 40.0), Vector3(0.0, -0.5, 0.0)))
-
-	var player: Player = player_scene.instantiate() as Player
-	host.add_child(player)
-	await physics_frame
-	await physics_frame
-
-	# 1. Acceleration & Deceleration convergence
-	for _i in 12:
-		player.apply_ground_movement(Vector3.FORWARD, player.sprint_speed, 1.0 / 60.0)
-	var accel_speed: float = Vector2(player.velocity.x, player.velocity.z).length()
-	_assert(accel_speed > 5.0, "Ground acceleration failed to ramp speed")
-
-	for _i in 18:
-		player.apply_ground_movement(Vector3.ZERO, 0.0, 1.0 / 60.0)
-	var decel_speed: float = Vector2(player.velocity.x, player.velocity.z).length()
-	_assert(decel_speed < 0.25, "Ground deceleration failed to slow Kai cleanly")
-
-	# 2. Variable jump height (early cut lowers apex vs full hold)
-	player.velocity = Vector3.ZERO
-	player.state_machine.change_state("Jump")
-	var full_vy_after_3: float = 0.0
-	for _i in 3:
-		player.apply_gravity(1.0 / 60.0)
-	full_vy_after_3 = player.velocity.y
-
-	var cut_player_vy: float = player.jump_velocity * player.jump_cut_multiplier
-	_assert(
-		full_vy_after_3 > cut_player_vy + 1.0,
-		"Variable jump cut did not meaningfully differentiate short tap vs full jump"
-	)
-
-	# 3. Air control preserves momentum while allowing lateral steer
-	player.velocity = Vector3(0.0, 1.0, -player.sprint_speed)
-	for _i in 15:
-		player.apply_air_movement(Vector3.RIGHT, player.sprint_speed, 1.0 / 60.0)
-	_assert(player.velocity.x > 3.5, "Air control failed to steer laterally")
-	_assert(player.velocity.z < -2.0, "Air control failed to carry initial forward momentum")
-
-	host.queue_free()
-	await physics_frame
-
-
-func _test_slide_vault_ledge() -> void:
-	var player_scene: PackedScene = load("res://entities/player/Player.tscn") as PackedScene
+func _test_parkour_physics_and_probes() -> void:
+	var player_scene: PackedScene = _load_player_scene()
 	if not player_scene:
 		return
 
 	var host := Node3D.new()
 	root.add_child(host)
 	host.add_child(_make_static_box(Vector3(60.0, 1.0, 60.0), Vector3(0.0, -0.5, 0.0)))
-	# Thin hurdle (0.4m deep, 0.9m high) -> pass-over hurdle vault
-	host.add_child(_make_static_box(Vector3(4.0, 0.9, 0.4), Vector3(0.0, 0.45, -1.0)))
-	# High rooftop ledge (top y=2.0m, 3m deep) -> LedgeGrab + Climb
-	host.add_child(_make_static_box(Vector3(4.0, 2.0, 3.0), Vector3(16.0, 1.0, -2.1)))
+	# Hurdle at z=-1.1 (0.9m high) for _try_vault test
+	host.add_child(_make_static_box(Vector3(4.0, 0.9, 0.5), Vector3(0.0, 0.45, -1.1)))
+	# Wall at x=-0.7, z=10.0 for _wall test
+	host.add_child(_make_static_box(Vector3(0.4, 5.0, 12.0), Vector3(-0.7, 2.5, 10.0)))
+	# Low ceiling at x=-8.0, y=1.35 for slide ceiling lock
+	host.add_child(_make_static_box(Vector3(4.0, 0.5, 4.0), Vector3(-8.0, 1.6, 0.0)))
 
 	var player: Player = player_scene.instantiate() as Player
 	host.add_child(player)
 	await physics_frame
 	await physics_frame
 
-	# 1. Slide momentum inheritance
-	player.global_position = Vector3(-14.0, 0.0, 0.0)
-	player.set_facing_direction(Vector3.FORWARD, 1.0, true)
-	player.velocity = Vector3(0.0, 0.0, -9.8)
-	player.state_machine.change_state("Slide")
-	_assert(player.state_machine.is_in_state("Slide"), "Failed entering SlideState")
-	_assert(player.current_speed > 10.6, "SlideState should inherit/boost sprint entry momentum")
-	player.state_machine.change_state("Idle")
+	# 1. Locomotion & strafe clip selection
+	player.facing = Vector3.FORWARD
+	player.strafing = true
+	player._loco(Vector3(0.0, 0.0, 6.0))
+	_assert(player.current == "run_back", "Strafe lock backward should play run_back")
+	player._loco(Vector3(-6.0, 0.0, 0.0))
+	_assert(player.current == "strafe_left", "Strafe lock left should play strafe_left")
+	player.strafing = false
 
-	# 2. Hurdle vault pass-over
+	# 2. Hurdle vault detection & execution
 	player.global_position = Vector3(0.0, 0.0, 0.0)
-	player.velocity = Vector3.ZERO
-	player.set_facing_direction(Vector3.FORWARD, 1.0, true)
-	var hurdle: Dictionary = player.check_vault_target()
-	_assert(hurdle.get("kind", "") == "hurdle", "Thin barrier should classify as hurdle vault")
-	if not hurdle.is_empty():
-		_assert(
-			(hurdle["target_pos"] as Vector3).z < -1.1,
-			"Hurdle vault target should land past the far side of the barrier"
-		)
+	player.velocity = Vector3(0.0, 0.0, -8.0)
+	player.facing = Vector3.FORWARD
+	var vaulted: bool = player._try_vault()
+	_assert(vaulted and player.state == Player.S.VAULT, "_try_vault failed on 0.9m hurdle")
+	for _i in 45:
+		await physics_frame
+	_assert(player.global_position.z < -2.0, "Vault arc did not clear 0.9m hurdle")
+	_assert(not player.col.disabled, "Collider stayed disabled after vault")
 
-	# 3. Ledge grab, climb-up, and drop cooldown
-	player.global_position = Vector3(16.0, 0.0, 0.0)
-	player.velocity = Vector3.ZERO
-	player.set_facing_direction(Vector3.FORWARD, 1.0, true)
-	var ledge: Dictionary = player.traversal_detector.detect_ledge_grab(
-		player.get_facing_direction(), player.ledge_regrab_timer
-	)
-	_assert(not ledge.is_empty(), "detect_ledge_grab() failed on 2.0m platform")
-	if not ledge.is_empty():
-		player.pending_ledge = ledge
-		player.state_machine.change_state("LedgeGrab")
-		_assert(player.state_machine.is_in_state("LedgeGrab"), "Failed entering LedgeGrabState")
-		var lg_state := player.state_machine.current_state as LedgeGrabState
-		lg_state.begin_climb()
-		for _i in 26:
-			await physics_frame
-		_assert(player.global_position.y >= 1.9, "LedgeGrab climb failed to reach rooftop top")
-
-		# Test release drop + cooldown prevents immediate regrab
-		player.global_position = Vector3(16.0, 0.0, 0.0)
-		player.pending_ledge = ledge
-		player.state_machine.change_state("LedgeGrab")
-		lg_state.release_drop()
-		_assert(player.state_machine.is_in_state("Fall"), "LedgeGrab release_drop should enter Fall")
-		var regrab: Dictionary = player.traversal_detector.detect_ledge_grab(
-			player.get_facing_direction(), player.ledge_regrab_timer
-		)
-		_assert(regrab.is_empty(), "Ledge regrab cooldown should prevent immediate re-latch")
-
-	host.queue_free()
-	await physics_frame
-
-
-func _test_parkour_geometry_probes() -> void:
-	var player_scene: PackedScene = load("res://entities/player/Player.tscn") as PackedScene
-	if not player_scene:
-		return
-
-	var host := Node3D.new()
-	root.add_child(host)
-	host.add_child(_make_static_box(Vector3(40.0, 1.0, 40.0), Vector3(0.0, -0.5, 0.0)))
-
-	host.add_child(_make_static_box(Vector3(4.0, 1.0, 1.4), Vector3(0.0, 0.5, -1.35)))
-	var designated_wall := _make_static_box(Vector3(0.4, 5.0, 12.0), Vector3(-0.7, 2.5, 10.0))
-	designated_wall.collision_layer = 3
-	designated_wall.add_to_group(&"wall_run_surface")
-	host.add_child(designated_wall)
-	host.add_child(_make_static_box(Vector3(0.4, 5.0, 12.0), Vector3(0.7, 2.5, 25.0)))
-	host.add_child(_make_static_box(Vector3(4.0, 6.0, 0.5), Vector3(8.0, 3.0, -1.25)))
-	host.add_child(_make_static_box(Vector3(4.0, 0.5, 4.0), Vector3(-8.0, 1.5, 0.0)))
-
-	var player: Player = player_scene.instantiate() as Player
-	host.add_child(player)
-	player.global_position = Vector3(0.0, 0.0, 0.0)
-	player.set_facing_direction(Vector3.FORWARD, 1.0, true)
-
-	await physics_frame
-	await physics_frame
-
-	var vault_data: Dictionary = player.check_vault_target()
-	_assert(not vault_data.is_empty(), "check_vault_target() failed to detect 1.0m obstacle")
-	if not vault_data.is_empty():
-		player.set_pending_vault(vault_data)
-		player.state_machine.change_state("Vault")
-		_assert(player.state_machine.is_in_state("Vault"), "Failed to enter VaultState")
-		for _i in 24:
-			await physics_frame
-		_assert(player.global_position.y >= 0.85, "VaultState did not elevate Kai onto obstacle")
-
-	# Horizontal WallRun + anti-regrab cooldown verification
-	player.state_machine.change_state("Fall")
+	# 3. Wall-run detection
 	player.global_position = Vector3(0.0, 1.2, 10.0)
-	player.set_facing_direction(Vector3.FORWARD, 1.0, true)
-	player.wall_ray_left.force_raycast_update()
-	var h_wall: Dictionary = player.detect_horizontal_wall()
-	_assert(not h_wall.is_empty() and h_wall.get("side", 0) == -1, "detect_horizontal_wall() failed for left wall")
-	if not h_wall.is_empty():
-		player.mark_wall_jumped(h_wall["normal"])
-		var blocked_wall: Dictionary = player.detect_horizontal_wall()
-		_assert(blocked_wall.is_empty(), "Wall-regrab cooldown should block immediate re-latch to same wall")
+	player.facing = Vector3.FORWARD
+	var wall_n: Vector3 = player._wall()
+	_assert(wall_n.x > 0.8, "_wall failed to detect left vertical wall")
 
-	# Undesignated normal Layer-1 wall must NOT trigger horizontal WallRun
-	player.global_position = Vector3(0.0, 1.2, 25.0)
-	player.set_facing_direction(Vector3.FORWARD, 1.0, true)
-	player.wall_ray_right.force_raycast_update()
-	var undesignated_wall: Dictionary = player.detect_horizontal_wall()
+	# 4. Slide ceiling clearance
+	player.global_position = Vector3(-8.0, 0.0, 0.0)
+	player.state = Player.S.SLIDE
+	player.timer = 0.0
+	player._height(0.9)
+	await physics_frame
+	_assert(player.state == Player.S.SLIDE, "Slide should remain active under low 1.35m ceiling")
+	player.global_position = Vector3(5.0, 0.0, 0.0)
+	await physics_frame
+	_assert(player.state == Player.S.GROUND and player.shape.height > 1.7, "Slide did not stand up")
+
+	# 5. LAND_AT catch pose & high-impact roll landing
+	player.state = Player.S.AIR
+	player.current = "antigrav_flip"
+	player._land(6.0)
 	_assert(
-		undesignated_wall.is_empty(),
-		"detect_horizontal_wall() should ignore non-designated Layer-1 walls"
+		player.anim.current_animation_position >= 0.9,
+		"LAND_AT did not seek antigrav_flip catch pose"
+	)
+	player.state = Player.S.AIR
+	player._land(14.0)
+	_assert(player.state == Player.S.ROLL, "High impact did not enter S.ROLL")
+
+	# 6. Ledge mantle (2.0m block), vertical climb & wall_leap_back, parallel wall leap, emote
+	host.add_child(_make_static_box(Vector3(3.0, 2.0, 3.0), Vector3(16.0, 1.0, -5.0)))
+	host.add_child(_make_static_box(Vector3(4.0, 8.0, 1.0), Vector3(-16.0, 4.0, -5.0)))
+	player.state = Player.S.GROUND
+	player.velocity = Vector3.ZERO
+	player.global_position = Vector3(16.0, 0.0, -2.9)
+	player.facing = Vector3.FORWARD
+	var mantled: bool = player._try_mantle()
+	_assert(mantled and player.state == Player.S.MANTLE, "_try_mantle failed on 2.0m ledge")
+	for _mi in 48:
+		await physics_frame
+	_assert(player.global_position.y > 1.85, "Mantle did not climb onto 2.0m ledge")
+	_assert(not player.col.disabled, "Collider stayed disabled after mantle")
+
+	player.state = Player.S.GROUND
+	player.global_position = Vector3(-16.0, 0.0, -3.8)
+	player.facing = Vector3.FORWARD
+	var climbed: bool = player._try_climb(Vector3.FORWARD, true)
+	_assert(
+		climbed and player.state == Player.S.CLIMB and player.current == "wall_climb",
+		"_try_climb failed on 8m tall wall"
+	)
+	player._step_climb(0.016, Vector3.ZERO, true)
+	_assert(
+		player.current == "wall_leap_back" and player.state == Player.S.AIR,
+		"Climb jump should trigger wall_leap_back"
+	)
+	_assert(player.slow_t > 0.1, "wall_leap_back should trigger slow-motion")
+
+	player.state = Player.S.GROUND
+	player._start_emote(3)
+	_assert(
+		player.state == Player.S.EMOTE and player.current == "emote_box",
+		"Emote 4 should play emote_box"
 	)
 
-	# Vertical WallRun probe
-	player.mark_wall_jumped(Vector3.LEFT)
-	player.global_position = Vector3(8.0, 0.2, -0.5)
-	player.set_facing_direction(Vector3.FORWARD, 1.0, true)
-	player.forward_wall_ray.force_raycast_update()
-	var v_wall: Dictionary = player.detect_vertical_wall()
-	_assert(not v_wall.is_empty(), "detect_vertical_wall() failed for front wall")
+	# 7. Sprint vs Walk default, no antigrav_float, special-only slow-mo, ControlsSheet
+	_assert(not player.BT_WINDOWS.has("jump"), "Frequent jump must NOT trigger slow-mo BT")
+	_assert(not player.echo_trails_enabled, "Cyan character echo trails should default OFF")
+	_assert(player.BT_WINDOWS.has("corkscrew"), "Special corkscrew must keep slow-mo BT window")
+	_assert(player.walk_speed < player.run_speed, "walk_speed should be slower than Shift run_speed")
+	var flat_walk := Vector3.ZERO
+	player.state = Player.S.GROUND
+	player.sprinting = false
+	player._step_ground(0.5, Vector3.FORWARD, flat_walk, false, Vector3.RIGHT, 0, "")
+	_assert(
+		player.velocity.length() <= player.walk_speed + 0.5,
+		"Default WASD without Shift should use walk_speed, not sprint"
+	)
+	Input.action_press("pk_jump")
+	player.state = Player.S.AIR
+	player.velocity = Vector3(0.0, -4.0, 0.0)
+	player.current = "jump"
+	player._step_air(0.016, Vector3.ZERO, Vector3.ZERO, false, Vector3.RIGHT, 0.0, 0)
+	Input.action_release("pk_jump")
+	_assert(
+		player.current != "antigrav_float",
+		"Holding Space while falling must NOT trigger disabled antigrav_float"
+	)
+	player.bt_intensity = 1.0
+	player._juice(0.5)
+	_assert(
+		player.cam.global_position.distance_to(player.global_position + Vector3.UP * 1.1) < 5.0,
+		"Bullet-time slow-mo camera should sweep closer toward the Runner front"
+	)
+	player.bt_intensity = 0.0
+	var controls_sheet := player.get_node_or_null("PlayerHUD/ControlsSheet") as PanelContainer
+	_assert(controls_sheet != null and not controls_sheet.visible, "ControlsSheet should start hidden")
+	if player.get_node_or_null("PlayerHUD"):
+		player.get_node("PlayerHUD")._toggle_controls_sheet()
+		_assert(controls_sheet.visible, "ControlsSheet toggle failed to open")
+		player.get_node("PlayerHUD")._toggle_controls_sheet()
 
-	# CeilingCast crouch lock
-	player.global_position = Vector3(-8.0, 0.0, 0.0)
-	player.set_collision_stance("crouch")
-	await physics_frame
-	_assert(not player.can_stand_up(), "can_stand_up() should return false under 1.25m ceiling")
+	# 7b. Double-jump while sprinting + holding WASD & Health impact fall damage & Gamepad config
+	player.state = Player.S.AIR
+	player.flips = 0
+	player.climb_cd = 0.0
+	player.coyote_t = 0.0
+	player.velocity = Vector3(0.0, 2.5, -player.run_speed)
+	player._step_air(0.016, Vector3.FORWARD, Vector3(0.0, 0.0, -9.0), true, Vector3.RIGHT, 0.0, 0)
+	_assert(
+		player.flips == 1 and player.velocity.y >= player.jump_force - 0.1,
+		"Sprint+WASD double jump in mid-air failed to trigger flip!"
+	)
+	var hp_node: Node = player.get_node_or_null("HealthComponent")
+	_assert(hp_node != null, "Player HealthComponent missing")
+	if hp_node:
+		player.state = Player.S.AIR
+		player._land(22.0)
+		_assert(
+			float(hp_node.current_health) < float(hp_node.max_health),
+			"Hard fall landing (>17 m/s) should reduce HealthComponent HP"
+		)
+	var gp_actions: Array[String] = [
+		"pk_jump", "pk_slide", "pk_air_dash", "pk_dodge_l", "pk_dodge_r", "pk_slowmo",
+	]
+	for gp_act: String in gp_actions:
+		var has_gp: bool = false
+		for ev: InputEvent in InputMap.action_get_events(gp_act):
+			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+				has_gp = true
+				break
+		_assert(has_gp, "Controller Joypad binding missing on: " + gp_act)
 
-	# Fall-out-of-world safe respawn
+	# 8. Safe fall respawn & time_scale recovery
+	Engine.time_scale = 0.6
 	player.global_position = Vector3(5.0, -30.0, 5.0)
 	await physics_frame
-	_assert(player.global_position.y > -5.0, "Player failed to respawn when falling below respawn_fall_y")
+	_assert(player.global_position.y > -5.0, "Player failed to respawn below -25m")
+	_assert(is_equal_approx(Engine.time_scale, 1.0), "Respawn failed to reset Engine.time_scale")
 
 	host.queue_free()
 	await physics_frame
@@ -473,6 +433,9 @@ func _test_npc_limboai() -> void:
 		host.add_child(npc)
 		await physics_frame
 		await physics_frame
+		_assert(npc.get_node_or_null("VisualRig") != null, "NPC articulated VisualRig missing")
+		npc.set_behavior_mode("WAVE")
+		_assert(npc.behavior_mode == "WAVE", "NPC set_behavior_mode failed")
 		_assert(npc.bt_player != null, "NPC BTPlayer missing")
 		if npc.bt_player:
 			_assert(npc.bt_player.behavior_tree != null, "NPC BehaviorTree missing")
@@ -489,15 +452,48 @@ func _test_level_and_perf_optimizations() -> void:
 		var menu: Control = menu_scene.instantiate() as Control
 		root.add_child(menu)
 		await physics_frame
+		for b_name: String in [
+			"BtnContinue", "BtnNewGame", "BtnLoadGame",
+			"BtnSettings", "BtnExtras", "BtnQuit",
+		]:
+			_assert(
+				menu.get_node_or_null("VBoxContainer/" + b_name) != null,
+				"MainMenu missing nav button %s" % b_name
+			)
 		_assert(
-			menu.get_node_or_null("VBoxContainer/BtnMovementCourse") != null,
-			"MainMenu missing BtnMovementCourse"
+			menu.get_node_or_null("LoadGamePanel/Margin/VBox/BtnMovementCourse") != null,
+			"MainMenu LoadGamePanel missing BtnMovementCourse"
 		)
+		_assert(menu.get_node_or_null("Backdrop3D") != null, "MainMenu missing Backdrop3D")
 		_assert(menu.get_node_or_null("SettingsPanel") != null, "MainMenu missing SettingsPanel")
+		_assert(menu.get_node_or_null("ExtrasPanel") != null, "MainMenu missing ExtrasPanel")
 		menu.queue_free()
 		await physics_frame
 
-	var gym_scene: PackedScene = load("res://levels/movement_gym/MovementTestCourse.tscn") as PackedScene
+	var cin_scene: PackedScene = (
+		load("res://levels/cinematics/OpeningCinematic.tscn") as PackedScene
+	)
+	_assert(cin_scene != null, "OpeningCinematic.tscn failed to load")
+	if cin_scene:
+		var cin: Node = cin_scene.instantiate()
+		root.add_child(cin)
+		await physics_frame
+		await process_frame
+		_assert(cin.get_node_or_null("KaiCinematicActor") != null, "OpeningCinematic missing Kai")
+		_assert(
+			cin.get_node_or_null("CinematicOverlay/SubtitlePanel") != null,
+			"OpeningCinematic missing SubtitlePanel"
+		)
+		_assert(
+			float(cin.get("_elapsed")) >= 0.0,
+			"OpeningCinematic timeline did not initialize"
+		)
+		cin.queue_free()
+		await physics_frame
+
+	var gym_scene: PackedScene = (
+		load("res://levels/movement_gym/MovementTestCourse.tscn") as PackedScene
+	)
 	_assert(gym_scene != null, "MovementTestCourse.tscn failed to load")
 	if gym_scene:
 		var gym: Node = gym_scene.instantiate()
@@ -511,25 +507,30 @@ func _test_level_and_perf_optimizations() -> void:
 				"PlayerHUD missing MovementDebugPanel"
 			)
 			_assert(
-				gym_player.get_node_or_null("MovementDebugVisuals") != null,
-				"Player missing MovementDebugVisuals"
-			)
-			var flow_mod: Node = gym_player.find_child("KaiFlowAnimator", true, false)
-			_assert(
-				flow_mod is KaiFlowAnimator and (flow_mod as SkeletonModifier3D).active,
-				"Player Skeleton3D missing active KaiFlowAnimator procedural flow layer"
+				gym_player.smooth != null and gym_player.smooth.active,
+				"Runner Skeleton3D missing active Smoother layer"
 			)
 			var gm: Node = gym_player.get_node_or_null("/root/GameManager")
 			_assert(
 				gm == null or gm.get("debug_movement_overlay") == false,
-				"3D debug probe rays should default OFF at startup until F3"
+				"Debug overlay should default OFF until F3"
 			)
 		var designated_count: int = gym.get_tree().get_nodes_in_group(&"wall_run_surface").size()
 		_assert(designated_count >= 2, "MovementTestCourse missing designated wall_run_surface walls")
+		_assert(
+			gym.get_node_or_null("Station7_ClimbAndWallLeapBack/ClimbTowerWall") != null,
+			"MovementTestCourse missing Station7 ClimbTowerWall"
+		)
+		_assert(
+			gym.get_node_or_null("Station8_SkyDropAndBulletTime/SkyDropDeck") != null,
+			"MovementTestCourse missing Station8 SkyDropDeck"
+		)
 		gym.queue_free()
 		await physics_frame
 
-	var level_scene: PackedScene = load("res://levels/vertical_slice/VerticalSliceLevel.tscn") as PackedScene
+	var level_scene: PackedScene = (
+		load("res://levels/vertical_slice/VerticalSliceLevel.tscn") as PackedScene
+	)
 	_assert(level_scene != null, "VerticalSliceLevel.tscn failed to load")
 	if not level_scene:
 		return
@@ -543,6 +544,86 @@ func _test_level_and_perf_optimizations() -> void:
 	if city:
 		_assert(_count_csg_nodes(city) == 0, "CityGenerator should not spawn runtime CSGShape3D nodes")
 		_assert(city.get_node_or_null("Ocean") != null, "CityGenerator missing Ocean")
+		_assert(
+			city.get_node_or_null("ParkourElements/RooftopClimbTower") != null,
+			"CityGenerator missing RooftopClimbTower"
+		)
+		_assert(
+			city.get_node_or_null("CityFurniture/StreetLamp_0") != null,
+			"CityGenerator missing CityFurniture StreetLamps"
+		)
+		_assert(
+			city.get_node_or_null("CityBoundaries/NorthWall") != null,
+			"Phase B CityBoundaries perimeter walls missing"
+		)
+		_assert(
+			city.get_node_or_null("CityBoundaries/MaglevTrain") != null,
+			"Phase B MaglevTrain transit corridor missing"
+		)
+		_assert(
+			city.get_tree().get_nodes_in_group(&"city_poi").size() >= 8,
+			"CityGenerator missing city_poi landmarks for NPCs"
+		)
+		_assert(
+			city.get_node_or_null("CityBoundaries/BayIsland1") != null,
+			"Environment missing BayIsland1 coastal landmark"
+		)
+		var safehouse: Node = city.get_node_or_null("Buildings/Safehouse")
+		_assert(safehouse != null, "CityGenerator missing interactive Kai's Den Safehouse")
+		if safehouse:
+			var stations: Array = safehouse.get("_stations") as Array
+			_assert(stations.size() == 4, "Kai's Den must expose 4 interactive stations")
+		var phase_c: Node = city.get_node_or_null("PhaseCRooftopCourse")
+		_assert(phase_c != null, "CityGenerator missing PhaseCRooftopCourse")
+		if phase_c:
+			_assert(
+				phase_c.get_node_or_null("Block4ClimbWall") != null
+				and phase_c.get_node_or_null("SkyWallPanelL") != null
+				and phase_c.get_node_or_null("MonorailPlatform") != null,
+				"PhaseCRooftopCourse missing core rooftop traversal geometry"
+			)
+			for bi in range(6):
+				_assert(
+					phase_c.get_node_or_null("FlowBeacon_%d" % bi) != null,
+					"PhaseCRooftopCourse missing FlowBeacon_%d" % bi
+				)
+		var cycle: Node = city.get_node_or_null("DayNightCycle")
+		_assert(cycle != null, "CityGenerator missing DayNightCycle")
+		if cycle:
+			_assert(
+				float(cycle.get("cycle_seconds")) >= 600.0,
+				"DayNightCycle duration too fast; expected >= 600s"
+			)
+			_assert(
+				cycle.get_node_or_null("SkyClouds/Cloud_0") != null,
+				"DayNightCycle missing stylized SkyClouds"
+			)
+			cycle.advance_hours(16.0)
+			_assert(
+				float(cycle.get("night_factor")) > 0.7 and cycle.get_phase_name() == "NIGHT",
+				"DayNightCycle failed to transition to NIGHT phase"
+			)
+			if safehouse:
+				var pre_h: float = float(cycle.get("time_hours"))
+				safehouse.call("_trigger_station", "bunk")
+				var delta_h: float = fmod(float(cycle.get("time_hours")) - pre_h + 24.0, 24.0)
+				_assert(
+					absf(delta_h - 6.0) < 0.25,
+					"Kai's Den bunk interaction failed to shift time +6h"
+				)
+	var level_player: Node = level.get_node_or_null("Player")
+	if level_player:
+		var hud: Node = level_player.get_node_or_null("PlayerHUD")
+		_assert(hud != null, "VerticalSliceLevel Player missing PlayerHUD")
+		if hud:
+			for hname: String in ["VitalCard", "BeaconPill", "InteractPrompt", "LoreCard"]:
+				var ctrl := hud.get_node_or_null(hname) as Control
+				_assert(ctrl != null, "PlayerHUD missing custom panel %s" % hname)
+				if ctrl:
+					_assert(
+						ctrl.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+						"PlayerHUD panel %s must ignore mouse input" % hname
+					)
 	level.queue_free()
 	await physics_frame
 

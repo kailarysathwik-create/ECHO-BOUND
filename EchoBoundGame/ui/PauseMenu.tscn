@@ -20,27 +20,27 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -150.0
-offset_top = -170.0
-offset_right = 150.0
-offset_bottom = 170.0
+offset_left = -180.0
+offset_top = -275.0
+offset_right = 180.0
+offset_bottom = 275.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 9
 
 [node name="BtnResume" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 text = "RESUME"
 
 [node name="BtnRespawn" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 text = "RESPAWN (R)"
 
 [node name="SensLabel" type="Label" parent="VBoxContainer"]
 layout_mode = 2
-text = "Sensitivity: 1.00x"
+text = "Mouse Sensitivity: 1.00x"
 
 [node name="SensSlider" type="HSlider" parent="VBoxContainer"]
 layout_mode = 2
@@ -60,12 +60,48 @@ max_value = 100.0
 step = 1.0
 value = 75.0
 
-[node name="DebugCheck" type="CheckButton" parent="VBoxContainer"]
+[node name="CtrlLayoutBtn" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "Controller Prompts: AUTO (XBOX/PS)"
+
+[node name="CtrlSensLabel" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+text = "Controller Stick Sens: 1.40x"
+
+[node name="CtrlSensSlider" type="HSlider" parent="VBoxContainer"]
+layout_mode = 2
+min_value = 0.4
+max_value = 3.2
+step = 0.1
+value = 1.4
+
+[node name="DeadzoneLabel" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+text = "Controller Deadzone: 0.15"
+
+[node name="DeadzoneSlider" type="HSlider" parent="VBoxContainer"]
+layout_mode = 2
+min_value = 0.05
+max_value = 0.4
+step = 0.01
+value = 0.15
+
+[node name="InvertYCheck" type="CheckButton" parent="VBoxContainer"]
+layout_mode = 2
+text = "Invert Camera Y-Axis"
+
+[node name="VibrationCheck" type="CheckButton" parent="VBoxContainer"]
 layout_mode = 2
 button_pressed = true
+text = "Controller Vibration"
+
+[node name="DebugCheck" type="CheckButton" parent="VBoxContainer"]
+layout_mode = 2
+button_pressed = false
 text = "Debug HUD & Rays (F3)"
 
 [node name="BtnQuit" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 text = "QUIT TO MENU"

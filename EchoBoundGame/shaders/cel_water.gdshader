@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_back, blend_mix, depth_draw_opaque;
 
-// Stylized cel-shaded harbor water for Helios City.
+// Stylized cel-shaded harbor water for Helios City (Vulkan-safe).
 
 uniform vec4 deep_color : source_color = vec4(0.04, 0.24, 0.45, 0.92);
 uniform vec4 shallow_color : source_color = vec4(0.14, 0.62, 0.85, 0.88);
@@ -23,7 +23,8 @@ void vertex() {
 
 
 void fragment() {
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
+	float ndotv = clamp(dot(NORMAL, VIEW), 0.0, 0.999);
+	float fresnel = pow(max(1.0 - ndotv, 0.0001), 2.5);
 	float band = smoothstep(-0.1, 0.15, v_crest);
 	float foam = smoothstep(0.68, 0.76, v_crest + fresnel * 0.25);
 
@@ -34,5 +35,5 @@ void fragment() {
 	ALPHA = mix(deep_color.a, foam_color.a, foam * 0.4);
 	ROUGHNESS = 0.15;
 	METALLIC = 0.1;
-	EMISSION = shallow_color.rgb * (fresnel * 0.25 + foam * 0.15);
+	EMISSION = clamp(shallow_color.rgb * (fresnel * 0.25 + foam * 0.15), vec3(0.0), vec3(2.0));
 }

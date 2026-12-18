@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Extracts all 27 cleaned, retargeted, speed-calibrated animations from
+## Extracts all 46 cleaned, retargeted, speed-calibrated animations from
 ## res://entities/player/kai_refined.glb into res://entities/player/kai_animations.res
 ## with cyclic loop flags and verifies zero horizontal XZ root drift.
 
@@ -9,10 +9,27 @@ const OUT_LIB_PATH: String = "res://entities/player/kai_animations.res"
 
 const ONE_SHOT_CLIPS: PackedStringArray = [
 	"jump",
+	"jump_left",
+	"antigrav_flip",
+	"corkscrew",
+	"corkscrew_left",
+	"side_flip_left",
+	"side_flip_right",
+	"back_flip",
+	"air_dash",
+	"dash_left",
+	"dash_right",
+	"vault",
+	"side_vault_left",
+	"side_vault_right",
+	"wall_kick",
+	"wall_kick_left",
+	"slide",
+	"slide_left",
+	"roll_land",
+	"roll_land_left",
 	"land",
 	"land_roll",
-	"slide",
-	"vault",
 	"ledge_climb",
 	"turn_left",
 	"turn_right",

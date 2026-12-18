@@ -1,880 +1,1064 @@
 class_name Player
 extends CharacterBody3D
-## ═════════════════════════════════════════════════════════════════════════════
-## ECHOBOUND – Kai Vance 3rd-Person Parkour Controller
-## Modular host for MovementConfig, TraversalDetector, CameraRig, OSIK foot rig,
-## baked AnimationLibrary, cel shaders, stair stepper, and FSM states.
-## ═════════════════════════════════════════════════════════════════════════════
+## Third-person cel-shaded parkour controller for ECHOBOUND using all 39 parkour_moves.glb clips.
+## WASD move, Space jump/vault/mantle/climb/leap/float, C slide, Shift dash, Q/E dodge/leap,
+## V slow-motion focus, Tab strafe lock, 1-5 emotes, R respawn, free mouse look + RMB fallback.
 
-const CEL_SHADER := preload("res://shaders/cel_shaded.gdshader")
-const OUTLINE_SHADER := preload("res://shaders/cel_outline.gdshader")
-const KAI_SCENE := preload("res://entities/player/kai_refined.glb")
-const BAKED_ANIM_LIB_PATH := "res://entities/player/kai_animations.res"
+enum S { GROUND, AIR, WALL, SLIDE, VAULT, ROLL, DASH, CLIMB, MANTLE, EMOTE }
 
-static var _runtime_anim_lib_cache: AnimationLibrary
+const PARKOUR_MODEL_SCENE := preload("res://entities/player/parkour_moves.glb")
+const ParkourVfxScript := preload("res://entities/player/parkour_vfx.gd")
+const InertialSmootherScript := preload("res://entities/player/inertial_smoother.gd")
+const LOOPS: PackedStringArray = [
+	"idle", "idle_relaxed", "run", "wall_run", "wall_run_left",
+	"wall_climb", "antigrav_float", "run_back", "strafe_left", "strafe_right",
+]
+const LAND_AT: Dictionary = {
+	"jump": 0.84, "jump_left": 0.84, "antigrav_flip": 0.96, "corkscrew": 1.0,
+	"corkscrew_left": 1.0, "wall_kick": 0.9, "wall_kick_left": 0.9,
+	"air_dash": 1.0, "dash_left": 0.65, "dash_right": 0.65,
+	"side_flip_left": 0.86, "side_flip_right": 0.86, "back_flip": 0.92,
+	"wall_leap_left": 0.56, "wall_leap_right": 0.56, "wall_leap_back": 0.56,
+}
+const HIT_TIMES: Dictionary = {
+	"vault": 0.80, "side_vault_right": 0.80, "side_vault_left": 0.80,
+	"roll_land": 0.22, "roll_land_left": 0.22, "corkscrew": 1.0,
+	"corkscrew_left": 1.0, "antigrav_flip": 0.96, "wall_kick": 0.90,
+	"wall_kick_left": 0.90, "air_dash": 0.12, "dash_left": 0.12,
+	"dash_right": 0.12, "mantle": 0.88,
+}
+const BT_WINDOWS: Dictionary = {
+	"corkscrew": Vector2(0.34, 0.74), "corkscrew_left": Vector2(0.34, 0.74),
+	"antigrav_flip": Vector2(0.34, 0.70), "wall_kick": Vector2(0.36, 0.68),
+	"wall_kick_left": Vector2(0.36, 0.68), "wall_leap_left": Vector2(0.12, 0.46),
+	"wall_leap_right": Vector2(0.12, 0.46), "wall_leap_back": Vector2(0.12, 0.48),
+	"back_flip": Vector2(0.28, 0.66), "side_flip_left": Vector2(0.26, 0.60),
+	"side_flip_right": Vector2(0.26, 0.60),
+}
+const TOON: String = (
+	"shader_type spatial; render_mode specular_disabled;"
+	+ " void fragment(){ALBEDO=COLOR.rgb;}"
+	+ " void light(){float n=dot(NORMAL,LIGHT);"
+	+ " float b=n>0.55?1.0:(n>0.05?0.6:0.25);"
+	+ " DIFFUSE_LIGHT+=LIGHT_COLOR*b*ATTENUATION/PI;}"
+)
+const OUTLINE: String = (
+	"shader_type spatial; render_mode unshaded, cull_front;"
+	+ " void vertex(){VERTEX+=NORMAL*0.012;}"
+	+ " void fragment(){ALBEDO=vec3(0.02,0.02,0.06);}"
+)
+const TRICK_CLIPS: PackedStringArray = ["antigrav_flip", "corkscrew", "corkscrew_left"]
+const VAULT_CLIPS: PackedStringArray = ["vault", "side_vault_right", "side_vault_left"]
+const EMOTE_CLIPS: PackedStringArray = [
+	"emote_wave", "emote_stretch", "emote_look", "emote_box", "emote_dance",
+]
+const ECHO_FLASH_CLIPS: PackedStringArray = [
+	"antigrav_flip", "corkscrew", "corkscrew_left", "back_flip",
+	"side_flip_left", "side_flip_right", "wall_leap_left",
+	"wall_leap_right", "wall_leap_back", "wall_kick", "wall_kick_left",
+]
+const STATE_NAMES: PackedStringArray = [
+	"GROUND", "AIR", "WALL", "SLIDE", "VAULT", "ROLL", "DASH", "CLIMB", "MANTLE", "EMOTE",
+]
 
-# ── Exports ──────────────────────────────────────────────────────────────────
-@export var config: MovementConfig
+@export var spawn_test_course: bool = true
+@export var walk_speed: float = 4.6
+@export var run_speed: float = 9.0
+@export var jump_force: float = 8.0
+@export var gravity: float = 22.0
+@export var roll_impact: float = 12.5
+@export var climb_speed: float = 4.4
+@export var echo_trails_enabled: bool = false
 
-@export_category("Movement Overrides")
-@export var walk_speed: float = 3.8
-@export var sprint_speed: float = 8.2
-@export var crouch_speed: float = 2.6
-@export var max_momentum_speed: float = 14.0
-@export var ground_acceleration: float = 16.0
-@export var ground_deceleration: float = 20.0
-@export var air_acceleration: float = 6.8
-@export var air_deceleration: float = 0.9
-@export var turn_speed: float = 16.0
-@export var jump_velocity: float = 7.6
-@export var jump_cut_multiplier: float = 0.50
-@export var gravity_multiplier: float = 1.85
-@export var coyote_time: float = 0.14
-@export var jump_buffer_time: float = 0.14
-@export var ground_snap_length: float = 0.30
-@export var max_step_height: float = 0.48
-@export var min_step_height: float = 0.06
-@export var hard_landing_speed: float = 4.5
-@export var respawn_fall_y: float = -25.0
+var state: S = S.GROUND
+var model: Node3D
+var anim: AnimationPlayer
+var skel: Skeleton3D
+var cam := Camera3D.new()
+var col := CollisionShape3D.new()
+var shape := CapsuleShape3D.new()
+var facing: Vector3 = Vector3.FORWARD
+var current: String = ""
+var flips: int = 0
+var tricks: int = 0
+var can_dash: bool = true
+var timer: float = 0.0
+var wall_cd: float = 0.0
+var climb_cd: float = 0.0
+var shake: float = 0.0
+var echo_t: float = 0.0
+var yaw: float = 0.0
+var pitch: float = 0.0
+var wall_n: Vector3 = Vector3.ZERO
+var vault_from: Vector3 = Vector3.ZERO
+var vault_time: float = 0.6
+var mantle_from: Vector3 = Vector3.ZERO
+var mantle_to: Vector3 = Vector3.ZERO
+var mantle_time: float = 0.62
+var climb_n: Vector3 = Vector3.ZERO
+var dash_dir: Vector3 = Vector3.ZERO
+var strafing: bool = false
+var wall_right: bool = true
+var sprinting: bool = false
+var manual_slowmo: bool = false
+var bt_intensity: float = 0.0
+var slow_t: float = 0.0
+var slow_to: float = 1.0
+var combo_count: int = 0
+var combo_label: String = ""
+var combo_timer: float = 0.0
+var coyote_t: float = 0.0
+var jump_buf_t: float = 0.0
+var damage_flash: float = 0.0
+var smooth: SkeletonModifier3D
 
-@export_category("Parkour Overrides")
-@export var slide_speed: float = 10.6
-@export var slide_duration: float = 0.95
-@export var slide_jump_boost: float = 1.8
-@export var wall_run_speed: float = 9.0
-@export var wall_run_duration: float = 1.75
-@export var wall_run_gravity_start: float = 0.08
-@export var wall_run_gravity_end: float = 0.50
-@export var wall_jump_up_force: float = 7.1
-@export var wall_jump_away_force: float = 7.6
-@export var wall_jump_forward_force: float = 4.0
-@export var wall_regrab_cooldown: float = 0.28
-@export var vertical_wall_run_height: float = 3.8
-@export var vertical_wall_run_duration: float = 0.85
-@export var vault_min_height: float = 0.40
-@export var vault_max_height: float = 1.35
-@export var vault_probe_distance: float = 1.20
-@export var vault_exit_speed: float = 6.8
-@export var max_parkour_stamina: float = 100.0
-@export var wall_stamina_drain: float = 24.0
-@export var stamina_regen_rate: float = 44.0
-@export var require_designated_wall_surface: bool = true
-@export_flags_3d_physics var traversal_collision_mask: int = 3
-
-@export_category("Camera & IK")
-@export var mouse_sensitivity: float = 0.0026
-@export var controller_look_sensitivity: float = 2.4
-@export var min_pitch: float = -48.0
-@export var max_pitch: float = 64.0
-@export var base_fov: float = 75.0
-@export var sprint_fov: float = 90.0
-@export var parkour_fov: float = 96.0
-@export var enable_foot_ik: bool = false
-@export var foot_ik_ray_length: float = 0.65
-@export var foot_ik_height_offset: float = 0.08
-@export var foot_ik_blend_speed: float = 14.0
-
-# ── Public Runtime State ───────────────────────────────────────────────────
-var current_speed: float = 0.0
-var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
-var parkour_stamina: float = 100.0
-var anim_player: AnimationPlayer
-var anim_tree: AnimationTree
-var pending_vault: Dictionary = {}
-var pending_ledge: Dictionary = {}
-var pending_wall: Dictionary = {}
-var ledge_regrab_timer: float = 0.0
-
-# ── Private State & IK Rig ───────────────────────────────────────────────────
-var _kai_node: Node3D
-var _skeleton: Skeleton3D
-var _root_bone_name: String = ""
 var _spawn_position: Vector3 = Vector3.ZERO
-var _facing_direction: Vector3 = Vector3.FORWARD
-var _facing_yaw: float = 0.0
-var _coyote_timer: float = 0.0
-var _jump_buffer_timer: float = 0.0
-var _wall_regrab_timer: float = 0.0
-var _last_wall_normal: Vector3 = Vector3.ZERO
-var _standing_height: float = 1.8
-var _crouch_height: float = 0.88
-var _slide_height: float = 0.74
-var _kai_base_y: float = 0.0
-var _visual_y_offset: float = 0.0
-var _step_visual_offset_y: float = 0.0
-var _visual_pitch_rad: float = 0.0
-var _locomotion_speed_filtered: float = 0.0
-var _post_land_action_timer: float = 0.0
-var _active_action_slot: String = "action_a"
-var _current_action_anim: String = ""
-var _in_locomotion_mode: bool = true
-var _action_a_node: AnimationNodeAnimation
-var _action_b_node: AnimationNodeAnimation
-var _state_blend_node: AnimationNodeTransition
-var _left_foot_ik: OSIK
-var _right_foot_ik: OSIK
-var _left_foot_target: Marker3D
-var _right_foot_target: Marker3D
-var _left_foot_pole: Marker3D
-var _right_foot_pole: Marker3D
-var _foot_ik_weight: float = 0.0
-var _kai_flow: KaiFlowAnimator
-
-# ── Child Nodes ──────────────────────────────────────────────────────────────
-@onready var camera_pivot: Node3D = $CameraPivot
-@onready var spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
-@onready var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
-@onready var state_machine: StateMachine = $StateMachine
-@onready var visuals: Node3D = $Visuals
-@onready var traversal_sensors: Node3D = $TraversalSensors
-@onready var collision_shape: CollisionShape3D = $CollisionShape3D
-@onready var wall_ray_left: RayCast3D = $TraversalSensors/WallRayLeft
-@onready var wall_ray_right: RayCast3D = $TraversalSensors/WallRayRight
-@onready var forward_wall_ray: RayCast3D = $TraversalSensors/ForwardWallRay
-@onready var ceiling_cast: ShapeCast3D = $TraversalSensors/CeilingCast
-@onready var ground_shape_cast: ShapeCast3D = $TraversalSensors/GroundShapeCast
-@onready var traversal_detector: TraversalDetector = $TraversalDetector
-@onready var camera_rig: CameraRig = $CameraRig
-@onready var ability_manager: AbilityManager = $AbilityManager
-@onready var health_component: HealthComponent = $HealthComponent
-@onready var health_bar: ProgressBar = $PlayerHUD/HealthBar
+var _idle_still_t: float = 0.0
+var _prev_clip_t: float = 0.0
+var _regen_cd: float = 0.0
+var _emote_cycle_idx: int = 0
+var _health: Node
+var _vfx: Node = ParkourVfxScript.new()
+var is_reloading: bool = false
+var _reload_timer: float = 0.0
+var _cam_sphere: SphereShape3D
+var _cam_cur_dist: float = 5.5
 
 
 func _ready() -> void:
+	add_to_group(&"player")
 	_spawn_position = global_position
-	_ensure_config()
-	current_speed = config.walk_speed
-	parkour_stamina = config.max_parkour_stamina
-
+	_ensure_inputs()
+	col = ParkourVfxScript.setup_collider(self, col, shape)
+	shape = col.shape as CapsuleShape3D
+	_setup_character()
+	ParkourVfxScript.setup_camera(self, cam)
+	cam.near = 0.08
+	_cam_sphere = SphereShape3D.new()
+	_cam_sphere.radius = 0.34
+	_health = get_node_or_null("HealthComponent")
+	_vfx.name = "ParkourVfx"
+	add_child(_vfx)
+	_vfx.setup(self, skel)
+	var tree := get_tree()
+	if tree:
+		tree.physics_interpolation = true
+	var is_standalone: bool = tree != null and get_parent() == tree.root
+	if spawn_test_course or is_standalone:
+		_spawn_standalone_course()
 	if DisplayServer.get_name() != "headless":
 		call_deferred("_capture_mouse")
 
-	traversal_detector.setup(self, traversal_sensors, config)
-	camera_rig.setup(self, camera_pivot, spring_arm, camera, config)
-	_setup_kai()
-	reset_physics_interpolation()
-
-	if health_component and health_bar:
-		health_bar.max_value = health_component.max_health
-		health_bar.value = health_component.current_health
-		health_component.health_changed.connect(
-			func(curr: float, _max_h: float) -> void: health_bar.value = curr
-		)
-
-
-func _input(event: InputEvent) -> void:
-	var pause_menu := get_node_or_null("PlayerHUD/PauseMenu") as CanvasLayer
-	if get_tree().paused or (pause_menu and pause_menu.visible):
-		return
-
-	if event is InputEventMouseMotion:
-		var motion := event as InputEventMouseMotion
-		var is_captured: bool = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-		var is_dragging: bool = (
-			(motion.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT)) != 0
-		)
-		if is_captured or is_dragging:
-			camera_rig.apply_mouse_motion(motion.relative)
-	elif event is InputEventMouseButton and DisplayServer.get_name() != "headless":
-		var mb := event as InputEventMouseButton
-		if mb.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-			var hovered := get_viewport().gui_get_hovered_control()
-			if hovered == null or hovered.mouse_filter == Control.MOUSE_FILTER_IGNORE:
-				_capture_mouse()
-	elif event.is_action_pressed("respawn"):
-		respawn()
-
 
 func _capture_mouse() -> void:
-	if DisplayServer.get_name() != "headless" and not get_tree().paused:
+	if is_inside_tree() and not _is_pause_menu_open() and not get_tree().paused:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _process(delta: float) -> void:
-	# CameraRig updates safely at render rate since CameraPivot is top_level without interp.
-	camera_rig.process_frame(delta, is_on_floor(), velocity)
-
-
-func _physics_process(delta: float) -> void:
-	if global_position.y < config.respawn_fall_y:
-		respawn()
-		return
-	if _post_land_action_timer > 0.0:
-		_post_land_action_timer = maxf(0.0, _post_land_action_timer - delta)
-	_step_visual_offset_y = lerpf(_step_visual_offset_y, 0.0, 1.0 - exp(-18.0 * delta))
-	if _kai_node:
-		var vis_alpha: float = 1.0 - exp(-18.0 * delta)
-		var target_y: float = _kai_base_y + _visual_y_offset + _step_visual_offset_y
-		_kai_node.position.y = lerpf(_kai_node.position.y, target_y, vis_alpha)
-		_kai_node.rotation.x = lerpf(_kai_node.rotation.x, _visual_pitch_rad, vis_alpha)
-	_tick_timers_and_ik(delta)
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func respawn() -> void:
+	Engine.time_scale = 1.0
+	bt_intensity = 0.0
+	manual_slowmo = false
+	slow_t = 0.0
+	slow_to = 1.0
 	global_position = _spawn_position
 	velocity = Vector3.ZERO
-	parkour_stamina = config.max_parkour_stamina
-	_coyote_timer = 0.0
-	_jump_buffer_timer = 0.0
-	_wall_regrab_timer = 0.0
-	ledge_regrab_timer = 0.0
-	set_collision_stance("stand")
-	camera_rig.snap_to_player()
+	state = S.GROUND
+	flips = 0
+	can_dash = true
+	timer = 0.0
+	wall_cd = 0.0
+	climb_cd = 0.0
+	shake = 0.0
+	combo_count = 0
+	combo_label = ""
+	combo_timer = 0.0
+	coyote_t = 0.0
+	jump_buf_t = 0.0
+	damage_flash = 0.0
+	is_reloading = false
+	_reload_timer = 0.0
+	_regen_cd = 0.0
+	_idle_still_t = 0.0
+	_cam_cur_dist = 5.5
+	var hud := get_node_or_null("PlayerHUD")
+	if hud and hud.has_method("hide_reload"):
+		hud.hide_reload()
+	if _health:
+		_health.is_dead = false
+		_health.current_health = _health.max_health
+		_health.health_changed.emit(_health.current_health, _health.max_health)
+	facing = Vector3.FORWARD
+	col.disabled = false
+	_height(1.8)
+	if model:
+		model.rotation = Vector3(0.0, atan2(facing.x, facing.z), 0.0)
+	var target := global_position + Vector3.UP * 1.3
+	var cam_off := Vector3(0.0, 1.1, 5.5).rotated(Vector3.RIGHT, pitch).rotated(Vector3.UP, yaw)
+	cam.global_position = target + cam_off
+	cam.look_at(target)
 	reset_physics_interpolation()
-	if state_machine:
-		state_machine.change_state("idle")
 
 
-func mark_wall_jumped(wall_normal: Vector3) -> void:
-	_last_wall_normal = Vector3(wall_normal.x, 0.0, wall_normal.z).normalized()
-	_wall_regrab_timer = config.wall_regrab_cooldown
+func get_state_name() -> String:
+	return STATE_NAMES[int(state)]
 
 
-func has_coyote_time() -> bool:
-	return is_on_floor() or _coyote_timer > 0.0
+func get_clip_name() -> String:
+	return current
 
 
-func has_jump_buffer() -> bool:
-	return _jump_buffer_timer > 0.0
+func is_in_state(state_label: String) -> bool:
+	return get_state_name().to_lower() == state_label.to_lower()
 
 
-func consume_jump_triggers() -> void:
-	_coyote_timer = 0.0
-	_jump_buffer_timer = 0.0
-
-
-func get_movement_input() -> Vector3:
-	var raw: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	if raw.length_squared() < 0.0001:
-		return Vector3.ZERO
-
-	var shaped := Vector3(
-		raw.x * sqrt(maxf(0.0, 1.0 - raw.y * raw.y * 0.5)),
-		0.0,
-		raw.y * sqrt(maxf(0.0, 1.0 - raw.x * raw.x * 0.5))
-	)
-	var cam_basis := Basis(Vector3.UP, camera_rig.get_yaw())
-	var world_dir: Vector3 = cam_basis * shaped
-	world_dir.y = 0.0
-	return world_dir.normalized()
-
-
-func get_facing_direction() -> Vector3:
-	return _facing_direction
-
-
-func set_facing_direction(dir: Vector3, delta: float, instant: bool = false) -> void:
-	var flat := Vector3(dir.x, 0.0, dir.z)
-	if flat.length_squared() < 0.0001:
+func _input(e: InputEvent) -> void:
+	if get_tree() and get_tree().paused:
 		return
-	_facing_direction = flat.normalized()
-	var target_yaw: float = atan2(-_facing_direction.x, -_facing_direction.z)
-	if instant:
-		_facing_yaw = target_yaw
-	else:
-		_facing_yaw = lerp_angle(_facing_yaw, target_yaw, 1.0 - exp(-config.turn_speed * delta))
-
-	visuals.rotation.y = _facing_yaw
-	traversal_sensors.rotation.y = _facing_yaw
-
-
-func apply_ground_movement(direction: Vector3, target_speed: float, delta: float) -> void:
-	var accel: float = config.ground_acceleration
-	var decel: float = config.ground_deceleration
-	var rate: float = accel if direction != Vector3.ZERO else decel
-	var alpha: float = 1.0 - exp(-rate * delta)
-	velocity.x = lerpf(velocity.x, direction.x * target_speed, alpha)
-	velocity.z = lerpf(velocity.z, direction.z * target_speed, alpha)
-
-	if direction != Vector3.ZERO:
-		set_facing_direction(direction, delta)
-		_apply_stair_step(direction)
-
-
-func apply_air_movement(direction: Vector3, target_speed: float, delta: float) -> void:
-	var clamped_speed: float = minf(target_speed, config.max_momentum_speed)
-	var horiz_vel := Vector3(velocity.x, 0.0, velocity.z)
-	if direction == Vector3.ZERO:
-		var decel_alpha: float = 1.0 - exp(-config.air_deceleration * delta)
-		velocity.x = lerpf(velocity.x, 0.0, decel_alpha)
-		velocity.z = lerpf(velocity.z, 0.0, decel_alpha)
+	if _is_pause_menu_open():
 		return
-
-	var wish_dir: Vector3 = Vector3(direction.x, 0.0, direction.z).normalized()
-	var prev_speed: float = horiz_vel.length()
-	var rate: float = config.air_acceleration
-	if absf(velocity.y) < config.apex_velocity_threshold:
-		rate *= config.apex_air_accel_boost
-
-	# Preserve momentum along perpendicular headings while allowing full air braking & strafe steer.
-	var current_along_wish: float = horiz_vel.dot(wish_dir)
-	var add_speed: float = clamped_speed - current_along_wish
-	if add_speed > 0.0:
-		var accel_step: float = minf(add_speed, clamped_speed * rate * delta)
-		horiz_vel += wish_dir * accel_step
-
-	var speed_ceiling: float = minf(maxf(prev_speed, clamped_speed), config.max_momentum_speed)
-	if horiz_vel.length() > speed_ceiling:
-		horiz_vel = horiz_vel.normalized() * speed_ceiling
-
-	velocity.x = horiz_vel.x
-	velocity.z = horiz_vel.z
-	set_facing_direction(direction, delta)
-
-
-func apply_gravity(delta: float, scale: float = 1.0) -> void:
-	if not is_on_floor():
-		var mult: float = config.gravity_multiplier * scale
-		if is_equal_approx(scale, 1.0) and absf(velocity.y) < config.apex_velocity_threshold:
-			mult *= config.apex_gravity_multiplier
-		velocity.y -= gravity * mult * delta
-
-
-func apply_external_impulse(impulse: Vector3) -> void:
-	velocity += impulse
-
-
-func request_state_override(state_name: String) -> void:
-	if state_machine:
-		state_machine.change_state(state_name)
-
-
-func detect_horizontal_wall() -> Dictionary:
-	return traversal_detector.detect_horizontal_wall(
-		_facing_direction, parkour_stamina, _wall_regrab_timer, _last_wall_normal
-	)
-
-
-func detect_vertical_wall() -> Dictionary:
-	return traversal_detector.detect_vertical_wall(
-		_facing_direction, parkour_stamina, _wall_regrab_timer, _last_wall_normal
-	)
-
-
-func check_vault_target() -> Dictionary:
-	return traversal_detector.detect_vault_target(_facing_direction)
-
-
-func can_stand_up() -> bool:
-	return traversal_detector.can_stand_up()
-
-
-func set_collision_stance(stance: String) -> void:
-	var capsule := collision_shape.shape as CapsuleShape3D
-	if not capsule:
-		return
-	match stance:
-		"slide":
-			capsule.height = _slide_height
-			collision_shape.position.y = _slide_height * 0.5
-			camera_rig.set_stance_offset(-0.60)
-			_visual_y_offset = -0.04
-			_visual_pitch_rad = 0.0
-		"crouch":
-			capsule.height = _crouch_height
-			collision_shape.position.y = _crouch_height * 0.5
-			camera_rig.set_stance_offset(-0.48)
-			_visual_y_offset = -0.05
-			_visual_pitch_rad = 0.0
-		_:
-			capsule.height = _standing_height
-			collision_shape.position.y = _standing_height * 0.5
-			camera_rig.set_stance_offset(0.0)
-			_visual_y_offset = 0.0
-			_visual_pitch_rad = 0.0
-
-
-func play_locomotion(horiz_speed: float, delta: float) -> void:
-	if _post_land_action_timer > 0.0:
-		return
-	var alpha: float = 1.0 - exp(-12.0 * delta) if delta > 0.0 else 1.0
-	_locomotion_speed_filtered = lerpf(_locomotion_speed_filtered, maxf(0.0, horiz_speed), alpha)
-	if anim_tree and anim_tree.active:
-		var spd: float = _locomotion_speed_filtered
-		var nat_gait: float = _natural_gait_speed(spd)
-		var rate: float = 1.0 if spd < 0.16 else clampf(spd / nat_gait, 0.55, 1.38)
-		anim_tree.set("parameters/Locomotion/blend_position", clampf(spd, 0.0, 9.0))
-		anim_tree.set("parameters/LocoScale/scale", rate)
-		if not _in_locomotion_mode:
-			if _state_blend_node:
-				_state_blend_node.xfade_time = 0.10
-			anim_tree.set("parameters/StateBlend/transition_request", "locomotion")
-			_in_locomotion_mode = true
-			_current_action_anim = ""
-		return
-
-	if _locomotion_speed_filtered < 0.35:
-		play_anim("idle", 0.2, 1.0)
-	elif _locomotion_speed_filtered < config.walk_speed * 1.15:
-		play_anim("walk", 0.18, clampf(_locomotion_speed_filtered / 1.67, 0.7, 1.45))
-	elif _locomotion_speed_filtered < config.sprint_speed * 0.82:
-		play_anim("run", 0.16, clampf(_locomotion_speed_filtered / 5.21, 0.75, 1.35))
-	else:
-		play_anim("sprint", 0.14, clampf(_locomotion_speed_filtered / 6.41, 0.85, 1.4))
-
-
-func play_anim(
-	anim_name: String, blend: float = 0.16, speed_scale: float = 1.0, hold_sec: float = 0.0
-) -> void:
-	if not anim_player or not anim_player.has_animation(anim_name):
-		return
-	_post_land_action_timer = hold_sec
-
-	if anim_tree and anim_tree.active:
-		if anim_name in ["idle", "walk", "run", "sprint"]:
-			var target_spd: float = 0.0
-			if anim_name == "walk":
-				target_spd = config.walk_speed
-			elif anim_name == "run":
-				target_spd = 5.21
-			elif anim_name == "sprint":
-				target_spd = config.sprint_speed
-			_locomotion_speed_filtered = target_spd
-			anim_tree.set("parameters/Locomotion/blend_position", target_spd)
-			anim_tree.set("parameters/LocoScale/scale", speed_scale)
-			if not _in_locomotion_mode:
-				if _state_blend_node:
-					_state_blend_node.xfade_time = maxf(0.05, blend)
-				anim_tree.set("parameters/StateBlend/transition_request", "locomotion")
-				_in_locomotion_mode = true
-				_current_action_anim = ""
-			return
-
-		if not _in_locomotion_mode and _current_action_anim == anim_name:
-			var cur_scale_param := (
-				"parameters/ActionAScale/scale"
-				if _active_action_slot == "action_a"
-				else "parameters/ActionBScale/scale"
-			)
-			anim_tree.set(cur_scale_param, speed_scale)
-			return
-
-		_active_action_slot = "action_b" if _active_action_slot == "action_a" else "action_a"
-		_in_locomotion_mode = false
-		_current_action_anim = anim_name
-		if _active_action_slot == "action_a":
-			if _action_a_node:
-				_action_a_node.animation = StringName(anim_name)
-			anim_tree.set("parameters/ActionAScale/scale", speed_scale)
-		else:
-			if _action_b_node:
-				_action_b_node.animation = StringName(anim_name)
-			anim_tree.set("parameters/ActionBScale/scale", speed_scale)
-		if _state_blend_node:
-			_state_blend_node.xfade_time = maxf(0.05, blend)
-		anim_tree.set("parameters/StateBlend/transition_request", _active_action_slot)
-		return
-
-	anim_player.speed_scale = speed_scale
-	if anim_player.current_animation != anim_name:
-		anim_player.play(anim_name, blend)
-
-
-func _natural_gait_speed(spd: float) -> float:
-	if spd <= 0.15:
-		return 1.0
-	if spd <= 1.67:
-		return 1.67
-	if spd <= 5.21:
-		return spd
-	var t: float = clampf((spd - 5.21) / maxf(config.sprint_speed - 5.21, 0.5), 0.0, 1.0)
-	return lerpf(5.21, 6.41, t)
-
-
-func _ensure_config() -> void:
-	if config == null:
-		config = MovementConfig.new()
-	config.walk_speed = walk_speed
-	config.sprint_speed = sprint_speed
-	config.crouch_speed = crouch_speed
-	config.max_momentum_speed = max_momentum_speed
-	config.ground_acceleration = ground_acceleration
-	config.ground_deceleration = ground_deceleration
-	config.air_acceleration = air_acceleration
-	config.air_deceleration = air_deceleration
-	config.turn_speed = turn_speed
-	config.jump_velocity = jump_velocity
-	config.jump_cut_multiplier = jump_cut_multiplier
-	config.gravity_multiplier = gravity_multiplier
-	config.coyote_time = coyote_time
-	config.jump_buffer_time = jump_buffer_time
-	config.ground_snap_length = ground_snap_length
-	config.max_step_height = max_step_height
-	config.min_step_height = min_step_height
-	config.hard_landing_speed = hard_landing_speed
-	config.respawn_fall_y = respawn_fall_y
-	config.slide_base_speed = slide_speed
-	config.slide_duration = slide_duration
-	config.slide_jump_boost = slide_jump_boost
-	config.wall_run_speed = wall_run_speed
-	config.wall_run_duration = wall_run_duration
-	config.wall_run_gravity_start = wall_run_gravity_start
-	config.wall_run_gravity_end = wall_run_gravity_end
-	config.wall_jump_up_force = wall_jump_up_force
-	config.wall_jump_away_force = wall_jump_away_force
-	config.wall_jump_forward_force = wall_jump_forward_force
-	config.wall_regrab_cooldown = wall_regrab_cooldown
-	config.vertical_wall_run_height = vertical_wall_run_height
-	config.vertical_wall_run_duration = vertical_wall_run_duration
-	config.vault_min_height = vault_min_height
-	config.vault_max_height = vault_max_height
-	config.vault_probe_distance = vault_probe_distance
-	config.vault_exit_speed = vault_exit_speed
-	config.max_parkour_stamina = max_parkour_stamina
-	config.wall_stamina_drain = wall_stamina_drain
-	config.stamina_regen_rate = stamina_regen_rate
-	config.require_designated_wall_surface = require_designated_wall_surface
-	config.mouse_sensitivity = mouse_sensitivity
-	config.controller_look_sensitivity = controller_look_sensitivity
-	config.min_pitch = min_pitch
-	config.max_pitch = max_pitch
-	config.base_fov = base_fov
-	config.sprint_fov = sprint_fov
-	config.parkour_fov = parkour_fov
-
-
-func _setup_kai() -> void:
-	var old: Node = visuals.get_node_or_null("MeshInstance3D")
-	if old:
-		old.queue_free()
-
-	_kai_node = KAI_SCENE.instantiate() as Node3D
-	if not _kai_node:
-		push_error("PLAYER: Cannot instantiate KAI.fbx!")
-		return
-	visuals.add_child(_kai_node)
-	_kai_node.rotation_degrees.y = 180.0
-
-	_skeleton = _find_child_of_class(_kai_node, "Skeleton3D") as Skeleton3D
-	if not _skeleton:
-		push_error("PLAYER: No Skeleton3D in KAI.fbx!")
-		return
-
-	for i in _skeleton.get_bone_count():
-		if _skeleton.get_bone_parent(i) == -1:
-			_root_bone_name = _skeleton.get_bone_name(i)
-			break
-
-	_kai_node.scale = Vector3.ONE
-	_kai_base_y = 0.0
-	_kai_node.position.y = 0.0
-
-	_apply_cel_material_recursive(_kai_node)
-	anim_player = _find_child_of_class(_kai_node, "AnimationPlayer") as AnimationPlayer
-	if anim_player:
-		_install_kai_animations()
-		_setup_kai_animation_tree()
-	else:
-		push_error("PLAYER: No AnimationPlayer in kai_refined.glb!")
-	_kai_flow = KaiFlowAnimator.new()
-	_kai_flow.name = "KaiFlowAnimator"
-	_skeleton.add_child(_kai_flow)
-	_kai_flow.setup_flow(self)
-	_setup_osik_feet()
-
-
-func _install_kai_animations() -> void:
-	if _runtime_anim_lib_cache == null and ResourceLoader.exists(BAKED_ANIM_LIB_PATH):
-		_runtime_anim_lib_cache = load(BAKED_ANIM_LIB_PATH) as AnimationLibrary
-
-	if _runtime_anim_lib_cache != null:
-		if anim_player.has_animation_library(""):
-			anim_player.remove_animation_library("")
-		anim_player.add_animation_library("", _runtime_anim_lib_cache.duplicate(false))
-
-
-func _setup_kai_animation_tree() -> void:
-	if not anim_player:
-		return
-	var tree := AnimationTree.new()
-	tree.name = "KaiAnimTree"
-	_kai_node.add_child(tree)
-	tree.root_node = tree.get_path_to(anim_player.get_node(anim_player.root_node))
-	tree.anim_player = tree.get_path_to(anim_player)
-	tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
-
-	var bt := AnimationNodeBlendTree.new()
-	var bs := AnimationNodeBlendSpace1D.new()
-	bs.blend_mode = AnimationNodeBlendSpace1D.BLEND_MODE_INTERPOLATED
-	bs.min_space = 0.0
-	bs.max_space = 9.0
-	_add_bs_point(bs, 0.0, "idle")
-	_add_bs_point(bs, 1.67, "walk")
-	_add_bs_point(bs, 5.21, "run")
-	_add_bs_point(bs, 8.20, "sprint")
-
-	var loco_scale := AnimationNodeTimeScale.new()
-	_action_a_node = AnimationNodeAnimation.new()
-	_action_a_node.animation = &"idle"
-	var act_a_scale := AnimationNodeTimeScale.new()
-	_action_b_node = AnimationNodeAnimation.new()
-	_action_b_node.animation = &"idle"
-	var act_b_scale := AnimationNodeTimeScale.new()
-
-	_state_blend_node = AnimationNodeTransition.new()
-	_state_blend_node.xfade_time = 0.10
-	_state_blend_node.input_count = 3
-	_state_blend_node.set_input_name(0, "locomotion")
-	_state_blend_node.set_input_name(1, "action_a")
-	_state_blend_node.set_input_name(2, "action_b")
-	_state_blend_node.set_input_reset(0, false)
-	_state_blend_node.set_input_reset(1, true)
-	_state_blend_node.set_input_reset(2, true)
-
-	bt.add_node(&"Locomotion", bs, Vector2(-420, -120))
-	bt.add_node(&"LocoScale", loco_scale, Vector2(-180, -120))
-	bt.add_node(&"ActionA", _action_a_node, Vector2(-420, 80))
-	bt.add_node(&"ActionAScale", act_a_scale, Vector2(-180, 80))
-	bt.add_node(&"ActionB", _action_b_node, Vector2(-420, 240))
-	bt.add_node(&"ActionBScale", act_b_scale, Vector2(-180, 240))
-	bt.add_node(&"StateBlend", _state_blend_node, Vector2(60, 0))
-
-	bt.connect_node(&"LocoScale", 0, &"Locomotion")
-	bt.connect_node(&"ActionAScale", 0, &"ActionA")
-	bt.connect_node(&"ActionBScale", 0, &"ActionB")
-	bt.connect_node(&"StateBlend", 0, &"LocoScale")
-	bt.connect_node(&"StateBlend", 1, &"ActionAScale")
-	bt.connect_node(&"StateBlend", 2, &"ActionBScale")
-	bt.connect_node(&"output", 0, &"StateBlend")
-
-	tree.tree_root = bt
-	tree.active = true
-	anim_tree = tree
-	_in_locomotion_mode = true
-	tree.set("parameters/Locomotion/blend_position", 0.0)
-	tree.set("parameters/LocoScale/scale", 1.0)
-
-
-func _add_bs_point(bs: AnimationNodeBlendSpace1D, pos: float, anim_name: String) -> void:
-	if anim_player and anim_player.has_animation(anim_name):
-		var node := AnimationNodeAnimation.new()
-		node.animation = StringName(anim_name)
-		bs.add_blend_point(node, pos)
-
-
-func _apply_cel_material_recursive(node: Node) -> void:
-	var outline_pass := ShaderMaterial.new()
-	outline_pass.shader = OUTLINE_SHADER
-	outline_pass.set_shader_parameter("outline_color", Color(0.03, 0.03, 0.06, 1.0))
-	outline_pass.set_shader_parameter("outline_width", 0.0020)
-	outline_pass.set_shader_parameter("distance_scale", 0.0004)
-	outline_pass.set_shader_parameter("max_width", 0.0075)
-	_apply_cel_material_node(node, outline_pass)
-
-
-func _apply_cel_material_node(node: Node, outline_pass: ShaderMaterial) -> void:
-	if node is MeshInstance3D:
-		var mesh_inst := node as MeshInstance3D
-		if mesh_inst.mesh:
-			for i in mesh_inst.mesh.get_surface_count():
-				var src_mat: Material = mesh_inst.get_surface_override_material(i)
-				if not src_mat:
-					src_mat = mesh_inst.mesh.surface_get_material(i)
-				mesh_inst.set_surface_override_material(
-					i, _build_kai_cel_material(src_mat, outline_pass)
-				)
-	for child in node.get_children():
-		_apply_cel_material_node(child, outline_pass)
-
-
-func _build_kai_cel_material(src_mat: Material, outline_pass: ShaderMaterial) -> ShaderMaterial:
-	var cel_mat := ShaderMaterial.new()
-	cel_mat.shader = CEL_SHADER
-	cel_mat.set_shader_parameter("use_box_edge_lines", false)
-	cel_mat.set_shader_parameter("shadow_tint", Color(0.58, 0.59, 0.72, 1.0))
-	cel_mat.set_shader_parameter("shadow_threshold", -0.04)
-	cel_mat.set_shader_parameter("highlight_threshold", 0.88)
-	cel_mat.set_shader_parameter("band_softness", 0.08)
-	cel_mat.set_shader_parameter("rim_color", Color(0.24, 0.86, 1.0, 1.0))
-	cel_mat.set_shader_parameter("rim_strength", 0.11)
-	cel_mat.set_shader_parameter("rim_power", 4.0)
-	cel_mat.set_shader_parameter("specular_strength", 0.05)
-	cel_mat.next_pass = outline_pass
-	if src_mat is StandardMaterial3D:
-		var std := src_mat as StandardMaterial3D
-		cel_mat.set_shader_parameter("base_color", std.albedo_color)
-		if std.albedo_texture:
-			cel_mat.set_shader_parameter("albedo_texture", std.albedo_texture)
-			cel_mat.set_shader_parameter("has_albedo_texture", true)
-		if std.emission_enabled:
-			cel_mat.set_shader_parameter("emission_color", std.emission)
-			cel_mat.set_shader_parameter("emission_energy", std.emission_energy_multiplier)
-	else:
-		cel_mat.set_shader_parameter("base_color", Color(0.8, 0.82, 0.86, 1.0))
-	return cel_mat
-
-
-func _setup_osik_feet() -> void:
-	if not enable_foot_ik or not _skeleton:
-		return
-	var left_name: String = _resolve_bone_name("LeftFoot", "mixamorig_LeftFoot")
-	var right_name: String = _resolve_bone_name("RightFoot", "mixamorig_RightFoot")
-	var has_feet := (
-		_skeleton.find_bone(left_name) != -1 and _skeleton.find_bone(right_name) != -1
-	)
-	if not has_feet:
-		return
-
-	_left_foot_target = _make_ik_marker("LeftFootIKTarget", Vector3.ZERO)
-	_right_foot_target = _make_ik_marker("RightFootIKTarget", Vector3.ZERO)
-	_left_foot_pole = _make_ik_marker("LeftFootIKPole", Vector3(-0.18, 0.55, -0.8))
-	_right_foot_pole = _make_ik_marker("RightFootIKPole", Vector3(0.18, 0.55, -0.8))
-	_left_foot_ik = _create_foot_ik_node("LeftFootOSIK", left_name, _left_foot_target, _left_foot_pole)
-	_right_foot_ik = _create_foot_ik_node(
-		"RightFootOSIK", right_name, _right_foot_target, _right_foot_pole
-	)
-
-
-func _make_ik_marker(node_name: String, pos: Vector3) -> Marker3D:
-	var marker := Marker3D.new()
-	marker.name = node_name
-	marker.position = pos
-	visuals.add_child(marker)
-	return marker
-
-
-func _create_foot_ik_node(
-	node_name: String, bone_name: String, target: Marker3D, pole: Marker3D
-) -> OSIK:
-	var ik := OSIK.new()
-	ik.name = node_name
-	ik.active = false
-	ik.influence = 0.0
-	_skeleton.add_child(ik)
-	ik.IKLength = 3
-	ik.targetBone = bone_name
-	ik.targetNode = target
-	ik.poleNode = pole
-	ik.useSlerp = true
-	ik.slerpSpeed = 20.0
-	ik.LockToRestRoll = true
-	return ik
-
-
-func _tick_timers_and_ik(delta: float) -> void:
-	if is_on_floor():
-		_coyote_timer = config.coyote_time
-		_wall_regrab_timer = 0.0
-		ledge_regrab_timer = 0.0
-		_last_wall_normal = Vector3.ZERO
-		parkour_stamina = minf(
-			config.max_parkour_stamina, parkour_stamina + config.stamina_regen_rate * delta
+	if e is InputEventMouseMotion:
+		var mm := e as InputEventMouseMotion
+		var gm := get_node_or_null("/root/GameManager")
+		var sens: float = float(gm.mouse_sensitivity_scale) if gm else 1.0
+		var inv: float = -1.0 if (gm and gm.invert_camera_y) else 1.0
+		yaw -= mm.relative.x * 0.005 * sens
+		pitch = clampf(pitch - mm.relative.y * 0.0035 * sens * inv, -0.75, 0.85)
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton:
+		var mb := e as InputEventMouseButton
+		var click_capture: bool = (
+			mb.pressed
+			and (mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT)
 		)
-	else:
-		_coyote_timer = maxf(0.0, _coyote_timer - delta)
-		_wall_regrab_timer = maxf(0.0, _wall_regrab_timer - delta)
-		ledge_regrab_timer = maxf(0.0, ledge_regrab_timer - delta)
-
-	if Input.is_action_just_pressed("jump"):
-		_jump_buffer_timer = config.jump_buffer_time
-	else:
-		_jump_buffer_timer = maxf(0.0, _jump_buffer_timer - delta)
-
-	_update_foot_ik(delta)
+		if click_capture and not _is_pause_menu_open():
+			if DisplayServer.get_name() != "headless" and not (get_tree() and get_tree().paused):
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _apply_stair_step(direction: Vector3) -> void:
-	if not is_on_floor() or direction.length_squared() < 0.01:
+func _is_pause_menu_open() -> bool:
+	var pm := get_node_or_null("PlayerHUD/PauseMenu") as CanvasLayer
+	return pm != null and pm.visible
+
+
+func _physics_process(delta: float) -> void:
+	if is_reloading:
+		var real_d: float = delta / maxf(Engine.time_scale, 0.05)
+		Engine.time_scale = 1.0
+		_reload_timer = maxf(0.0, _reload_timer - real_d)
+		var pct: float = clampf(1.0 - (_reload_timer / 1.6), 0.0, 1.0)
+		var hud := get_node_or_null("PlayerHUD")
+		if hud and hud.has_method("show_reload"):
+			hud.show_reload(pct)
+		if _reload_timer <= 0.0:
+			respawn()
+		return
+	if Input.is_action_just_pressed("respawn"):
+		respawn()
+		return
+	if global_position.y < -25.0:
+		respawn()
 		return
 
-	var horiz_dir := Vector3(direction.x, 0.0, direction.z).normalized()
-	var forward_motion := horiz_dir * 0.38
-	if not test_move(global_transform, forward_motion):
-		return
+	_poll_keyboard_look(delta)
 
-	var up_transform := global_transform.translated(Vector3.UP * config.max_step_height)
-	if test_move(up_transform, forward_motion):
-		return
+	var i := Input.get_vector("pk_left", "pk_right", "pk_fwd", "pk_back")
+	var wish := Vector3(i.x, 0.0, i.y).rotated(Vector3.UP, yaw)
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var jump := Input.is_action_just_pressed("pk_jump")
+	if jump:
+		jump_buf_t = 0.12
+	timer -= delta
+	wall_cd -= delta
+	climb_cd -= delta
+	coyote_t = maxf(0.0, coyote_t - delta)
+	jump_buf_t = maxf(0.0, jump_buf_t - delta)
+	damage_flash = move_toward(damage_flash, 0.0, delta * 2.5)
+	_regen_cd += delta
+	if state == S.GROUND and _regen_cd > 4.5 and _health and not _health.is_dead:
+		if float(_health.current_health) < float(_health.max_health):
+			_health.heal(6.0 * delta)
+	if combo_timer > 0.0:
+		combo_timer -= delta
+		if combo_timer <= 0.0:
+			combo_count = 0
+			combo_label = ""
+	if Input.is_action_just_pressed("pk_lock"):
+		strafing = not strafing
+	if Input.is_action_just_pressed("pk_slowmo"):
+		manual_slowmo = not manual_slowmo
+		if manual_slowmo:
+			_register_combo("FOCUS SLOW-MO")
+	sprinting = Input.is_action_pressed("pk_dash") or Input.is_action_pressed("sprint")
 
-	var space_state := get_world_3d().direct_space_state
-	var max_step_h: float = config.max_step_height
-	var ray_origin: Vector3 = global_position + forward_motion + Vector3.UP * (max_step_h + 0.05)
-	var ray_end: Vector3 = global_position + forward_motion - Vector3.UP * 0.05
-	var query := PhysicsRayQueryParameters3D.create(
-		ray_origin,
-		ray_end,
-		config.world_collision_mask | config.wall_run_collision_mask,
-		[get_rid()]
+	var aim := Vector3.FORWARD.rotated(Vector3.UP, yaw) if strafing else wish
+	var turn: float = 0.0
+	if aim.length() > 0.1 and state in [S.GROUND, S.AIR]:
+		var rate: float = (14.0 if state == S.GROUND else 4.0) * delta
+		turn = clampf(facing.signed_angle_to(aim.normalized(), Vector3.UP), -rate, rate)
+		facing = facing.rotated(Vector3.UP, turn).normalized()
+
+	var turn_rate: float = (-turn / delta) if delta > 0.0001 else 0.0
+	var speed_ratio: float = clampf(flat.length() / maxf(run_speed, 0.1), 0.0, 1.0)
+	var lean: float = clampf(turn_rate * 0.03, -0.22, 0.22) * speed_ratio
+	model.rotation.z = lerpf(model.rotation.z, lean, 1.0 - exp(-8.0 * delta))
+
+	var right := facing.cross(Vector3.UP)
+	var side: float = wish.dot(right)
+	var dodge: int = (
+		int(Input.is_action_just_pressed("pk_dodge_r"))
+		- int(Input.is_action_just_pressed("pk_dodge_l"))
 	)
-	query.collide_with_areas = false
-	var hit := space_state.intersect_ray(query)
-	if not hit.is_empty() and (hit["normal"] as Vector3).dot(Vector3.UP) >= 0.85:
-		var step_delta: float = (hit["position"] as Vector3).y - global_position.y
-		if step_delta >= config.min_step_height and step_delta <= max_step_h:
-			global_position.y += step_delta + 0.01
-			_step_visual_offset_y = clampf(
-				_step_visual_offset_y - step_delta, -max_step_h, 0.0
-			)
-
-
-func _update_foot_ik(delta: float) -> void:
-	if not _left_foot_ik or not _right_foot_ik or not _skeleton:
-		return
-
-	var use_ik := enable_foot_ik and is_on_floor() and state_machine != null and (
-		state_machine.is_in_state("Idle")
-		or state_machine.is_in_state("Walk")
-		or state_machine.is_in_state("Crouch")
+	var lead: String = (
+		""
+		if not anim.is_playing() or anim.current_animation_position < 0.25
+		else "_left"
 	)
-	var target_weight: float = 0.72 if use_ik else 0.0
-	var blend_alpha: float = 1.0 - exp(-foot_ik_blend_speed * delta)
-	_foot_ik_weight = lerpf(_foot_ik_weight, target_weight, blend_alpha)
 
-	if _foot_ik_weight <= 0.02:
-		_left_foot_ik.active = false
-		_right_foot_ik.active = false
-		_left_foot_ik.influence = 0.0
-		_right_foot_ik.influence = 0.0
-		return
+	_step_state(delta, wish, flat, jump, right, side, dodge, lead)
 
-	var space_state := get_world_3d().direct_space_state
-	var left_foot: String = _resolve_bone_name("LeftFoot", "mixamorig_LeftFoot")
-	var right_foot: String = _resolve_bone_name("RightFoot", "mixamorig_RightFoot")
-	_place_foot_target(left_foot, _left_foot_target, _left_foot_ik, space_state)
-	_place_foot_target(right_foot, _right_foot_target, _right_foot_ik, space_state)
+	if not state in [S.VAULT, S.MANTLE]:
+		var impact: float = -velocity.y
+		move_and_slide()
+		if state == S.AIR and is_on_floor():
+			_land(impact)
+		elif state == S.CLIMB and is_on_floor() and velocity.y < -0.5:
+			_land(0.0)
 
-
-func _resolve_bone_name(preferred: String, legacy: String) -> String:
-	return preferred if _skeleton and _skeleton.find_bone(preferred) != -1 else legacy
+	model.rotation.y = lerp_angle(
+		model.rotation.y, atan2(facing.x, facing.z), 1.0 - exp(-15.0 * delta)
+	)
+	_check_clip_hits()
+	_juice(delta)
 
 
-func _place_foot_target(
-	bone_name: String, target: Marker3D, ik: OSIK, space_state: PhysicsDirectSpaceState3D
+func _step_state(
+	delta: float,
+	wish: Vector3,
+	flat: Vector3,
+	jump: bool,
+	right: Vector3,
+	side: float,
+	dodge: int,
+	lead: String,
 ) -> void:
-	var bone_idx := _skeleton.find_bone(bone_name)
-	if bone_idx == -1:
-		ik.active = false
-		return
+	match state:
+		S.GROUND:
+			_step_ground(delta, wish, flat, jump, right, dodge, lead)
+		S.AIR:
+			_step_air(delta, wish, flat, jump, right, side, dodge)
+		S.WALL:
+			_step_wall(delta, wish, jump, right, dodge)
+		S.CLIMB:
+			_step_climb(delta, wish, jump)
+		S.MANTLE:
+			var mk: float = clampf(1.0 - timer / maxf(mantle_time, 0.05), 0.0, 1.0)
+			var up_k: float = clampf(mk * 1.45, 0.0, 1.0)
+			var xz_k: float = smoothstep(0.32, 1.0, mk)
+			var new_pos := Vector3(
+				lerpf(mantle_from.x, mantle_to.x, xz_k),
+				lerpf(mantle_from.y, mantle_to.y, smoothstep(0.0, 1.0, up_k)),
+				lerpf(mantle_from.z, mantle_to.z, xz_k),
+			)
+			global_position = new_pos
+			if timer <= 0.0:
+				col.disabled = false
+				flips = 0
+				state = S.GROUND
+				velocity = facing * 3.0
+				_vfx.spawn_ring(global_position, Color(0.5, 1.0, 0.94))
+		S.SLIDE:
+			velocity = facing * 10.0
+			velocity.y = -1.0
+			var head_hit := _ray(global_position + Vector3.UP * 0.2, Vector3.UP * 1.7)
+			if timer <= 0.0 and head_hit.is_empty():
+				state = S.GROUND
+				_height(1.8)
+		S.ROLL:
+			velocity = facing * run_speed
+			velocity.y = -1.0
+			if timer <= 0.0:
+				state = S.GROUND
+		S.DASH:
+			velocity = dash_dir * 20.0
+			if timer <= 0.0:
+				state = S.AIR
+		S.VAULT:
+			var k: float = clampf(1.0 - timer / vault_time, 0.0, 1.0)
+			global_position = (
+				vault_from + facing * 3.0 * k + Vector3.UP * sin(PI * k) * 0.9
+			)
+			if timer <= 0.0:
+				col.disabled = false
+				flips = 0
+				state = S.AIR
+				velocity = facing * run_speed
+		S.EMOTE:
+			velocity = Vector3(0.0, -1.0, 0.0)
+			var emote_idx: int = _poll_emote_index()
+			if emote_idx >= 0:
+				_start_emote(emote_idx)
+			elif (
+				wish.length() > 0.1
+				or jump
+				or dodge != 0
+				or Input.is_action_just_pressed("pk_slide")
+				or Input.is_action_just_pressed("pk_dash")
+				or not anim.is_playing()
+			):
+				state = S.GROUND
+				_loco(flat)
 
-	var bone_world: Vector3 = (
-		_skeleton.global_transform * _skeleton.get_bone_global_pose(bone_idx)
-	).origin
-	var ray_start := Vector3(bone_world.x, global_position.y + 0.45, bone_world.z)
-	var ray_end := Vector3(bone_world.x, global_position.y - foot_ik_ray_length, bone_world.z)
-	var query := PhysicsRayQueryParameters3D.create(
-		ray_start,
-		ray_end,
-		config.world_collision_mask | config.wall_run_collision_mask,
-		[get_rid()]
+
+func _step_ground(
+	delta: float,
+	wish: Vector3,
+	flat: Vector3,
+	jump: bool,
+	right: Vector3,
+	dodge: int,
+	lead: String,
+) -> void:
+	var target_spd: float = run_speed if sprinting else walk_speed
+	flat = flat.move_toward(wish * target_spd, 45.0 * delta)
+	velocity = Vector3(flat.x, -1.0, flat.z)
+	if is_on_floor():
+		coyote_t = 0.16
+	elif coyote_t <= 0.0 and velocity.y < -0.5:
+		state = S.AIR
+	var emote_idx: int = _poll_emote_index()
+	if dodge != 0:
+		velocity = right * float(dodge) * 9.0 + Vector3.UP * 5.5
+		state = S.AIR
+		coyote_t = 0.0
+		_idle_still_t = 0.0
+		var sclip: String = "side_flip_right" if dodge > 0 else "side_flip_left"
+		_play(sclip, 0.12)
+		_slowmo(0.42, 0.25)
+		_register_combo("SIDE FLIP")
+	elif jump or jump_buf_t > 0.0:
+		jump_buf_t = 0.0
+		coyote_t = 0.0
+		_idle_still_t = 0.0
+		if _try_vault():
+			_register_combo("VAULT")
+		elif _try_mantle():
+			_register_combo("ROOF MANTLE")
+		elif _try_climb(wish, true):
+			_register_combo("WALL CLIMB")
+		else:
+			velocity.y = jump_force
+			state = S.AIR
+			_play("jump" + lead, 0.16)
+	elif Input.is_action_just_pressed("pk_slide") and (sprinting or flat.length() > 5.0):
+		_idle_still_t = 0.0
+		state = S.SLIDE
+		timer = 0.75
+		_height(0.9)
+		_play("slide" + lead, 0.14)
+		_register_combo("POWER SLIDE")
+	elif emote_idx >= 0 and flat.length() < 1.2:
+		_start_emote(emote_idx)
+	elif timer <= 0.0 and (wish.length() > 0.1 or current in LOOPS or not anim.is_playing()):
+		if wish.length() > 0.1 or flat.length() >= 1.0:
+			_idle_still_t = 0.0
+			_loco(flat)
+		else:
+			_idle_still_t += delta
+			if _idle_still_t > 3.5:
+				_play("idle_relaxed")
+			else:
+				_play("idle")
+
+
+func _step_air(
+	delta: float,
+	wish: Vector3,
+	flat: Vector3,
+	jump: bool,
+	right: Vector3,
+	side: float,
+	dodge: int,
+) -> void:
+	var target_spd: float = run_speed if sprinting else walk_speed
+	if wish != Vector3.ZERO:
+		var air_rate: float = 40.0 if flat.length() > target_spd else 14.0
+		flat = flat.move_toward(wish * target_spd, air_rate * delta)
+	velocity.x = flat.x
+	velocity.z = flat.z
+
+	velocity.y -= gravity * delta
+
+	var n: Vector3 = _wall()
+	var dash_pressed: bool = (
+		Input.is_action_just_pressed("pk_dash") or Input.is_action_just_pressed("pk_air_dash")
 	)
-	query.collide_with_areas = false
-	var hit := space_state.intersect_ray(query)
-	if hit.is_empty():
-		ik.active = false
-		ik.influence = 0.0
+	var auto_grabbed: bool = false
+	if dash_pressed and can_dash:
+		can_dash = false
+		state = S.DASH
+		timer = 0.45
+		shake = 0.4
+		dash_dir = wish.normalized() if wish != Vector3.ZERO else facing
+		var dash_clip: String = (
+			"dash_right"
+			if side > 0.6
+			else ("dash_left" if side < -0.6 else "air_dash")
+		)
+		_play(dash_clip, 0.1)
+		_vfx.spawn_ring(global_position + Vector3.UP * 0.9, Color(0.5, 1.0, 0.94))
+		_rumble(0.25, 0.5, 0.15)
+		_register_combo("AIR DASH")
+		auto_grabbed = true
+	elif n != Vector3.ZERO and wall_cd <= 0.0 and flat.length() > 3.0:
+		state = S.WALL
+		flips = 0
+		wall_n = n
+		timer = 1.4
+		velocity.y = 2.0
+		_register_combo("WALL RUN")
+		auto_grabbed = true
+	elif climb_cd <= 0.0 and wish.length() > 0.2 and velocity.y > -6.5:
+		if _try_mantle():
+			flips = 0
+			_register_combo("LEDGE MANTLE")
+			auto_grabbed = true
+		elif _try_climb(wish, false):
+			flips = 0
+			_register_combo("WALL CLIMB")
+			auto_grabbed = true
+
+	if not auto_grabbed and jump and coyote_t > 0.0:
+		coyote_t = 0.0
+		jump_buf_t = 0.0
+		velocity.y = jump_force
+		_play("jump", 0.14)
+	elif not auto_grabbed and (jump or dodge != 0) and flips < 1:
+		jump_buf_t = 0.0
+		flips += 1
+		var trick: String = TRICK_CLIPS[tricks % 3]
+		tricks += 1
+		var combo_title: String = "CORKSCREW" if "corkscrew" in trick else "ANTIGRAV FLIP"
+		if dodge != 0 or absf(side) > 0.5:
+			var side_val: float = float(dodge) if dodge != 0 else side
+			trick = "side_flip_right" if side_val > 0.0 else "side_flip_left"
+			combo_title = "SIDE FLIP"
+			velocity += right * float(dodge) * 6.0
+		elif wish.dot(facing) < -0.5:
+			trick = "back_flip"
+			combo_title = "BACK FLIP"
+		velocity.y = jump_force
+		_play(trick, 0.18)
+		_slowmo(0.45, 0.28)
+		_rumble(0.2, 0.35, 0.12)
+		_register_combo(combo_title)
+	elif not auto_grabbed and LAND_AT.has(current) and anim.is_playing():
+		var catch_t: float = float(LAND_AT[current])
+		anim.speed_scale = clampf(
+			(catch_t - 0.06 - anim.current_animation_position) / 0.2, 0.0, 1.0
+		)
+
+
+func _step_wall(
+	delta: float,
+	wish: Vector3,
+	jump: bool,
+	right: Vector3,
+	dodge: int,
+) -> void:
+	var along := wall_n.cross(Vector3.UP)
+	if along.dot(facing) < 0.0:
+		along = -along
+	facing = facing.slerp(along, 1.0 - exp(-14.0 * delta)).normalized()
+	var vy: float = maxf(velocity.y - 5.0 * delta, -2.0)
+	velocity = along * run_speed - wall_n
+	velocity.y = vy
+	wall_right = (-wall_n).dot(right) > 0.0
+	_play("wall_run" if wall_right else "wall_run_left")
+	if jump or dodge != 0:
+		var opposite_hit := _ray(global_position + Vector3.UP, wall_n * 5.2)
+		var pressing_across: bool = wish.dot(wall_n) > 0.35 or dodge != 0
+		var do_leap: bool = not opposite_hit.is_empty() or pressing_across
+		if do_leap:
+			var leap_clip: String = "wall_leap_left" if wall_right else "wall_leap_right"
+			var leap_dir := (wall_n * 1.15 + along * 0.72).normalized()
+			facing = Vector3(leap_dir.x, 0.0, leap_dir.z).normalized()
+			velocity = wall_n * 8.2 + along * run_speed * 0.68 + Vector3.UP * (jump_force * 0.96)
+			state = S.AIR
+			wall_cd = 0.22
+			shake = 0.35
+			_play(leap_clip, 0.08)
+			_slowmo(0.42, 0.26)
+			_vfx.spawn_ring(global_position + Vector3.UP, Color(0.5, 1.0, 0.94))
+			_register_combo("WALL LEAP")
+		else:
+			velocity = wall_n * 7.0 + along * run_speed * 0.6 + Vector3.UP * jump_force
+			state = S.AIR
+			wall_cd = 0.25
+			shake = 0.3
+			_play("wall_kick" if wall_right else "wall_kick_left", 0.18)
+			_slowmo(0.45, 0.22)
+			_vfx.spawn_ring(global_position + Vector3.UP, Color(0.5, 1.0, 0.94))
+			_register_combo("WALL KICK")
+	elif timer <= 0.0 or _wall() == Vector3.ZERO:
+		state = S.AIR
+		wall_cd = 0.4
+
+
+func _step_climb(delta: float, wish: Vector3, jump: bool) -> void:
+	var c_hit := _ray(global_position + Vector3.UP * 1.1, -climb_n * 1.1)
+	if c_hit.is_empty():
+		if _try_mantle():
+			_register_combo("ROOF MANTLE")
+			return
+		state = S.AIR
+		climb_cd = 0.35
 		return
 
-	var planted_y: float = maxf((hit["position"] as Vector3).y + foot_ik_height_offset, bone_world.y)
-	target.global_position = Vector3(bone_world.x, planted_y, bone_world.z)
-	ik.active = true
-	ik.influence = _foot_ik_weight
+	climb_n = Vector3((c_hit.normal as Vector3).x, 0.0, (c_hit.normal as Vector3).z).normalized()
+	facing = facing.slerp(-climb_n, 1.0 - exp(-18.0 * delta)).normalized()
+
+	var cam_fwd := Vector3.FORWARD.rotated(Vector3.UP, yaw)
+	var vertical_intent: float = 0.0
+	if Input.is_action_pressed("pk_fwd") or wish.dot(-climb_n) > 0.2:
+		vertical_intent = 1.0
+	elif Input.is_action_pressed("pk_back") or wish.dot(climb_n) > 0.2:
+		vertical_intent = -0.8
+	elif wish.dot(cam_fwd) > 0.25 and cam_fwd.dot(-climb_n) > 0.25:
+		vertical_intent = 1.0
+
+	var wall_right_dir := Vector3.UP.cross(climb_n).normalized()
+	var lat: float = wish.dot(wall_right_dir) * 2.4
+	velocity = -climb_n * 1.5 + wall_right_dir * lat + Vector3.UP * (vertical_intent * climb_speed)
+	_play("wall_climb")
+	anim.speed_scale = 1.15 if absf(vertical_intent) > 0.1 else 0.18
+
+	var head_clear := _ray(global_position + Vector3.UP * 2.15, -climb_n * 1.1)
+	if head_clear.is_empty() and vertical_intent >= 0.0:
+		if _try_mantle():
+			_register_combo("TOP MANTLE")
+			return
+
+	if jump:
+		facing = climb_n
+		velocity = climb_n * 8.6 + Vector3.UP * (jump_force * 1.06)
+		state = S.AIR
+		climb_cd = 0.38
+		wall_cd = 0.18
+		flips = 0
+		shake = 0.38
+		_play("wall_leap_back", 0.06)
+		_slowmo(0.40, 0.28)
+		_vfx.spawn_ring(global_position + Vector3.UP, Color(0.5, 1.0, 0.94))
+		_register_combo("WALL LEAP BACK")
+	elif Input.is_action_just_pressed("pk_slide") or timer <= 0.0:
+		state = S.AIR
+		climb_cd = 0.45
+		velocity = climb_n * 2.5
 
 
-func _find_child_of_class(root: Node, class_name_str: String) -> Node:
-	for child in root.get_children():
-		if child.get_class() == class_name_str:
-			return child
-		var found := _find_child_of_class(child, class_name_str)
-		if found:
-			return found
-	return null
+func _land(impact: float) -> void:
+	state = S.GROUND
+	flips = 0
+	coyote_t = 0.16
+	can_dash = true
+	anim.speed_scale = 1.0
+	timer = 0.18
+	var is_rolling: bool = impact > roll_impact
+	if is_rolling:
+		state = S.ROLL
+		timer = 0.7
+		shake = 0.8
+		_play("roll_land" + ("" if tricks % 2 == 0 else "_left"), 0.2)
+		_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 1.0, 0.94))
+		_rumble(0.3, 0.55, 0.16)
+		_register_combo("ROLL LANDING")
+	elif LAND_AT.has(current):
+		smooth.kick(0.14)
+		anim.seek(float(LAND_AT[current]), true)
+		shake = clampf(impact / 16.0, 0.0, 0.7)
+		if impact > 5.0:
+			_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 1.0, 0.94))
+			_rumble(0.15, 0.25, 0.08)
+
+	if impact > 17.0 and _health:
+		var mit: float = 0.5 if (is_rolling or Input.is_action_pressed("pk_slide")) else 1.0
+		var dmg: float = 100.0 if impact > 36.0 else clampf((impact - 17.0) * 4.5 * mit, 6.0, 95.0)
+		apply_impact_damage(dmg, Vector3.ZERO, "HARD IMPACT -%d HP" % int(round(dmg)))
+
+
+func apply_impact_damage(dmg: float, knock_vel: Vector3, combo_tag: String) -> void:
+	if is_reloading or not _health or _health.is_dead:
+		return
+	_health.take_damage(dmg)
+	_regen_cd = 0.0
+	damage_flash = 1.0
+	shake = maxf(shake, 0.85)
+	_rumble(0.5, 0.9, 0.28)
+	if knock_vel.length_squared() > 0.1:
+		velocity += knock_vel
+	if not combo_tag.is_empty():
+		_register_combo(combo_tag)
+	if _health.is_dead:
+		trigger_death_reload()
+
+
+func trigger_death_reload() -> void:
+	if is_reloading:
+		return
+	if DisplayServer.get_name() == "headless":
+		respawn()
+		return
+	is_reloading = true
+	_reload_timer = 1.6
+	Engine.time_scale = 1.0
+	bt_intensity = 0.0
+	manual_slowmo = false
+	velocity = Vector3.ZERO
+	var hud := get_node_or_null("PlayerHUD")
+	if hud and hud.has_method("show_reload"):
+		hud.show_reload(0.0)
+
+
+func _trace_camera(from: Vector3, motion: Vector3) -> float:
+	var world := get_world_3d()
+	if not world or not _cam_sphere or motion.length_squared() < 0.0001:
+		return 1.0
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _cam_sphere
+	q.transform = Transform3D(Basis.IDENTITY, from)
+	q.motion = motion
+	q.collision_mask = 3
+	q.exclude = [get_rid()]
+	var hit: PackedFloat32Array = world.direct_space_state.cast_motion(q)
+	if hit.size() >= 1:
+		return clampf(hit[0], 0.0, 1.0)
+	return 1.0
+
+
+func _juice(delta: float) -> void:
+	var real_d: float = delta / maxf(Engine.time_scale, 0.05)
+	var bt_ease: float = bt_intensity * bt_intensity * (3.0 - 2.0 * bt_intensity)
+	var target := global_position + Vector3.UP * lerpf(1.3, 1.1, bt_ease)
+	var cam_yaw: float = yaw + bt_ease * 2.15
+	var cam_dist: float = lerpf(5.5, 4.0, bt_ease)
+	var cam_h: float = lerpf(1.1, 0.72, bt_ease)
+	var raw_off := Vector3(0.0, cam_h, cam_dist).rotated(Vector3.RIGHT, pitch).rotated(
+		Vector3.UP, cam_yaw
+	)
+	var desired_len: float = raw_off.length()
+	var dir_n: Vector3 = raw_off / maxf(desired_len, 0.001)
+	var safe_t: float = _trace_camera(target, raw_off)
+	var max_safe_len: float = maxf(desired_len * safe_t - 0.08, 0.65)
+	if max_safe_len < _cam_cur_dist:
+		_cam_cur_dist = max_safe_len
+	else:
+		_cam_cur_dist = minf(
+			max_safe_len, lerpf(_cam_cur_dist, desired_len, 1.0 - exp(-8.0 * real_d))
+		)
+	var desired_pos: Vector3 = target + dir_n * _cam_cur_dist
+	var move_t: float = _trace_camera(cam.global_position, desired_pos - cam.global_position)
+	if safe_t < 0.99 or move_t < 0.98:
+		cam.global_position = desired_pos
+	else:
+		cam.global_position = cam.global_position.lerp(
+			desired_pos, 1.0 - exp(-12.0 * real_d)
+		)
+	cam.look_at(target)
+	var gm := get_node_or_null("/root/GameManager")
+	var base_fov_val: float = float(gm.base_fov) if gm else 70.0
+	var kick: float = (
+		18.0 if state == S.DASH else (8.0 if velocity.length() > 7.4 else 0.0)
+	)
+	kick -= bt_ease * 8.0
+	cam.fov = lerpf(cam.fov, base_fov_val + kick, 1.0 - exp(-7.0 * real_d))
+	shake = move_toward(shake, 0.0, real_d * 3.0)
+	cam.h_offset = randf_range(-0.15, 0.15) * shake
+	cam.v_offset = randf_range(-0.15, 0.15) * shake
+	echo_t -= delta
+	var flashy: bool = (
+		state in [S.DASH, S.WALL, S.SLIDE, S.VAULT, S.CLIMB, S.MANTLE]
+		or (current in ECHO_FLASH_CLIPS and state == S.AIR)
+		or bt_intensity > 0.35
+	)
+	if echo_trails_enabled and flashy and echo_t <= 0.0:
+		echo_t = 0.07
+		_vfx.spawn_echo(smooth)
+	var spd: float = velocity.length()
+	var lines_on: bool = (
+		spd > 7.4 or state in [S.DASH, S.SLIDE, S.WALL] or bt_intensity > 0.3
+	)
+	var move_dir := velocity.normalized() if spd > 0.5 else facing
+	_vfx.update_speed_lines(delta, lines_on, global_position, move_dir, spd)
+
+
+func _check_clip_hits() -> void:
+	if not anim or not anim.is_playing():
+		_prev_clip_t = 0.0
+		return
+	var pos_t: float = anim.current_animation_position
+	if HIT_TIMES.has(current):
+		var hit_t: float = float(HIT_TIMES[current])
+		if _prev_clip_t < hit_t and pos_t >= hit_t:
+			shake = maxf(shake, 0.55)
+			_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 1.0, 0.94))
+	_prev_clip_t = pos_t
+
+
+func _slowmo(amount: float, seconds: float) -> void:
+	slow_to = amount
+	slow_t = seconds
+
+
+func _process(delta: float) -> void:
+	var paused: bool = get_tree() != null and get_tree().paused
+	var real: float = delta / maxf(Engine.time_scale, 0.05)
+	if not paused:
+		slow_t -= real
+		var in_bt_win: bool = false
+		if state in [S.AIR, S.WALL] and anim and anim.is_playing() and BT_WINDOWS.has(current):
+			var win: Vector2 = BT_WINDOWS[current]
+			var pos_t: float = anim.current_animation_position
+			in_bt_win = pos_t >= win.x and pos_t <= win.y
+		var bt_target: float = 1.0 if (in_bt_win or manual_slowmo or slow_t > 0.0) else 0.0
+		bt_intensity = lerpf(bt_intensity, bt_target, clampf(real * 8.0, 0.0, 1.0))
+
+		var target_scale: float = 1.0
+		if manual_slowmo:
+			target_scale = 0.35
+		elif slow_t > 0.0:
+			target_scale = slow_to
+		elif in_bt_win:
+			target_scale = 0.40
+		Engine.time_scale = move_toward(Engine.time_scale, target_scale, real * 3.5)
+
+	if smooth:
+		smooth.t = minf(1.0, smooth.t + delta / smooth.dur)
+
+
+func _play(n: String, from: float = 0.0) -> void:
+	if not anim or not anim.has_animation(n):
+		return
+	if current == n and n in LOOPS:
+		return
+	var keep: bool = current in LOOPS and n in LOOPS and anim.is_playing()
+	var at: float = anim.current_animation_position if keep else from
+	if smooth:
+		smooth.kick(0.25 if n in LOOPS else 0.16)
+	current = n
+	_prev_clip_t = at
+	anim.speed_scale = 1.0
+	anim.play(n, 0.0)
+	anim.seek(at, true)
+
+
+func _loco(flat: Vector3) -> void:
+	if flat.length() < 1.0:
+		_play("idle")
+		return
+	var n: String = "run"
+	if strafing:
+		var f := flat.normalized()
+		var fwd: float = f.dot(facing)
+		if fwd < -0.6:
+			n = "run_back"
+		elif fwd < 0.6:
+			n = "strafe_right" if f.dot(facing.cross(Vector3.UP)) > 0.0 else "strafe_left"
+	_play(n)
+	anim.speed_scale = clampf(flat.length() / maxf(run_speed, 0.1), 0.55, 1.15)
+
+
+func _height(h: float) -> void:
+	shape.height = h
+	col.position.y = h * 0.5
+
+
+func _ray(from: Vector3, dir: Vector3) -> Dictionary:
+	var world := get_world_3d()
+	if not world:
+		return {}
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir, collision_mask, [get_rid()])
+	return world.direct_space_state.intersect_ray(q)
+
+
+func _wall() -> Vector3:
+	var right := facing.cross(Vector3.UP)
+	for side in [right, -right]:
+		var hit := _ray(global_position + Vector3.UP, side * 0.85)
+		if not hit.is_empty() and absf((hit.normal as Vector3).y) < 0.2:
+			return hit.normal as Vector3
+	return Vector3.ZERO
+
+
+func _try_vault() -> bool:
+	var low_hit := _ray(global_position + Vector3.UP * 0.5, facing * 1.6)
+	var high_hit := _ray(global_position + Vector3.UP * 1.4, facing * 2.2)
+	if low_hit.is_empty() or not high_hit.is_empty():
+		return false
+	state = S.VAULT
+	vault_time = clampf(3.0 / maxf(velocity.length(), 5.0), 0.4, 0.65)
+	timer = vault_time
+	vault_from = global_position
+	col.disabled = true
+	var clip: String = VAULT_CLIPS[tricks % 3]
+	tricks += 1
+	_play(clip, 0.1)
+	anim.speed_scale = 0.8 / vault_time
+	return true
+
+
+func _try_mantle() -> bool:
+	var chest_hit := _ray(global_position + Vector3.UP * 1.15, facing * 1.2)
+	var roof_hit: Dictionary = {}
+	var into := Vector3.ZERO
+	if not chest_hit.is_empty():
+		var wn: Vector3 = chest_hit.normal as Vector3
+		into = Vector3(-wn.x, 0.0, -wn.z).normalized()
+		var ok_face: bool = absf(wn.y) <= 0.35 and into.length() >= 0.1 and facing.dot(into) >= 0.45
+		if ok_face and _ray(global_position + Vector3.UP * 2.65, into * 1.35).is_empty():
+			var hp: Vector3 = chest_hit.position as Vector3
+			var p_top := Vector3(hp.x + into.x * 0.48, global_position.y + 2.65, hp.z + into.z * 0.48)
+			roof_hit = _ray(p_top, Vector3.DOWN * 1.7)
+	var valid_roof: bool = not roof_hit.is_empty() and (roof_hit.normal as Vector3).y >= 0.7
+	var roof_pt: Vector3 = roof_hit.position as Vector3 if valid_roof else Vector3.ZERO
+	var dy: float = roof_pt.y - global_position.y
+	if not valid_roof or dy < 0.95 or dy > 2.55:
+		return false
+
+	facing = into
+	state = S.MANTLE
+	mantle_from = global_position
+	mantle_to = roof_pt + Vector3.UP * 0.05
+	mantle_time = clampf(0.48 + dy * 0.12, 0.55, 0.8)
+	timer = mantle_time
+	col.disabled = true
+	velocity = Vector3.ZERO
+	_play("mantle", 0.06)
+	anim.speed_scale = 1.0 / mantle_time
+	return true
+
+
+func _try_climb(wish: Vector3, from_jump_press: bool) -> bool:
+	var chest_hit := _ray(global_position + Vector3.UP * 1.05, facing * 0.95)
+	var high_hit := _ray(global_position + Vector3.UP * 1.75, facing * 0.95)
+	if chest_hit.is_empty() or high_hit.is_empty():
+		return false
+	var wn := Vector3((chest_hit.normal as Vector3).x, 0.0, (chest_hit.normal as Vector3).z)
+	if wn.length() < 0.1:
+		return false
+	wn = wn.normalized()
+	if facing.dot(-wn) < 0.55:
+		return false
+	if not from_jump_press and wish.dot(-wn) < 0.35:
+		return false
+	var hp: Vector3 = chest_hit.position as Vector3
+	global_position.x = hp.x + wn.x * 0.48
+	global_position.z = hp.z + wn.z * 0.48
+	climb_n = wn
+	facing = -wn
+	state = S.CLIMB
+	timer = 5.0
+	velocity = Vector3.UP * 1.8
+	_play("wall_climb")
+	return true
+
+
+func _poll_emote_index() -> int:
+	for idx in EMOTE_CLIPS.size():
+		if Input.is_action_just_pressed("pk_emote_" + str(idx + 1)):
+			return idx
+	if InputMap.has_action("pk_emote_cycle") and Input.is_action_just_pressed("pk_emote_cycle"):
+		var cur_i: int = _emote_cycle_idx
+		_emote_cycle_idx = (_emote_cycle_idx + 1) % EMOTE_CLIPS.size()
+		return cur_i
+	return -1
+
+
+func _rumble(weak: float, strong: float, dur: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and not gm.controller_vibration:
+		return
+	if not Input.get_connected_joypads().is_empty():
+		Input.start_joy_vibration(0, weak, strong, dur)
+
+
+func _start_emote(idx: int) -> void:
+	if idx < 0 or idx >= EMOTE_CLIPS.size():
+		return
+	var clip: String = EMOTE_CLIPS[idx]
+	state = S.EMOTE
+	timer = 3.2
+	_idle_still_t = 0.0
+	_play(clip, 0.0)
+	_register_combo(clip.to_upper().replace("_", " "))
+
+
+func _register_combo(title: String) -> void:
+	combo_count += 1
+	combo_label = title
+	combo_timer = 4.0
+
+
+func _poll_keyboard_look(delta: float) -> void:
+	var gm := get_node_or_null("/root/GameManager")
+	var inv: float = -1.0 if (gm and gm.invert_camera_y) else 1.0
+	var key_lr: float = Input.get_axis("look_left", "look_right")
+	var key_ud: float = Input.get_axis("look_up", "look_down")
+	if not Input.get_connected_joypads().is_empty():
+		var dz: float = float(gm.gamepad_deadzone) if gm else 0.15
+		var rx: float = Input.get_joy_axis(0, JOY_AXIS_RIGHT_X)
+		var ry: float = Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+		var mag: float = Vector2(rx, ry).length()
+		if mag > dz:
+			var sc: float = pow(clampf((mag - dz) / maxf(1.0 - dz, 0.05), 0.0, 1.0), 1.45) / mag
+			var gp_sens: float = float(gm.gamepad_sensitivity_scale) if gm else 1.4
+			yaw -= rx * sc * 3.0 * gp_sens * delta
+			pitch = clampf(pitch - ry * sc * 2.2 * gp_sens * inv * delta, -0.65, 0.80)
+			return
+	if absf(key_lr) > 0.01 or absf(key_ud) > 0.01:
+		var sens: float = float(gm.mouse_sensitivity_scale) if gm else 1.0
+		yaw -= key_lr * 2.4 * sens * delta
+		pitch = clampf(pitch - key_ud * 1.8 * sens * inv * delta, -0.55, 0.75)
+
+
+func _ensure_inputs() -> void:
+	ParkourVfxScript.ensure_inputs()
+
+
+func _setup_character() -> void:
+	var anims := find_children("*", "AnimationPlayer", true, false)
+	if anims.is_empty():
+		var spawned := PARKOUR_MODEL_SCENE.instantiate() as Node3D
+		spawned.name = "parkour_moves"
+		add_child(spawned)
+		anims = find_children("*", "AnimationPlayer", true, false)
+	anim = anims[0] as AnimationPlayer
+	model = anim.get_parent() as Node3D
+	model.rotation = Vector3(0.0, atan2(facing.x, facing.z), 0.0)
+	skel = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	smooth = InertialSmootherScript.new()
+	smooth.name = "Smoother"
+	skel.add_child(smooth)
+	for n: String in LOOPS:
+		if anim.has_animation(n):
+			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	var toon := ParkourVfxScript.make_shader(TOON)
+	toon.next_pass = ParkourVfxScript.make_shader(OUTLINE)
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		if mi is MeshInstance3D:
+			(mi as MeshInstance3D).material_override = toon
+	_play("idle")
+
+
+func _spawn_standalone_course() -> void:
+	ParkourVfxScript.spawn_standalone_course(self, get_parent())

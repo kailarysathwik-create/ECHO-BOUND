@@ -2,11 +2,12 @@ shader_type spatial;
 render_mode cull_back;
 
 // ECHOBOUND Cel Shader — crisp multi-band shading, cool shadow tint,
-// Fresnel rim highlight, and optional zero-overhead screen-derivative box edges.
+// Vulkan-safe Fresnel rim (NaN-free), and clamped HDR output.
 
 uniform vec4 base_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool has_albedo_texture = false;
+uniform bool use_vertex_color = false;
 
 uniform vec4 shadow_tint : source_color = vec4(0.32, 0.30, 0.48, 1.0);
 uniform float shadow_threshold : hint_range(-0.5, 0.5, 0.01) = 0.08;
@@ -32,13 +33,14 @@ instance uniform float instance_emission = 0.0;
 
 void fragment() {
 	vec3 tex_rgb = has_albedo_texture ? texture(albedo_texture, UV).rgb : vec3(1.0);
-	vec3 surface_rgb = tex_rgb * base_color.rgb * instance_tint.rgb;
+	vec3 vtx_rgb = use_vertex_color ? COLOR.rgb : vec3(1.0);
+	vec3 surface_rgb = clamp(tex_rgb * vtx_rgb * base_color.rgb * instance_tint.rgb, vec3(0.0), vec3(1.5));
 
 	if (use_box_edge_lines) {
 		vec2 uv_deriv = max(fwidth(UV), vec2(0.0001));
-		vec2 edge_dist = min(UV, 1.0 - UV);
+		vec2 edge_dist = max(min(UV, 1.0 - UV), vec2(0.0));
 		vec2 edge_aa = smoothstep(vec2(0.0), uv_deriv * edge_thickness, edge_dist);
-		float edge_mask = (1.0 - min(edge_aa.x, edge_aa.y)) * edge_strength;
+		float edge_mask = clamp((1.0 - min(edge_aa.x, edge_aa.y)) * edge_strength, 0.0, 1.0);
 		surface_rgb = mix(surface_rgb, edge_color.rgb, edge_mask);
 	}
 
@@ -46,27 +48,37 @@ void fragment() {
 	ROUGHNESS = 0.85;
 	METALLIC = 0.0;
 
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
+	float ndotv = clamp(dot(NORMAL, VIEW), 0.0, 0.999);
+	float fresnel = pow(max(1.0 - ndotv, 0.0001), rim_power);
 	vec3 rim_contrib = rim_color.rgb * (fresnel * rim_strength);
-	float total_emission = emission_energy + instance_emission;
-	vec3 base_emit = (total_emission > 0.0) ? (surface_rgb * total_emission + emission_color.rgb * total_emission * 0.25) : vec3(0.0);
-	EMISSION = base_emit + rim_contrib;
+	float total_emission = max(emission_energy + instance_emission, 0.0);
+	vec3 base_emit = (total_emission > 0.0)
+		? (surface_rgb * total_emission + emission_color.rgb * total_emission * 0.25)
+		: vec3(0.0);
+	EMISSION = clamp(base_emit + rim_contrib, vec3(0.0), vec3(3.5));
 }
 
 
 void light() {
 	float ndotl = dot(NORMAL, LIGHT);
-	float lit_value = ndotl * ATTENUATION;
+	float atten = smoothstep(0.28, 0.74, clamp(ATTENUATION, 0.0, 1.0));
 
-	float mid_band = smoothstep(shadow_threshold - band_softness, shadow_threshold + band_softness, lit_value);
-	float hi_band = smoothstep(highlight_threshold - band_softness, highlight_threshold + band_softness, lit_value);
+	float ndotl_band = smoothstep(
+		shadow_threshold - band_softness, shadow_threshold + band_softness, ndotl
+	);
+	float mid_band = min(ndotl_band, atten);
+	float hi_band = smoothstep(
+		highlight_threshold - band_softness, highlight_threshold + band_softness, ndotl
+	) * atten;
 
 	vec3 toon_ramp = mix(shadow_tint.rgb, vec3(1.0), mid_band);
-	toon_ramp = mix(toon_ramp, vec3(1.15), hi_band * 0.3);
-	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * toon_ramp * 0.36;
+	toon_ramp = mix(toon_ramp, vec3(1.12), hi_band * 0.25);
+	DIFFUSE_LIGHT += clamp(ALBEDO * LIGHT_COLOR * toon_ramp * 0.34, vec3(0.0), vec3(2.5));
 
-	vec3 half_vec = normalize(LIGHT + VIEW);
+	vec3 sum_v = LIGHT + VIEW;
+	float sum_len = length(sum_v);
+	vec3 half_vec = (sum_len > 0.0005) ? (sum_v / sum_len) : NORMAL;
 	float ndoth = max(dot(NORMAL, half_vec), 0.0);
-	float spec = smoothstep(0.92, 0.95, ndoth) * specular_strength * ATTENUATION * mid_band;
-	SPECULAR_LIGHT += LIGHT_COLOR * spec;
+	float spec = smoothstep(0.92, 0.95, ndoth) * specular_strength * mid_band;
+	SPECULAR_LIGHT += clamp(LIGHT_COLOR * spec, vec3(0.0), vec3(1.5));
 }

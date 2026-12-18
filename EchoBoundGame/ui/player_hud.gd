@@ -1,22 +1,51 @@
 extends CanvasLayer
 
-## Player HUD managing health/stamina bars, minimap, pause, and toggleable movement telemetry.
+## Customized ECHOBOUND HUD with vital cards, sky clock, minimap frame, lore/interact prompts,
+## and live KB + PS4/Xbox Controls & Combinational Controls Sheet.
 
 var _minimap_frame_counter: int = 0
 var _player: Player
+var _lore_timer: float = 0.0
+var _alert_timer: float = 0.0
 
 @onready var settings_btn: Button = $SettingsBtn
+@onready var controls_btn: Button = $ControlsBtn
+@onready var clock_label: Label = $ClockPill/ClockLabel
+@onready var beacon_pill: PanelContainer = $BeaconPill
+@onready var beacon_label: Label = $BeaconPill/BeaconLabel
+@onready var controls_sheet: PanelContainer = $ControlsSheet
+@onready var basic_label: Label = $ControlsSheet/Margin/VBox/Columns/BasicLabel
+@onready var combos_label: Label = $ControlsSheet/Margin/VBox/Columns/CombosLabel
 @onready var pause_menu: CanvasLayer = $PauseMenu
 @onready var minimap_viewport: SubViewport = $MinimapContainer/SubViewport
 @onready var minimap_cam: Camera3D = $MinimapContainer/SubViewport/MinimapCamera
+@onready var health_bar: ProgressBar = $HealthBar
+@onready var hp_text_label: Label = $HpTextLabel
 @onready var stamina_bar: ProgressBar = $StaminaBar
+@onready var gait_label: Label = $GaitLabel
 @onready var state_label: Label = $StateLabel
 @onready var debug_panel: PanelContainer = $MovementDebugPanel
 @onready var debug_telemetry_label: Label = $MovementDebugPanel/DebugTelemetryLabel
+@onready var bt_vignette: ColorRect = $BulletTimeVignette
+@onready var damage_vignette: ColorRect = $DamageVignette
+@onready var flow_combo_label: Label = $FlowComboLabel
+@onready var interact_prompt: PanelContainer = $InteractPrompt
+@onready var interact_label: Label = $InteractPrompt/Label
+@onready var lore_card: PanelContainer = $LoreCard
+@onready var lore_title: Label = $LoreCard/VBox/LoreTitle
+@onready var lore_body: Label = $LoreCard/VBox/LoreBody
+@onready var alert_banner: PanelContainer = $AlertBanner
+@onready var alert_label: Label = $AlertBanner/AlertLabel
+@onready var reload_overlay: ColorRect = $ReloadOverlay
+@onready var reload_bar: ProgressBar = $ReloadOverlay/CenterBox/ReloadBar
 
 
 func _ready() -> void:
+	add_to_group(&"player_hud")
 	settings_btn.pressed.connect(_on_settings_pressed)
+	if controls_btn:
+		controls_btn.pressed.connect(_toggle_controls_sheet)
+	_populate_controls_sheet()
 	_player = get_parent() as Player
 
 	if minimap_viewport:
@@ -27,25 +56,182 @@ func _ready() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm:
 		gm.settings_changed.connect(_sync_debug_visibility)
+		gm.settings_changed.connect(_populate_controls_sheet)
 	_sync_debug_visibility()
 
 
-func _process(_delta: float) -> void:
+func show_interact_prompt(text: String) -> void:
+	if interact_prompt and interact_label:
+		interact_label.text = text
+		interact_prompt.visible = true
+
+
+func hide_interact_prompt() -> void:
+	if interact_prompt:
+		interact_prompt.visible = false
+
+
+func show_alert(msg: String, urgent: bool = true, duration: float = 0.6) -> void:
+	if alert_banner and alert_label:
+		alert_label.text = msg
+		alert_label.modulate = Color(1.0, 0.34, 0.28) if urgent else Color(1.0, 0.82, 0.28)
+		alert_banner.visible = true
+		_alert_timer = maxf(_alert_timer, duration)
+
+
+func hide_alert() -> void:
+	if alert_banner:
+		alert_banner.visible = false
+
+
+func show_reload(progress: float) -> void:
+	if reload_overlay and reload_bar:
+		reload_overlay.visible = true
+		reload_bar.value = clampf(progress * 100.0, 0.0, 100.0)
+
+
+func hide_reload() -> void:
+	if reload_overlay:
+		reload_overlay.visible = false
+
+
+func show_lore_card(title: String, body: String, duration: float = 5.5) -> void:
+	if lore_card and lore_title and lore_body:
+		lore_title.text = title
+		lore_body.text = body
+		lore_card.visible = true
+		_lore_timer = duration
+
+
+func update_beacon_progress(done_count: int, total_count: int) -> void:
+	if beacon_pill and beacon_label:
+		beacon_pill.visible = total_count > 0
+		beacon_label.text = "SKYLINE BEACONS: %d / %d" % [done_count, total_count]
+		beacon_label.modulate = (
+			Color(0.35, 1.0, 0.72) if done_count >= total_count else Color(0.98, 0.84, 0.36)
+		)
+
+
+func _populate_controls_sheet() -> void:
+	var gm := get_node_or_null("/root/GameManager")
+	var style: String = gm.resolve_controller_style() if gm else "XBOX"
+	var ps: bool = style == "PS4"
+	var btn_j: String = "Cross" if ps else "A"
+	var btn_s: String = "Circle" if ps else "B"
+	var btn_d: String = "Square" if ps else "X"
+	var btn_e: String = "Triangle" if ps else "Y"
+	var sh_l: String = "L1" if ps else "LB"
+	var sh_r: String = "R1" if ps else "RB"
+	var tr_l: String = "L2" if ps else "LT"
+	var tr_r: String = "R2 / L3" if ps else "RT / L3"
+	var menu_b: String = "Share/Touchpad" if ps else "Back/View"
+
+	if basic_label:
+		basic_label.text = "\n".join([
+			"BASIC CONTROLS (KB + %s)" % ("PS4/PS5" if ps else "XBOX"),
+			"--------------------------------",
+			"WASD / Left Stick      : Walk (4.6 m/s)",
+			"Hold Shift / %s   : Sprint (9.0 m/s)" % tr_r,
+			"Mouse / Right Stick    : Free 360 Camera",
+			"Space / %s          : Jump / Double-Jump / Mantle" % btn_j,
+			"C / %s             : Power Slide (Sprint+Slide)" % btn_s,
+			"F / Air %s      : Air Dash / Side Dash" % btn_d,
+			"Q,E / %s,%s          : Side Flip / Wall Leap" % [sh_l, sh_r],
+			"V / %s                 : Focus Slow-Mo (Front Cam)" % tr_l,
+			"G / Ground %s      : Interact (Kai's Den)" % btn_d,
+			"1-5 / %s,D-Pad       : Emotes (Wave..Dance)" % btn_e,
+			"T / D-Pad Up           : Advance Day/Night (+2.5h)",
+			"H / %s    : Toggle Controls Sheet" % menu_b,
+		])
+	if combos_label:
+		var pj: String = "Space/%s" % btn_j
+		var ps_b: String = "C/%s" % btn_s
+		var pd: String = "F/%s" % btn_d
+		combos_label.text = "\n".join([
+			"COMBINATIONAL CONTROLS & HEALTH",
+			"--------------------------------",
+			"Shift / %s + Move    : Full Sprint + Speed Lines" % tr_r,
+			"Sprint + %s (Low Wall): Auto Hurdle / Side Vault" % pj,
+			"Sprint + %s             : Power Slide (0.95m gaps)" % ps_b,
+			"%s near Ledge (1-2.5m): Rooftop Mantle" % pj,
+			"Tall Wall + %s      : Wall Climb -> Top Mantle" % pj,
+			"Climb + %s          : Wall Leap Back [SLOW-MO]" % pj,
+			"Sprint + Wall + %s  : Wall Leap Across [SLOW-MO]" % pj,
+			"Air + %s / Q,E,%s,%s: Double-Jump Flip [SLOW-MO]" % [pj, sh_l, sh_r],
+			"Air + S + %s        : Back Flip [SLOW-MO]" % pj,
+			"Air + %s (+ L/R)      : Forward / Lateral Air Dash" % pd,
+			"Drop > 17 m/s Land     : Fall Damage (50%% less w/ Slide)",
+			"Drop > 12.5 m/s Land   : Safe Impact Roll + Shockwave",
+		])
+
+
+func _toggle_controls_sheet() -> void:
+	if controls_sheet:
+		controls_sheet.visible = not controls_sheet.visible
+
+
+func _process(delta: float) -> void:
+	if _lore_timer > 0.0:
+		_lore_timer -= delta
+		if _lore_timer <= 0.0 and lore_card:
+			lore_card.visible = false
+	if _alert_timer > 0.0:
+		_alert_timer -= delta
+		if _alert_timer <= 0.0 and alert_banner:
+			alert_banner.visible = false
+
 	if not _player or not is_instance_valid(_player):
 		return
 
-	if _player and stamina_bar:
-		stamina_bar.max_value = _player.max_parkour_stamina
-		stamina_bar.value = _player.parkour_stamina
+	if _player._health and health_bar:
+		var hp_cur: float = float(_player._health.current_health)
+		var hp_max: float = float(_player._health.max_health)
+		health_bar.max_value = hp_max
+		health_bar.value = hp_cur
+		if hp_text_label:
+			hp_text_label.text = "%d" % int(round(hp_cur))
+			var pct: float = hp_cur / maxf(hp_max, 1.0)
+			hp_text_label.modulate = (
+				Color(1.0, 0.36, 0.32) if pct < 0.35
+				else (Color(1.0, 0.84, 0.34) if pct < 0.65 else Color(0.62, 1.0, 0.78))
+			)
+
+	if stamina_bar:
+		stamina_bar.max_value = 100.0
+		stamina_bar.value = 100.0 if _player.can_dash else 30.0
+	if gait_label:
+		gait_label.text = "SPRINT" if _player.sprinting else "WALK"
+
+	if damage_vignette:
+		damage_vignette.color.a = clampf(_player.damage_flash * 0.42, 0.0, 0.45)
 
 	var horiz_speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
-	var state_name: String = (
-		_player.state_machine.get_current_state_name().to_upper()
-		if _player.state_machine
-		else "NONE"
-	)
+	var state_name: String = _player.get_state_name()
 	if state_label:
-		state_label.text = "%s | %.1f m/s" % [state_name, horiz_speed]
+		var bt_tag: String = (
+			" • BT %.2fx" % Engine.time_scale if _player.bt_intensity > 0.15 else ""
+		)
+		state_label.text = "%s • %.1f m/s%s" % [state_name, horiz_speed, bt_tag]
+
+	if bt_vignette:
+		bt_vignette.color.a = clampf(_player.bt_intensity * 0.16, 0.0, 0.20)
+
+	if flow_combo_label:
+		if _player.combo_timer > 0.0 and not _player.combo_label.is_empty():
+			flow_combo_label.modulate.a = clampf(_player.combo_timer, 0.0, 1.0)
+			flow_combo_label.text = "%s x%d" % [_player.combo_label, _player.combo_count]
+		elif _player.bt_intensity > 0.2:
+			flow_combo_label.modulate.a = 1.0
+			flow_combo_label.text = "BULLET TIME %.2fx" % Engine.time_scale
+		else:
+			flow_combo_label.text = ""
+
+	if clock_label:
+		var cycle_nodes := get_tree().get_nodes_in_group(&"day_night_cycle")
+		if not cycle_nodes.is_empty() and cycle_nodes[0].has_method("get_clock_text"):
+			clock_label.text = "%s | T: TIME" % cycle_nodes[0].get_clock_text()
+		else:
+			clock_label.text = "TEST COURSE | H: HELP"
 
 	if debug_panel and debug_panel.visible and debug_telemetry_label:
 		_update_debug_panel(state_name, horiz_speed)
@@ -58,33 +244,37 @@ func _process(_delta: float) -> void:
 
 
 func _update_debug_panel(state_name: String, horiz_speed: float) -> void:
-	var sm: StateMachine = _player.state_machine
-	var prev_name: String = sm.previous_state.name.to_upper() if sm and sm.previous_state else "-"
-	var snap: Dictionary = (
-		_player.traversal_detector.get_debug_snapshot()
-		if _player.traversal_detector
-		else {}
+	var clip_name: String = _player.get_clip_name()
+	if clip_name.is_empty():
+		clip_name = "-"
+	var cam_mode: String = (
+		"FREE LOOK (ESC PAUSE)"
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		else "CLICK GAME / RMB DRAG"
 	)
+	var hp_now: int = int(round(_player._health.current_health)) if _player._health else 100
+	var hp_max: int = int(round(_player._health.max_health)) if _player._health else 100
 	var lines: PackedStringArray = PackedStringArray([
-		"STATE: %s (prev: %s)" % [state_name, prev_name],
-		"SPEED: %.2f m/s | VY: %.2f m/s" % [horiz_speed, _player.velocity.y],
-		"FLOOR: %s | COYOTE: %s | JUMP_BUF: %s | STAND: %s" % [
+		"STATE: %s | CLIP: %s | HP: %d/%d | STRAFE: %s" % [
+			state_name,
+			clip_name,
+			hp_now,
+			hp_max,
+			"ON" if _player.strafing else "OFF",
+		],
+		"SPEED: %.2f m/s | VY: %.2f m/s | FLOOR: %s" % [
+			horiz_speed,
+			_player.velocity.y,
 			str(_player.is_on_floor()),
-			str(_player.has_coyote_time()),
-			str(_player.has_jump_buffer()),
-			str(snap.get("can_stand", true)),
 		],
-		"PROBES -> VAULT: %s | LEDGE: %s | WALL: %s" % [
-			str(snap.get("vault", "none")),
-			str(snap.get("ledge", "none")),
-			str(snap.get("wall_run", "none")),
+		"FLIPS: %d/1 | AIR_DASH: %s | BT: %.2fx | COMBO: x%d" % [
+			_player.flips,
+			"READY" if _player.can_dash else "USED",
+			Engine.time_scale,
+			_player.combo_count,
 		],
-		"STAMINA: %.0f%% | FPS: %d | MOUSE: %s" % [
-			_player.parkour_stamina,
-			Engine.get_frames_per_second(),
-			"LOCKED" if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else "CLICK/DRAG/ARROWS",
-		],
-		"WASD Move | Shift Sprint | Space Jump | C Crouch/Slide | R Respawn | F3 Debug",
+		"FPS: %d | CAMERA: %s" % [Engine.get_frames_per_second(), cam_mode],
+		"WASD Walk | Shift Sprint | Space Vault/Climb/Leap | F Air Dash | G Interact | H Sheet",
 	])
 	debug_telemetry_label.text = "\n".join(lines)
 
@@ -104,7 +294,10 @@ func _on_settings_pressed() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("debug_toggle"):
+	if event.is_action_pressed("pk_controls"):
+		_toggle_controls_sheet()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("debug_toggle"):
 		var gm := get_node_or_null("/root/GameManager")
 		if gm:
 			gm.apply_settings(

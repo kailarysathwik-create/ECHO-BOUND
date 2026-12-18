@@ -1,46 +1,11 @@
-[gd_scene load_steps=9 format=3 uid="uid://npc_scene_id_123"]
+[gd_scene load_steps=3 format=3 uid="uid://npc_scene_id_123"]
 
 [ext_resource type="Script" path="res://entities/npc/npc_wander.gd" id="1_npc_wander"]
 [ext_resource type="BehaviorTree" uid="uid://d3h7npcwander1" path="res://ai/trees/npc_city_wander.tres" id="2_bt_wander"]
-[ext_resource type="Shader" path="res://shaders/cel_shaded.gdshader" id="3_cel"]
-[ext_resource type="Shader" path="res://shaders/cel_outline.gdshader" id="4_outline"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_npc"]
-radius = 0.4
+radius = 0.38
 height = 1.8
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_npc"]
-radius = 0.4
-height = 1.8
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_npc_outline"]
-render_priority = 0
-shader = ExtResource("4_outline")
-shader_parameter/outline_color = Color(0.03, 0.03, 0.06, 1)
-shader_parameter/outline_width = 0.012
-shader_parameter/distance_scale = 0.001
-shader_parameter/max_width = 0.04
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_npc_cel"]
-render_priority = 0
-next_pass = SubResource("ShaderMaterial_npc_outline")
-shader = ExtResource("3_cel")
-shader_parameter/base_color = Color(0.7, 0.74, 0.82, 1)
-shader_parameter/has_albedo_texture = false
-shader_parameter/shadow_tint = Color(0.32, 0.3, 0.48, 1)
-shader_parameter/shadow_threshold = 0.08
-shader_parameter/highlight_threshold = 0.68
-shader_parameter/band_softness = 0.03
-shader_parameter/specular_strength = 0.18
-shader_parameter/rim_color = Color(0.15, 0.85, 1, 1)
-shader_parameter/rim_power = 3.8
-shader_parameter/rim_strength = 0.25
-shader_parameter/emission_color = Color(0, 0, 0, 1)
-shader_parameter/emission_energy = 0.0
-shader_parameter/use_box_edge_lines = false
-shader_parameter/edge_color = Color(0.04, 0.04, 0.07, 1)
-shader_parameter/edge_thickness = 1.45
-shader_parameter/edge_strength = 0.72
 
 [node name="NPC" type="CharacterBody3D"]
 script = ExtResource("1_npc_wander")
@@ -48,11 +13,6 @@ script = ExtResource("1_npc_wander")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 shape = SubResource("CapsuleShape3D_npc")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-mesh = SubResource("CapsuleMesh_npc")
-surface_material_override/0 = SubResource("ShaderMaterial_npc_cel")
 
 [node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
 avoidance_enabled = true

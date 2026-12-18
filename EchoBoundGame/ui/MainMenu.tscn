@@ -1,22 +1,70 @@
 [gd_scene format=3 uid="uid://main_menu_scene_id"]
 
 [ext_resource type="Script" path="res://ui/main_menu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://levels/main_menu/main_menu_backdrop.gd" id="2_backdrop"]
+[ext_resource type="Script" path="res://ui/menu_slant_bg.gd" id="3_slant"]
+[ext_resource type="Texture2D" path="res://assets/ui/echobound_logo.png" id="4_logo"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nav_normal"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.08, 0.12, 0.19, 0.56)
+border_width_left = 2
+border_color = Color(0.24, 0.42, 0.58, 0.35)
+corner_radius_top_left = 4
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nav_focus"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.09, 0.36, 0.52, 0.88)
+border_width_left = 4
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.26, 0.94, 1, 0.98)
+corner_radius_top_left = 4
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 4
+shadow_color = Color(0.14, 0.84, 1, 0.4)
+shadow_size = 8
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-content_margin_left = 24.0
-content_margin_top = 24.0
-content_margin_right = 24.0
-content_margin_bottom = 24.0
-bg_color = Color(0.08, 0.1, 0.16, 0.96)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
+bg_color = Color(0.055, 0.08, 0.14, 0.93)
+border_width_left = 3
+border_width_top = 1
+border_width_right = 1
 border_width_bottom = 2
-border_color = Color(0.12, 0.82, 1, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+border_color = Color(0.2, 0.88, 1, 0.92)
+corner_radius_top_left = 6
+corner_radius_top_right = 10
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 10
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_keycap"]
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+bg_color = Color(0.08, 0.12, 0.18, 0.82)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.84, 0.9, 0.98, 0.72)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -27,132 +75,425 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_menu")
 
-[node name="ColorRect" type="ColorRect" parent="."]
+[node name="Backdrop3D" type="Node3D" parent="."]
+script = ExtResource("2_backdrop")
+
+[node name="SlantSidebar" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.05, 0.05, 0.1, 1)
+mouse_filter = 2
+script = ExtResource("3_slant")
 
-[node name="Title" type="Label" parent="."]
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -280.0
-offset_top = 90.0
-offset_right = 280.0
-offset_bottom = 180.0
-grow_horizontal = 2
-theme_override_colors/font_color = Color(0.1, 0.84, 1, 1)
-theme_override_font_sizes/font_size = 72
-text = "ECHOBOUND"
-horizontal_alignment = 1
+[node name="LogoRect" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 34.0
+offset_right = 456.0
+offset_bottom = 172.0
+mouse_filter = 2
+texture = ExtResource("4_logo")
+expand_mode = 1
+stretch_mode = 5
 
-[node name="Subtitle" type="Label" parent="."]
+[node name="VersionLabel" type="Label" parent="."]
 layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -280.0
-offset_top = 182.0
-offset_right = 280.0
-offset_bottom = 216.0
-grow_horizontal = 2
-theme_override_colors/font_color = Color(0.8, 0.88, 0.96, 0.85)
-theme_override_font_sizes/font_size = 18
-text = "VERTICAL SLICE — KAI VANCE MOVEMENT PROTOTYPE"
-horizontal_alignment = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -260.0
+offset_top = 18.0
+offset_right = -24.0
+offset_bottom = 44.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.92, 0.94, 0.98, 0.88)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.55)
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 14
+text = "v0.4.0  |  Vertical Slice"
+horizontal_alignment = 2
 
 [node name="VBoxContainer" type="VBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
+anchors_preset = 4
 anchor_top = 0.5
-anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -160.0
-offset_top = -90.0
-offset_right = 160.0
-offset_bottom = 150.0
-grow_horizontal = 2
+offset_left = 52.0
+offset_top = -168.0
+offset_right = 336.0
+offset_bottom = 166.0
 grow_vertical = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 11
 
-[node name="BtnMovementCourse" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(0, 50)
+[node name="BtnContinue" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
-text = "MOVEMENT TEST COURSE"
+theme_override_colors/font_color = Color(0.94, 0.97, 1, 0.95)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "         Continue"
+alignment = 0
 
-[node name="BtnVerticalSlice" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(0, 50)
+[node name="BtnNewGame" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
-text = "VERTICAL SLICE CITY"
+theme_override_colors/font_color = Color(0.9, 0.94, 0.98, 0.92)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "         New Game"
+alignment = 0
+
+[node name="BtnLoadGame" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.94, 0.98, 0.92)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "         Load Game"
+alignment = 0
 
 [node name="BtnSettings" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
-text = "SETTINGS"
+theme_override_colors/font_color = Color(0.9, 0.94, 0.98, 0.92)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "         Settings"
+alignment = 0
+
+[node name="BtnExtras" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.94, 0.98, 0.92)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "         Extras"
+alignment = 0
 
 [node name="BtnQuit" type="Button" parent="VBoxContainer"]
-custom_minimum_size = Vector2(0, 50)
+custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
-text = "QUIT"
+theme_override_colors/font_color = Color(0.9, 0.94, 0.98, 0.92)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "         Quit"
+alignment = 0
 
-[node name="SettingsPanel" type="PanelContainer" parent="."]
+[node name="BottomHints" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 48.0
+offset_top = -54.0
+offset_right = 310.0
+offset_bottom = -24.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="EnterKey" type="Label" parent="BottomHints"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.96, 1, 0.95)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_keycap")
+text = "Enter"
+
+[node name="SelectLabel" type="Label" parent="BottomHints"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.9, 0.96, 0.92)
+theme_override_font_sizes/font_size = 14
+text = "Select   "
+
+[node name="EscKey" type="Label" parent="BottomHints"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.96, 1, 0.95)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_keycap")
+text = "Esc"
+
+[node name="BackLabel" type="Label" parent="BottomHints"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.9, 0.96, 0.92)
+theme_override_font_sizes/font_size = 14
+text = "Back"
+
+[node name="LoadGamePanel" type="PanelContainer" parent="."]
 visible = false
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -210.0
-offset_top = -140.0
-offset_right = 210.0
-offset_bottom = 170.0
+anchors_preset = -1
+anchor_left = 0.42
+anchor_top = 0.24
+anchor_right = 0.88
+anchor_bottom = 0.78
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
-[node name="VBox" type="VBoxContainer" parent="SettingsPanel"]
+[node name="Margin" type="MarginContainer" parent="LoadGamePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="LoadGamePanel/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="SensLabel" type="Label" parent="SettingsPanel/VBox"]
+[node name="Title" type="Label" parent="LoadGamePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.28, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "LOAD CHAPTER OR ARENA"
+
+[node name="SaveSummaryLabel" type="Label" parent="LoadGamePanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.86, 0.45, 1)
+theme_override_font_sizes/font_size = 13
+text = "No saved checkpoint yet."
+
+[node name="BtnVerticalSlice" type="Button" parent="LoadGamePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "VERTICAL SLICE CITY — HELIOS FREE ROAM"
+
+[node name="BtnOpeningCinematic" type="Button" parent="LoadGamePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "PHASE D — OPENING CINEMATIC (STORY INTRO)"
+
+[node name="BtnMovementCourse" type="Button" parent="LoadGamePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "MOVEMENT TEST COURSE — PARKOUR GYM"
+
+[node name="BtnLoadBack" type="Button" parent="LoadGamePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "BACK"
+
+[node name="SettingsPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.42
+anchor_top = 0.16
+anchor_right = 0.88
+anchor_bottom = 0.88
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="SettingsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="VBox" type="VBoxContainer" parent="SettingsPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="SettingsPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.28, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "SYSTEM & CONTROLLER SETTINGS"
+
+[node name="SensLabel" type="Label" parent="SettingsPanel/Margin/VBox"]
 layout_mode = 2
 text = "Camera Sensitivity: 1.00x"
 
-[node name="SensSlider" type="HSlider" parent="SettingsPanel/VBox"]
+[node name="SensSlider" type="HSlider" parent="SettingsPanel/Margin/VBox"]
 layout_mode = 2
 min_value = 0.25
 max_value = 2.5
 step = 0.05
 value = 1.0
 
-[node name="FovLabel" type="Label" parent="SettingsPanel/VBox"]
+[node name="FovLabel" type="Label" parent="SettingsPanel/Margin/VBox"]
 layout_mode = 2
 text = "Field of View: 75 deg"
 
-[node name="FovSlider" type="HSlider" parent="SettingsPanel/VBox"]
+[node name="FovSlider" type="HSlider" parent="SettingsPanel/Margin/VBox"]
 layout_mode = 2
 min_value = 65.0
 max_value = 100.0
 step = 1.0
 value = 75.0
 
-[node name="InvertYCheck" type="CheckButton" parent="SettingsPanel/VBox"]
+[node name="CtrlLayoutBtn" type="Button" parent="SettingsPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "Controller Prompts: AUTO"
+
+[node name="CtrlSensLabel" type="Label" parent="SettingsPanel/Margin/VBox"]
+layout_mode = 2
+text = "Controller Stick Sens: 1.40x"
+
+[node name="CtrlSensSlider" type="HSlider" parent="SettingsPanel/Margin/VBox"]
+layout_mode = 2
+min_value = 0.4
+max_value = 3.2
+step = 0.1
+value = 1.4
+
+[node name="DeadzoneLabel" type="Label" parent="SettingsPanel/Margin/VBox"]
+layout_mode = 2
+text = "Controller Deadzone: 0.15"
+
+[node name="DeadzoneSlider" type="HSlider" parent="SettingsPanel/Margin/VBox"]
+layout_mode = 2
+min_value = 0.05
+max_value = 0.4
+step = 0.01
+value = 0.15
+
+[node name="VibrationCheck" type="CheckButton" parent="SettingsPanel/Margin/VBox"]
+layout_mode = 2
+button_pressed = true
+text = "Controller Vibration"
+
+[node name="InvertYCheck" type="CheckButton" parent="SettingsPanel/Margin/VBox"]
 layout_mode = 2
 text = "Invert Camera Y"
 
-[node name="DebugHudCheck" type="CheckButton" parent="SettingsPanel/VBox"]
+[node name="DebugHudCheck" type="CheckButton" parent="SettingsPanel/Margin/VBox"]
 layout_mode = 2
-button_pressed = true
 text = "Movement Debug Overlay (F3)"
 
-[node name="BtnBack" type="Button" parent="SettingsPanel/VBox"]
-custom_minimum_size = Vector2(0, 44)
+[node name="BtnBack" type="Button" parent="SettingsPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "BACK"
+
+[node name="ExtrasPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.42
+anchor_top = 0.2
+anchor_right = 0.9
+anchor_bottom = 0.84
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="ExtrasPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="VBox" type="VBoxContainer" parent="ExtrasPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="ExtrasPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.28, 0.94, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "ECHOBOUND ARCHIVE & CODEX"
+
+[node name="Tabs" type="HBoxContainer" parent="ExtrasPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BtnTabControls" type="Button" parent="ExtrasPanel/Margin/VBox/Tabs"]
+custom_minimum_size = Vector2(150, 36)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "CONTROLS"
+
+[node name="BtnTabLore" type="Button" parent="ExtrasPanel/Margin/VBox/Tabs"]
+custom_minimum_size = Vector2(150, 36)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "HELIOS LORE"
+
+[node name="BtnTabCredits" type="Button" parent="ExtrasPanel/Margin/VBox/Tabs"]
+custom_minimum_size = Vector2(150, 36)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "BUILD INFO"
+
+[node name="ExtrasScroll" type="ScrollContainer" parent="ExtrasPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ExtrasBody" type="Label" parent="ExtrasPanel/Margin/VBox/ExtrasScroll"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.92, 0.96, 1, 0.95)
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="BtnExtrasBack" type="Button" parent="ExtrasPanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
 text = "BACK"
