@@ -116,6 +116,7 @@ var damage_flash: float = 0.0
 var is_reloading: bool = false
 var smooth: SkeletonModifier3D
 var _flow_extras: Node
+var _vehicle_hit_cd: float = 0.0
 
 var _spawn_position: Vector3 = Vector3.ZERO
 var _idle_still_t: float = 0.0
@@ -183,6 +184,7 @@ func respawn() -> void:
 	timer = 0.0
 	wall_cd = 0.0
 	climb_cd = 0.0
+	_vehicle_hit_cd = 0.0
 	shake = 0.0
 	combo_count = 0
 	combo_label = ""
@@ -285,6 +287,7 @@ func _physics_process(delta: float) -> void:
 	if jump:
 		jump_buf_t = 0.12
 	timer -= delta
+	_vehicle_hit_cd = maxf(0.0, _vehicle_hit_cd - delta)
 	wall_cd -= delta
 	climb_cd -= delta
 	coyote_t = maxf(0.0, coyote_t - delta)
@@ -401,6 +404,10 @@ func _step_state(
 			velocity.y = -1.0
 			if timer <= 0.0:
 				state = S.GROUND
+				if anim.has_animation("kip_up"):
+					_play("kip_up")
+					timer = minf(anim.get_animation("kip_up").length, 0.7)
+					_register_combo("KIP-UP")
 		S.DASH:
 			velocity = dash_dir * 20.0
 			if timer <= 0.0:
@@ -471,7 +478,10 @@ func _step_ground(
 		else:
 			velocity.y = jump_force
 			state = S.AIR
-			_play("jump" + lead, 0.16)
+			var flow_jump: String = ""
+			if _flow_extras:
+				flow_jump = str(_flow_extras.call("select_jump_clip", flat, wish, right))
+			_play(flow_jump if not flow_jump.is_empty() else "jump" + lead, 0.16)
 	elif Input.is_action_just_pressed("pk_slide") and (sprinting or flat.length() > 5.0):
 		_idle_still_t = 0.0
 		state = S.SLIDE
@@ -603,8 +613,14 @@ func _step_wall(
 	if jump or dodge != 0:
 		var opposite_hit := _ray(global_position + Vector3.UP, wall_n * 5.2)
 		var pressing_across: bool = wish.dot(wall_n) > 0.35 or dodge != 0
-		var do_leap: bool = not opposite_hit.is_empty() or pressing_across
-		if do_leap:
+		if opposite_hit.is_empty() and dodge == 0:
+			velocity = wall_n * 7.5 + along * run_speed * 0.42 + Vector3.UP * jump_force
+			state = S.AIR
+			wall_cd = 0.3
+			shake = 0.3
+			_play("tic_tac" if wall_right else "tic_tac_left", 0.08)
+			_register_combo("TIC-TAC")
+		elif not opposite_hit.is_empty() or pressing_across:
 			var leap_clip: String = "wall_leap_left" if wall_right else "wall_leap_right"
 			var leap_dir := (wall_n * 1.15 + along * 0.72).normalized()
 			facing = Vector3(leap_dir.x, 0.0, leap_dir.z).normalized()
@@ -736,6 +752,23 @@ func apply_impact_damage(dmg: float, knock_vel: Vector3, combo_tag: String) -> v
 		_register_combo(combo_tag)
 	if _health.is_dead:
 		trigger_death_reload()
+
+
+func take_vehicle_impact(vehicle_position: Vector3) -> void:
+	if is_reloading or _vehicle_hit_cd > 0.0:
+		return
+	_vehicle_hit_cd = 1.0
+	var knock_dir: Vector3 = global_position - vehicle_position
+	knock_dir.y = 0.0
+	if knock_dir.length_squared() < 0.001:
+		knock_dir = facing
+	knock_dir = knock_dir.normalized()
+	velocity = knock_dir * 4.0 + Vector3.UP * 2.6
+	state = S.AIR
+	timer = 0.45
+	shake = maxf(shake, 0.65)
+	_play("stumble_recover", 0.04)
+	apply_impact_damage(8.0, Vector3.ZERO, "VEHICLE IMPACT")
 
 
 func trigger_death_reload() -> void:

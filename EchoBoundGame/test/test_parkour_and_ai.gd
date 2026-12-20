@@ -251,8 +251,17 @@ func _test_runner_rig_and_animations() -> void:
 		_assert(minimap_vp.positional_shadow_atlas_size == 0, "Minimap shadow atlas should be 0")
 		_assert(minimap_vp.msaa_3d == Viewport.MSAA_DISABLED, "Minimap MSAA should be disabled")
 
-	for action: String in ["flow_sprint", "flow_crouch", "flow_reel", "flow_bar_swing"]:
+	for action: String in ["flow_sprint", "flow_crouch"]:
 		_assert(InputMap.has_action(action), "Missing Flow action: " + action)
+	for action: String in [
+		"flow_reel", "flow_bar_swing", "flow_tic_tac", "flow_tic_tac_left",
+		"flow_cat_leap", "flow_front_handspring", "flow_butterfly_twist",
+		"flow_kip_up", "flow_stumble_recover",
+	]:
+		_assert(
+			not InputMap.has_action(action),
+			"Flow move should be contextual, not a hotkey: " + action
+		)
 
 	player.state = Player.S.GROUND
 	player.timer = 0.0
@@ -283,49 +292,43 @@ func _test_runner_rig_and_animations() -> void:
 	Input.action_release("flow_crouch")
 	_assert(is_equal_approx(player.shape.height, 1.8), "Flow crouch could not stand back up")
 
-	var flow_actions: Dictionary = {
-		"flow_tic_tac": "tic_tac",
-		"flow_tic_tac_left": "tic_tac_left",
-		"flow_cat_leap": "cat_leap",
-		"flow_front_handspring": "front_handspring",
-		"flow_butterfly_twist": "butterfly_twist",
-		"flow_kip_up": "kip_up",
-		"flow_stumble_recover": "stumble_recover",
-	}
-	for action: String in flow_actions:
-		_assert(InputMap.has_action(action), "Missing Flow action: " + action)
-		player.state = Player.S.GROUND
-		player.timer = 0.0
-		player.velocity = Vector3.ZERO
-		Input.action_press(action)
-		await physics_frame
-		await physics_frame
-		Input.action_release(action)
-		_assert(
-			player.current == str(flow_actions[action]),
-			"Flow action did not play its mapped clip: " + action
-		)
+	var flow_extras: Node = player.get_node("FlowExtras")
+	var facing_right: Vector3 = player.facing.cross(Vector3.UP).normalized()
+	_assert(
+		flow_extras.call("select_jump_clip", Vector3(8, 0, 0), player.facing, facing_right)
+		== "front_handspring",
+		"A fast forward jump did not select front_handspring automatically"
+	)
+	_assert(
+		flow_extras.call("select_jump_clip", Vector3(5, 0, 0), player.facing, facing_right)
+		== "cat_leap",
+		"A running jump did not select cat_leap automatically"
+	)
+	_assert(
+		flow_extras.call(
+			"select_jump_clip", Vector3(8, 0, 0), (player.facing + facing_right).normalized(), facing_right
+		) == "butterfly_twist",
+		"A fast diagonal jump did not select butterfly_twist automatically"
+	)
 
-	Input.action_press("flow_bar_swing")
+	var auto_bar := _make_static_box(Vector3(3.0, 0.2, 0.2), Vector3.ZERO)
+	auto_bar.position = Vector3(0.0, 3.0, 0.0)
+	host.add_child(auto_bar)
+	player.global_position = Vector3.ZERO
+	player.state = Player.S.GROUND
+	player.timer = 0.0
+	player.velocity = Vector3.ZERO
+	Input.action_press("pk_jump")
 	await physics_frame
 	await physics_frame
-	Input.action_release("flow_bar_swing")
-	_assert(player.current == "bar_swing", "Bar Swing control did not play bar_swing")
+	Input.action_release("pk_jump")
+	_assert(player.current == "bar_swing", "Jumping under a handhold did not auto-play bar_swing")
 	Input.action_press("pk_jump")
 	await physics_frame
 	await physics_frame
 	Input.action_release("pk_jump")
 	_assert(player.current == "swing_release", "Jump did not release the bar swing")
-
-	Input.action_press("flow_reel")
-	await physics_frame
-	await physics_frame
-	Input.action_release("flow_reel")
-	_assert(player.current == "sprint_start", "Flow reel did not start at sprint_start")
-	Input.action_press("flow_reel")
-	await physics_frame
-	await physics_frame
-	Input.action_release("flow_reel")
+	auto_bar.queue_free()
 
 	host.queue_free()
 	await physics_frame
@@ -385,6 +388,14 @@ func _test_parkour_physics_and_probes() -> void:
 	player.timer = 1.0
 	player._step_wall(0.016, Vector3.ZERO, false, Vector3.RIGHT, 0)
 	_assert(player.current == "wall_slide", "Idle wall contact should play wall_slide")
+	player.state = Player.S.WALL
+	player.wall_n = wall_n
+	player.timer = 1.0
+	player._step_wall(0.016, Vector3.ZERO, true, Vector3.RIGHT, 0)
+	_assert(
+		player.current in ["tic_tac", "tic_tac_left"],
+		"Wall jump did not select a Flow tic-tac automatically"
+	)
 
 	# 4. Slide ceiling clearance
 	player.global_position = Vector3(-8.0, 0.0, 0.0)
@@ -408,6 +419,12 @@ func _test_parkour_physics_and_probes() -> void:
 	player.state = Player.S.AIR
 	player._land(14.0)
 	_assert(player.state == Player.S.ROLL, "High impact did not enter S.ROLL")
+	player.timer = 0.0
+	player._step_state(0.016, Vector3.ZERO, Vector3.ZERO, false, Vector3.RIGHT, 0.0, 0, "")
+	_assert(
+		player.state == Player.S.GROUND and player.current == "kip_up",
+		"Roll recovery did not select kip_up automatically"
+	)
 
 	# 6. Ledge mantle (2.0m block), vertical climb & wall_leap_back, parallel wall leap, emote
 	host.add_child(_make_static_box(Vector3(3.0, 2.0, 3.0), Vector3(16.0, 1.0, -5.0)))
@@ -711,7 +728,27 @@ func _test_level_and_perf_optimizations() -> void:
 			"Player respawn did not return to a stable rooftop spawn"
 		)
 	if city:
+		var city_bodies: Array[Node] = city.find_children("*", "StaticBody3D", true, false)
+		_assert(not city_bodies.is_empty(), "CityGenerator has no solid environment bodies")
+		for body_node: Node in city_bodies:
+			var body: StaticBody3D = body_node as StaticBody3D
+			var has_active_shape: bool = false
+			for shape_node: Node in body.find_children("*", "CollisionShape3D", true, false):
+				var shape: CollisionShape3D = shape_node as CollisionShape3D
+				if shape.shape != null and not shape.disabled:
+					has_active_shape = true
+			_assert(
+				(body.collision_layer & 1) != 0
+				and body.is_in_group(&"climbable_surface")
+				and has_active_shape,
+				"City surface is not player-solid and climbable: " + str(body.get_path())
+			)
 		_assert(_count_csg_nodes(city) == 0, "CityGenerator should not spawn runtime CSGShape3D nodes")
+		_assert(
+			city.get_node_or_null("ParkourElements/FlowBalanceBeam") == null
+			and city.get_node_or_null("ParkourElements/FlowSwingBar") == null,
+			"City added a separate Flow fixture instead of using existing geometry"
+		)
 		_assert(city.get_node_or_null("Ocean") != null, "CityGenerator missing Ocean")
 		_assert(
 			city.get_node_or_null("ParkourElements/RooftopClimbTower") != null,
@@ -742,6 +779,36 @@ func _test_level_and_perf_optimizations() -> void:
 		if safehouse:
 			var stations: Array = safehouse.get("_stations") as Array
 			_assert(stations.size() == 4, "Kai's Den must expose 4 interactive stations")
+		if level_player:
+			var street_car: Node3D = city.get_node_or_null("CruiserX_0") as Node3D
+			var health: Node = level_player.get_node_or_null("HealthComponent")
+			_assert(street_car != null, "City traffic CruiserX_0 missing")
+			if street_car and health:
+				var health_before: float = float(health.get("current_health"))
+				level_player.global_position = Vector3(2.0, 0.06, 2.0)
+				level_player.state = Player.S.GROUND
+				level_player.velocity = Vector3.ZERO
+				street_car.global_position = level_player.global_position + Vector3.UP * 0.7
+				for _impact_frame in 8:
+					await physics_frame
+				_assert(
+					bool(street_car.get_meta("traffic_stopped", false)),
+					"Traffic vehicle did not stop after hitting the player"
+				)
+				_assert(
+					float(health.get("current_health")) < health_before
+					and level_player.current == "stumble_recover",
+					"Vehicle impact did not damage the player and play stumble_recover"
+				)
+			if safehouse:
+				level_player.global_position = Vector3(-22.75, 10.05, 20.0)
+				level_player.facing = Vector3.RIGHT
+				level_player.state = Player.S.GROUND
+				var climbed_wall: bool = level_player._try_climb(Vector3.RIGHT, true)
+				_assert(
+					climbed_wall and level_player.state == Player.S.CLIMB,
+					"Safehouse building wall is not climbable"
+				)
 		var phase_c: Node = city.get_node_or_null("PhaseCRooftopCourse")
 		_assert(phase_c != null, "CityGenerator missing PhaseCRooftopCourse")
 		if phase_c:

@@ -1,54 +1,25 @@
 extends Node
-## Loads the Flow animation set and adds its sprint, crouch, beam, and reel controls to Kai.
+## Loads Flow moves and selects them from normal traversal, sprint, and landing events.
 
 const FLOW_SCENE: PackedScene = preload("res://entities/player/flow_moves.glb")
 const LOOP_CLIPS: PackedStringArray = [
 	"sprint", "crouch_walk", "crouch_idle", "balance_walk", "ledge_hang",
 	"ledge_shimmy_right", "ledge_shimmy_left", "bar_swing", "wall_slide",
 ]
-const REEL_CLIPS: PackedStringArray = [
-	"sprint_start", "sprint", "turn_180_left", "skid_stop", "crouch_idle",
-	"crouch_walk", "balance_walk", "front_handspring", "butterfly_twist", "tic_tac",
-	"wall_slide", "cat_leap", "ledge_hang", "ledge_shimmy_right",
-	"ledge_shimmy_left", "ledge_pullup", "stumble_recover", "bar_swing",
-	"swing_release", "kip_up", "turn_180_right", "tic_tac_left",
-]
-const CONTROLLED_MOVES: Dictionary = {
-	"flow_tic_tac": "tic_tac",
-	"flow_tic_tac_left": "tic_tac_left",
-	"flow_cat_leap": "cat_leap",
-	"flow_front_handspring": "front_handspring",
-	"flow_butterfly_twist": "butterfly_twist",
-	"flow_kip_up": "kip_up",
-	"flow_stumble_recover": "stumble_recover",
-}
 const FLOW_INPUTS: Dictionary = {
 	"flow_sprint": KEY_Z,
 	"flow_crouch": KEY_X,
-	"flow_reel": KEY_F6,
-	"flow_tic_tac": KEY_Y,
-	"flow_tic_tac_left": KEY_U,
-	"flow_cat_leap": KEY_I,
-	"flow_front_handspring": KEY_O,
-	"flow_butterfly_twist": KEY_P,
-	"flow_kip_up": KEY_K,
-	"flow_stumble_recover": KEY_L,
-	"flow_bar_swing": KEY_B,
 }
 
 var _player: Variant
 var _loaded: bool = false
 var _crouching: bool = false
 var _flow_sprinting: bool = false
-var _reeling: bool = false
 var _bar_swinging: bool = false
-var _bar_uses_anchor: bool = false
 var _bar_anchor: Vector3 = Vector3.ZERO
 var _bar_phase: float = 0.0
 var _previous_wish: bool = false
 var _previous_speed: float = 0.0
-var _reel_index: int = 0
-var _reel_timer: float = 0.0
 var _base_walk_speed: float = 0.0
 var _base_run_speed: float = 0.0
 
@@ -66,20 +37,7 @@ func before_step(delta: float, wish: Vector3, flat: Vector3) -> bool:
 		return false
 	if _bar_swinging:
 		return _step_bar_swing(delta)
-	if Input.is_action_just_pressed("flow_bar_swing"):
-		_start_bar_swing()
-		return true
-
-	if Input.is_action_just_pressed("flow_reel"):
-		_reeling = not _reeling
-		_reel_index = 0
-		_reel_timer = 0.0
-	if _reeling:
-		_run_reel(delta)
-		return true
-	var controlled_clip: String = _pressed_controlled_move()
-	if not controlled_clip.is_empty():
-		_play_controlled_move(controlled_clip, flat)
+	if Input.is_action_just_pressed("pk_jump") and _try_auto_bar_swing():
 		return true
 
 	var ground_state: int = int(_player.get("state"))
@@ -91,15 +49,19 @@ func before_step(delta: float, wish: Vector3, flat: Vector3) -> bool:
 			_crouching = false
 			_player.call("_height", 1.8)
 
-	_flow_sprinting = Input.is_action_pressed("flow_sprint") and wish.length() > 0.1
-	var current_sprinting: bool = bool(_player.get("sprinting"))
-	_player.set("sprinting", not _crouching and (current_sprinting or _flow_sprinting))
+	var sprint_requested: bool = (
+		bool(_player.get("sprinting")) or Input.is_action_pressed("flow_sprint")
+	)
+	_flow_sprinting = sprint_requested and wish.length() > 0.1
+	_player.set("sprinting", not _crouching and _flow_sprinting)
 	_player.set("walk_speed", 3.5 if _crouching else _base_walk_speed)
 	_player.set("run_speed", 11.5 if _flow_sprinting else _base_run_speed)
 
 	var speed: float = flat.length()
 	var started: bool = wish.length() > 0.1 and (
-		not _previous_wish or Input.is_action_just_pressed("flow_sprint")
+		not _previous_wish
+		or Input.is_action_just_pressed("flow_sprint")
+		or Input.is_action_just_pressed("pk_dash")
 	)
 	if ground_state == 0 and float(_player.get("timer")) <= 0.0:
 		if _flow_sprinting and started and speed < 3.0:
@@ -122,8 +84,8 @@ func before_step(delta: float, wish: Vector3, flat: Vector3) -> bool:
 	return false
 
 
-func after_step(wish: Vector3, reel_locked: bool) -> void:
-	if reel_locked or _bar_swinging or not _loaded or not is_instance_valid(_player):
+func after_step(wish: Vector3, traversal_locked: bool) -> void:
+	if traversal_locked or _bar_swinging or not _loaded or not is_instance_valid(_player):
 		return
 	if int(_player.get("state")) != 0 or float(_player.get("timer")) > 0.0:
 		return
@@ -136,13 +98,28 @@ func after_step(wish: Vector3, reel_locked: bool) -> void:
 		clip = "balance_walk"
 	elif _flow_sprinting and wish.length() > 0.1:
 		clip = "sprint"
-
 	if clip.is_empty():
 		return
+
 	_player.call("_play", clip)
 	var flat_speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
 	var run_speed: float = maxf(float(_player.get("run_speed")), 0.1)
 	_player.anim.speed_scale = clampf(flat_speed / run_speed, 0.55, 1.15)
+
+
+func select_jump_clip(flat: Vector3, wish: Vector3, right: Vector3) -> String:
+	if not _loaded:
+		return ""
+	var speed: float = flat.length()
+	var forward: float = wish.dot(_player.get("facing"))
+	var lateral: float = absf(wish.dot(right))
+	if speed >= 6.0 and lateral >= 0.62:
+		return "butterfly_twist"
+	if speed >= 7.0 and forward >= 0.65:
+		return "front_handspring"
+	if speed >= 4.8 and forward >= 0.25:
+		return "cat_leap"
+	return ""
 
 
 func _load_animations() -> void:
@@ -175,91 +152,26 @@ func _load_animations() -> void:
 		push_warning("Flow animations were not added to Kai's AnimationPlayer.")
 
 
-func _run_reel(delta: float) -> void:
-	_player.velocity = Vector3.ZERO
-	_player.set("state", 0)
-	_player.set("timer", 0.5)
-	_reel_timer -= delta
-	if _reel_timer <= 0.0:
-		var clip: String = REEL_CLIPS[_reel_index % REEL_CLIPS.size()]
-		_reel_index += 1
-		_player.call("_play", clip)
-		_reel_timer = minf(_player.anim.get_animation(clip).length, 2.6) + 0.1
+func _try_auto_bar_swing() -> bool:
+	var ray_origin: Vector3 = _player.global_position + Vector3.UP * 1.2
+	var hit: Dictionary = _player.call("_ray", ray_origin, Vector3.UP * 3.0)
+	if hit.is_empty():
+		return false
+	var collider: Object = hit.get("collider")
+	if not collider is StaticBody3D or not _has_bar_shape(collider as StaticBody3D):
+		return false
 
-
-func _pressed_controlled_move() -> String:
-	for action: String in CONTROLLED_MOVES:
-		if Input.is_action_just_pressed(action):
-			return str(CONTROLLED_MOVES[action])
-	return ""
-
-
-func _play_controlled_move(clip: String, flat: Vector3) -> void:
-	var current_state: int = int(_player.get("state"))
-	var facing: Vector3 = _player.get("facing")
-	var next_velocity: Vector3 = _player.velocity
-	match clip:
-		"tic_tac", "tic_tac_left":
-			var normal: Vector3 = Vector3.ZERO
-			if current_state == 2:
-				normal = _player.get("wall_n")
-			elif current_state == 7:
-				normal = _player.get("climb_n")
-			if normal.length() < 0.1:
-				normal = -facing
-			next_velocity = normal * 7.5 + facing * 2.0 + Vector3.UP * 6.3
-			_player.set("state", 1)
-			_player.set("wall_cd", 0.3)
-			_player.set("climb_cd", 0.3)
-			_player.set("flips", 0)
-		"cat_leap":
-			next_velocity = facing * 7.4 + Vector3.UP * 7.8
-			_player.set("state", 1)
-			_player.set("wall_cd", 0.25)
-			_player.set("flips", 0)
-		"front_handspring":
-			next_velocity = facing * maxf(flat.length(), 6.0) + Vector3.UP * 6.2
-			_player.set("state", 1)
-			_player.set("flips", 0)
-		"butterfly_twist":
-			next_velocity.y = maxf(next_velocity.y, 5.5)
-			_player.set("state", 1)
-			_player.set("flips", 0)
-		"kip_up":
-			if current_state in [0, 5]:
-				_player.call("_height", 1.8)
-				_player.set("state", 0)
-				next_velocity = Vector3(facing.x * 1.1, -1.0, facing.z * 1.1)
-		"stumble_recover":
-			next_velocity.x *= 0.25
-			next_velocity.z *= 0.25
-			if _player.is_on_floor():
-				_player.set("state", 0)
-				next_velocity.y = -1.0
-
-	_player.velocity = next_velocity
-	_player.call("_play", clip)
-	var duration: float = _player.anim.get_animation(clip).length
-	_player.set("timer", clampf(duration, 0.25, 1.1))
-
-
-func _start_bar_swing() -> void:
-	var bar: Node3D = _find_nearby_bar()
-	_bar_uses_anchor = bar != null
-	_bar_anchor = (
-		bar.global_position
-		if bar
-		else _player.global_position + Vector3.UP * 2.2
-	)
+	_bar_anchor = hit.position
 	_bar_phase = 0.0
 	_bar_swinging = true
 	_player.velocity = Vector3.ZERO
 	_player.set("state", 1)
 	_player.call("_play", "bar_swing")
+	return true
 
 
 func _step_bar_swing(delta: float) -> bool:
-	if Input.is_action_just_pressed("flow_bar_swing") or Input.is_action_just_pressed("pk_jump"):
+	if Input.is_action_just_pressed("pk_jump"):
 		_bar_swinging = false
 		var facing: Vector3 = _player.get("facing")
 		_player.velocity = facing * 7.0 + Vector3.UP * 6.0
@@ -268,33 +180,29 @@ func _step_bar_swing(delta: float) -> bool:
 		_player.call("_play", "swing_release")
 		return true
 
-	_player.set("state", 1)
+	_bar_phase += delta * 3.2
+	var yaw: float = float(_player.get("yaw"))
+	var swing_offset := Vector3(
+		sin(_bar_phase) * 1.25, -2.2 - cos(_bar_phase) * 0.2, 0.0
+	).rotated(Vector3.UP, yaw)
+	_player.global_position = _bar_anchor + swing_offset
 	_player.velocity = Vector3.ZERO
-	if _bar_uses_anchor:
-		_bar_phase += delta * 3.2
-		var yaw: float = float(_player.get("yaw"))
-		var swing_offset := Vector3(
-			sin(_bar_phase) * 1.25, -2.2 - cos(_bar_phase) * 0.2, 0.0
-		).rotated(Vector3.UP, yaw)
-		_player.global_position = _bar_anchor + swing_offset
+	_player.set("state", 1)
 	_player.call("_play", "bar_swing")
 	return true
 
 
-func _find_nearby_bar() -> Node3D:
-	var nearest: Node3D
-	var nearest_distance: float = 2.5
-	for candidate: Node in get_tree().get_nodes_in_group(&"flow_bar"):
-		if not candidate is Node3D:
+func _has_bar_shape(body: StaticBody3D) -> bool:
+	if body.is_in_group(&"flow_bar"):
+		return true
+	for node: Node in body.find_children("*", "CollisionShape3D", true, false):
+		var collision: CollisionShape3D = node as CollisionShape3D
+		if not collision.shape is BoxShape3D:
 			continue
-		var bar: Node3D = candidate as Node3D
-		var distance: float = bar.global_position.distance_to(
-			_player.global_position + Vector3.UP * 1.3
-		)
-		if distance < nearest_distance:
-			nearest = bar
-			nearest_distance = distance
-	return nearest
+		var size: Vector3 = (collision.shape as BoxShape3D).size
+		if minf(size.x, size.z) <= 0.5 and maxf(size.x, size.z) >= 1.8 and size.y <= 0.55:
+			return true
+	return false
 
 
 func _can_stand() -> bool:
@@ -306,8 +214,24 @@ func _can_stand() -> bool:
 
 func _is_on_beam() -> bool:
 	for index: int in _player.get_slide_collision_count():
-		var collider: Object = _player.get_slide_collision(index).get_collider()
-		if collider is Node and (collider as Node).is_in_group("beam"):
+		var collision: KinematicCollision3D = _player.get_slide_collision(index)
+		if collision.get_normal().y < 0.7:
+			continue
+		var collider: Object = collision.get_collider()
+		if not collider is StaticBody3D:
+			continue
+		if collider.is_in_group(&"beam") or _has_beam_shape(collider as StaticBody3D):
+			return true
+	return false
+
+
+func _has_beam_shape(body: StaticBody3D) -> bool:
+	for node: Node in body.find_children("*", "CollisionShape3D", true, false):
+		var collision: CollisionShape3D = node as CollisionShape3D
+		if not collision.shape is BoxShape3D:
+			continue
+		var size: Vector3 = (collision.shape as BoxShape3D).size
+		if minf(size.x, size.z) <= 0.5 and maxf(size.x, size.z) >= 2.0 and size.y <= 0.55:
 			return true
 	return false
 

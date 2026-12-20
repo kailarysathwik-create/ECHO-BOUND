@@ -141,9 +141,8 @@ func _populate_controls_sheet() -> void:
 			"G / Ground %s      : Interact (Kai's Den)" % btn_d,
 			"1-5 / %s,D-Pad       : Emotes (Wave..Dance)" % btn_e,
 			"T / D-Pad Up           : Advance Day/Night (+2.5h)",
-			"Z / X / F6              : Flow Sprint / Crouch / Move Reel",
-			"Y/U/I/O/P              : Tic-Tac / Left / Cat Leap / Handspring / Twist",
-			"K / L / B              : Kip-Up / Stumble Recover / Bar Swing",
+			"Z / X                  : Flow Sprint / Crouch",
+			"Flow moves auto-trigger from jumps, wall rebounds, impacts, and recovery",
 			"H / %s    : Toggle Controls Sheet" % menu_b,
 		])
 	if combos_label:
@@ -165,8 +164,8 @@ func _populate_controls_sheet() -> void:
 			"Air + %s (+ L/R)      : Forward / Lateral Air Dash" % pd,
 			"Climb at ledge: W / Space Pull-Up, A/D Shimmy, idle Hang",
 			"Wall + no movement    : Wall Slide; move to Wall Run",
-			"Balance beam + move   : Balance Walk; sprint start/stops/turns auto-play",
-			"Bar Swing (B) + Space : Swing Release",
+			"Existing narrow beams : Balance Walk; jump under handholds to swing",
+			"Vehicle contact       : Street car stops; Kai takes damage and stumbles",
 			"Drop > 17 m/s Land     : Fall Damage (50%% less w/ Slide)",
 			"Drop > 12.5 m/s Land   : Safe Impact Roll + Shockwave",
 		])

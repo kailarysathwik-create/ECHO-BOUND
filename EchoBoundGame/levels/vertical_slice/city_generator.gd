@@ -27,7 +27,6 @@ const WATER_TANK_COLOR := Color(0.62, 0.42, 0.22)
 const SOLAR_PANEL_COLOR := Color(0.06, 0.11, 0.22)
 const AC_UNIT_COLOR := Color(0.62, 0.64, 0.67)
 
-const GROUND_COLOR := Color(0.24, 0.25, 0.28)
 const ROAD_COLOR := Color(0.17, 0.18, 0.20)
 const SIDEWALK_COLOR := Color(0.56, 0.57, 0.60)
 const ROAD_LINE_COLOR := Color(0.90, 0.78, 0.28)
@@ -110,6 +109,7 @@ func _ready() -> void:
 	var phase_c := PhaseCScript.new()
 	add_child(phase_c)
 	phase_c.build(_get_box_mesh, CelLib.parkour_surface(), _city_cel_mat)
+	_ensure_city_surface_collision_layers()
 
 	day_night = DayNightScript.new()
 	day_night.name = "DayNightCycle"
@@ -198,6 +198,8 @@ func _process(delta: float) -> void:
 
 	for car_entry: Dictionary in _flying_cars:
 		var mesh: Node3D = car_entry["node"]
+		if bool(mesh.get_meta("traffic_stopped", false)):
+			continue
 		var axis: String = car_entry["axis"]
 		var speed: float = car_entry["speed"]
 		if axis == "x":
@@ -212,6 +214,24 @@ func _process(delta: float) -> void:
 				mesh.position.z = -120.0
 			elif mesh.position.z < -120.0:
 				mesh.position.z = 200.0
+
+
+func handle_traffic_collision(body: Node3D, vehicle: Node3D) -> void:
+	if not body.is_in_group(&"player") or bool(vehicle.get_meta("traffic_stopped", false)):
+		return
+	vehicle.set_meta("traffic_stopped", true)
+	var impact_area: Area3D = vehicle.get_node_or_null("TrafficImpactArea") as Area3D
+	if impact_area:
+		impact_area.set_deferred("monitoring", false)
+	if body.has_method("take_vehicle_impact"):
+		body.call("take_vehicle_impact", vehicle.global_position)
+
+
+func _ensure_city_surface_collision_layers() -> void:
+	for node: Node in find_children("*", "StaticBody3D", true, false):
+		var body: StaticBody3D = node as StaticBody3D
+		body.collision_layer |= 1
+		body.add_to_group(&"climbable_surface")
 
 
 func _animate_imported_city(delta: float) -> void:
@@ -322,7 +342,15 @@ func _is_inside_building_xz(x: float, z: float, margin: float) -> bool:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 func _build_ground(parent: Node3D) -> void:
-	var ground: MeshInstance3D = _add_cel_box("Ground", Vector3(500, 0.5, 500), Vector3(0, -0.25, 0), GROUND_COLOR, parent, 0.0, true)
+	var ground := StaticBody3D.new()
+	ground.name = "GroundCollision"
+	ground.position = Vector3(0.0, -0.25, 0.0)
+	var ground_shape := CollisionShape3D.new()
+	var ground_box := BoxShape3D.new()
+	ground_box.size = Vector3(500.0, 0.5, 500.0)
+	ground_shape.shape = ground_box
+	ground.add_child(ground_shape)
+	parent.add_child(ground)
 	ground.add_to_group(&"nav_source")
 
 
@@ -510,20 +538,6 @@ func _build_parkour_elements() -> void:
 	var pk_node := Node3D.new()
 	pk_node.name = "ParkourElements"
 	add_child(pk_node)
-	var swing_bar := _add_cel_box(
-		"FlowSwingBar", Vector3(2.6, 0.12, 0.12), Vector3(20.0, 2.85, 20.0),
-		BARRIER_COLOR, pk_node, 0.0, true
-	)
-	var swing_body := swing_bar.get_node_or_null("StaticBody3D") as StaticBody3D
-	if swing_body:
-		swing_body.add_to_group(&"flow_bar")
-	var balance_beam := _add_cel_box(
-		"FlowBalanceBeam", Vector3(6.0, 0.3, 0.35), Vector3(20.0, 0.2, 20.0),
-		CLEAN_ACCENT, pk_node, 0.15, true
-	)
-	var beam_body := balance_beam.get_node_or_null("StaticBody3D") as StaticBody3D
-	if beam_body:
-		beam_body.add_to_group(&"beam")
 
 	# Wall run & parallel wall-leap alleys (designated WallRunSurface Layer 2 + group)
 	_add_cel_box("WallRunAlley1", Vector3(0.5, 8, 13), Vector3(-16.0, 12, 30), Color(0.48, 0.42, 0.66), pk_node, 0.3, true, true)

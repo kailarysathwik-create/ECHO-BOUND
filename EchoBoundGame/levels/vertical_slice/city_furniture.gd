@@ -264,6 +264,17 @@ static func _build_street_traffic(
 			car.rotation_degrees.y = 90.0
 		city.add_child(car)
 		_box("Body", Vector3(4.2, 0.75, 1.9), Vector3.ZERO, entry[4], car, box_fn, mat, 0.2)
+		var impact_area := Area3D.new()
+		impact_area.name = "TrafficImpactArea"
+		impact_area.collision_layer = 0
+		impact_area.collision_mask = 1
+		var impact_shape := CollisionShape3D.new()
+		var impact_box := BoxShape3D.new()
+		impact_box.size = Vector3(4.5, 1.5, 2.2)
+		impact_shape.shape = impact_box
+		impact_area.add_child(impact_shape)
+		car.add_child(impact_area)
+		impact_area.body_entered.connect(Callable(city, "handle_traffic_collision").bind(car))
 		_box(
 			"Cabin", Vector3(2.2, 0.55, 1.6), Vector3(0, 0.62, 0),
 			Color(0.14, 0.16, 0.24), car, box_fn, mat
