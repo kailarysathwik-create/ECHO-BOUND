@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Comprehensive verification test for ECHOBOUND:
-## - Uploaded parkour_moves.glb (Runner rig, 28 clips, TOON/OUTLINE shaders, Smoother)
+## - Shared Runner rig with 39 parkour clips and 33 Flow clips (TOON/OUTLINE shaders, Smoother)
 ## - Strict parkour_controller mechanics (Vault, WallRun, Slide, LAND_AT, Roll, RMB Cam, Respawn)
 ## - Levels (MovementTestCourse, VerticalSliceLevel), PlayerHUD, MainMenu, and LimboAI NPCs
 
@@ -106,6 +106,8 @@ func _test_runner_rig_and_animations() -> void:
 
 	var player: Player = player_scene.instantiate() as Player
 	_assert(player != null, "Player instantiation failed")
+	_assert(player.realistic_traversal, "Player should default to realistic traversal")
+	player.realistic_traversal = false
 	host.add_child(player)
 
 	await physics_frame
@@ -138,19 +140,27 @@ func _test_runner_rig_and_animations() -> void:
 		"ledge_shimmy_right", "ledge_shimmy_left", "ledge_pullup", "bar_swing",
 		"swing_release", "wall_slide", "tic_tac", "tic_tac_left", "cat_leap",
 		"front_handspring", "butterfly_twist", "kip_up", "stumble_recover",
+		"skid_turn_left", "skid_turn_right", "land_soft", "hard_land", "heavy_land",
+		"lie_dazed", "get_up_slow", "hurt_light", "hurt_light_left", "hurt_light_right", "fall",
 	]
 	if player.anim:
 		for anim_name: String in expected_anims:
 			_assert(player.anim.has_animation(anim_name), "Missing clip: " + anim_name)
 		_assert(
-			player.anim.get_animation_list().size() == 61,
-			"Expected 61 animations across the parkour and Flow sets"
+			player.anim.get_animation_list().size() == 72,
+			"Expected 72 animations across the parkour and updated Flow sets"
 		)
 		for loop_name: String in player.LOOPS:
 			var a: Animation = player.anim.get_animation(loop_name)
 			_assert(
 				a != null and a.loop_mode == Animation.LOOP_LINEAR,
 				"Loop clip missing LOOP_LINEAR: " + loop_name
+			)
+		for loop_name: String in ["fall", "lie_dazed"]:
+			var flow_loop: Animation = player.anim.get_animation(loop_name)
+			_assert(
+				flow_loop != null and flow_loop.loop_mode == Animation.LOOP_LINEAR,
+				"Flow recovery loop missing LOOP_LINEAR: " + loop_name
 			)
 		var run_clip: Animation = player.anim.get_animation("run")
 		var sprint_clip: Animation = player.anim.get_animation("sprint")
@@ -170,6 +180,43 @@ func _test_runner_rig_and_animations() -> void:
 				anim_res != null and catch_sec > 0.5 and catch_sec <= anim_res.length + 0.01,
 				"LAND_AT out of bounds for clip: " + clip_key
 			)
+
+	# Verify the attached controller's default realistic profile and new impact sequence.
+	player.realistic_traversal = true
+	player.state = Player.S.AIR
+	player.coyote_t = 0.0
+	player.climb_cd = 1.0
+	player.flips = 0
+	player.velocity = Vector3(0.0, 2.5, 0.0)
+	player._step_air(0.016, Vector3.ZERO, Vector3.ZERO, true, Vector3.RIGHT, 0.0, 0)
+	_assert(
+		player.flips == 0 and player.state != Player.S.DASH,
+		"Realistic traversal allowed a mid-air double jump or air dash"
+	)
+	player.state = Player.S.AIR
+	player.can_dash = true
+	Input.action_press("pk_air_dash")
+	player._step_air(0.016, Vector3.ZERO, Vector3.ZERO, false, Vector3.RIGHT, 0.0, 0)
+	Input.action_release("pk_air_dash")
+	_assert(player.state != Player.S.DASH, "Realistic traversal allowed a mid-air dash input")
+	player._slowmo(0.4, 0.3)
+	_assert(player.slow_t == 0.0, "Realistic traversal should not enter slow motion")
+	player._health.take_damage(60.0)
+	player._land(30.0)
+	_assert(
+		player.state == Player.S.RECOVER and player.current == "heavy_land",
+		"Heavy landing did not lock control and play heavy_land"
+	)
+	player.timer = 0.0
+	player._step_state(0.016, Vector3.ZERO, Vector3.ZERO, true, Vector3.RIGHT, 0.0, 0, "")
+	_assert(player.current == "lie_dazed", "Heavy landing did not enter the dazed recovery phase")
+	player.timer = 0.0
+	player._step_state(0.016, Vector3.ZERO, Vector3.ZERO, true, Vector3.RIGHT, 0.0, 0, "")
+	_assert(player.current == "get_up_slow", "Low-health recovery did not use get_up_slow")
+	player.timer = 0.0
+	player._step_state(0.016, Vector3.ZERO, Vector3.ZERO, true, Vector3.RIGHT, 0.0, 0, "")
+	_assert(player.state == Player.S.GROUND, "Heavy landing recovery never returned control")
+	player.realistic_traversal = false
 
 	# Verify grounded animations (no floating / no XZ root teleport)
 	player.velocity = Vector3.ZERO
@@ -353,6 +400,7 @@ func _test_parkour_physics_and_probes() -> void:
 	host.add_child(_make_static_box(Vector3(4.0, 0.5, 4.0), Vector3(-8.0, 1.6, 0.0)))
 
 	var player: Player = player_scene.instantiate() as Player
+	player.realistic_traversal = false
 	host.add_child(player)
 	await physics_frame
 	await physics_frame
@@ -807,8 +855,8 @@ func _test_level_and_perf_optimizations() -> void:
 				)
 				_assert(
 					float(health.get("current_health")) < health_before
-					and level_player.current == "stumble_recover",
-					"Vehicle impact did not damage the player and play stumble_recover"
+					and level_player.current in ["hurt_light", "hurt_light_left", "hurt_light_right"],
+					"Vehicle impact did not damage the player and play a directional hurt clip"
 				)
 			if safehouse:
 				level_player.global_position = Vector3(-22.75, 10.05, 20.0)

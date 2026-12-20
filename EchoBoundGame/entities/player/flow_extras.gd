@@ -5,6 +5,7 @@ const FLOW_SCENE: PackedScene = preload("res://entities/player/flow_moves.glb")
 const LOOP_CLIPS: PackedStringArray = [
 	"sprint", "crouch_walk", "crouch_idle", "balance_walk", "ledge_hang",
 	"ledge_shimmy_right", "ledge_shimmy_left", "bar_swing", "wall_slide",
+	"lie_dazed", "fall",
 ]
 const FLOW_INPUTS: Dictionary = {
 	"flow_sprint": KEY_Z,
@@ -27,6 +28,10 @@ var _grapple_cooldown: float = 0.0
 var _grapple_rope: MeshInstance3D
 var _previous_wish: bool = false
 var _previous_speed: float = 0.0
+var _skid_t: float = 0.0
+var _drive_t: float = 0.0
+var _skid_cap: float = 6.0
+var _skid_accel: float = 14.0
 var _base_walk_speed: float = 0.0
 var _base_run_speed: float = 0.0
 
@@ -76,6 +81,13 @@ func before_step(delta: float, wish: Vector3, flat: Vector3) -> bool:
 	_player.set("sprinting", not _crouching and _flow_sprinting)
 	_player.set("walk_speed", 3.5 if _crouching else _base_walk_speed)
 	_player.set("run_speed", 11.5 if _flow_sprinting else _base_run_speed)
+	if _skid_t > 0.0:
+		_player.set("run_speed", minf(float(_player.get("run_speed")), _skid_cap))
+		_player.set("ground_accel", _skid_accel)
+		_player.set("turn_rate", 7.0)
+	else:
+		_player.set("ground_accel", 18.0 if _drive_t > 0.0 else 45.0)
+		_player.set("turn_rate", 14.0)
 
 	var speed: float = flat.length()
 	var started: bool = wish.length() > 0.1 and (
@@ -91,17 +103,39 @@ func before_step(delta: float, wish: Vector3, flat: Vector3) -> bool:
 		elif _previous_speed > 9.0 and wish.length() < 0.1 and speed > 4.0:
 			_player.call("_play", "skid_stop")
 			_player.set("timer", 0.85)
+			_start_skid(0.85, 14.0)
 		elif speed > 6.0 and wish.length() > 0.1:
 			var velocity: Vector3 = _player.velocity
-			if velocity.length_squared() > 0.001 and velocity.normalized().dot(wish.normalized()) < -0.5:
+			var alignment: float = velocity.normalized().dot(wish.normalized())
+			if velocity.length_squared() > 0.001 and alignment < -0.57:
 				var facing: Vector3 = _player.get("facing")
 				var clip: String = "turn_180_left" if facing.cross(wish).y > 0.0 else "turn_180_right"
 				_player.call("_play", clip)
 				_player.set("timer", 0.5)
+				_start_skid(0.55, 34.0)
+			elif velocity.length_squared() > 0.001 and alignment < 0.57:
+				var facing: Vector3 = _player.get("facing")
+				var side: float = facing.cross(wish).y
+				_player.call("_play", "skid_turn_left" if side > 0.0 else "skid_turn_right")
+				_player.set("timer", 0.6)
+				_start_skid(0.6, 26.0)
+
+	_skid_t = maxf(0.0, _skid_t - delta)
+	_drive_t = maxf(0.0, _drive_t - delta)
 
 	_previous_speed = speed
 	_previous_wish = wish.length() > 0.1
 	return false
+
+
+func _start_skid(duration: float, acceleration: float) -> void:
+	_skid_t = duration
+	_drive_t = duration + 0.5
+	_skid_cap = 6.0
+	_skid_accel = acceleration
+	_player.set("ground_accel", acceleration)
+	_player.set("turn_rate", 7.0)
+	_player.call("_spawn_impact_dust", 10.0)
 
 
 func _try_grapple() -> bool:
@@ -258,7 +292,7 @@ func select_jump_clip(flat: Vector3, wish: Vector3, right: Vector3) -> String:
 	var speed: float = flat.length()
 	var forward: float = wish.dot(_player.get("facing"))
 	var lateral: float = absf(wish.dot(right))
-	if speed >= 6.0 and lateral >= 0.62:
+	if not bool(_player.get("realistic_traversal")) and speed >= 6.0 and lateral >= 0.62:
 		return "butterfly_twist"
 	if speed >= 7.0 and forward >= 0.65:
 		return "front_handspring"
@@ -276,13 +310,23 @@ func _load_animations() -> void:
 		return
 
 	var source: AnimationPlayer = players[0] as AnimationPlayer
-	var library: AnimationLibrary = _player.anim.get_animation_library("")
-	if library == null:
-		library = AnimationLibrary.new()
-		_player.anim.add_animation_library("", library)
+	var shared_library: AnimationLibrary = _player.anim.get_animation_library("")
+	var library := AnimationLibrary.new()
+	if shared_library:
+		for existing_name: StringName in shared_library.get_animation_list():
+			var existing: Animation = shared_library.get_animation(existing_name).duplicate(true)
+			library.add_animation(existing_name, existing)
+	_player.anim.stop()
+	if _player.anim.get_animation_library(""):
+		_player.anim.remove_animation_library("")
+	var install_error: Error = _player.anim.add_animation_library("", library)
+	if install_error != OK:
+		push_warning("Could not create a per-player animation library.")
+		instance.free()
+		return
 
 	for source_name: String in source.get_animation_list():
-		var animation: Animation = source.get_animation(source_name).duplicate() as Animation
+		var animation: Animation = source.get_animation(source_name).duplicate(true) as Animation
 		var clip_name: String = source_name.trim_suffix("_loop")
 		animation.loop_mode = Animation.LOOP_LINEAR if clip_name in LOOP_CLIPS else Animation.LOOP_NONE
 		if library.has_animation(clip_name):
@@ -293,6 +337,8 @@ func _load_animations() -> void:
 
 	instance.free()
 	_loaded = _player.anim.has_animation("sprint") and _player.anim.has_animation("front_handspring")
+	_player.set("current", "")
+	_player.call("_play", "idle", 0.0)
 	if not _loaded:
 		push_warning("Flow animations were not added to Kai's AnimationPlayer.")
 

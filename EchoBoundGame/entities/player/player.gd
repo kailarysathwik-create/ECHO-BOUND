@@ -65,13 +65,16 @@ const STATE_NAMES: PackedStringArray = [
 ]
 
 @export var spawn_test_course: bool = true
+@export var realistic_traversal: bool = true
 @export var walk_speed: float = 4.6
 @export var run_speed: float = 9.0
-@export var jump_force: float = 8.0
+@export var jump_force: float = 6.6
 @export var gravity: float = 22.0
 @export var roll_impact: float = 12.5
 @export var climb_speed: float = 4.4
 @export var echo_trails_enabled: bool = false
+var ground_accel: float = 45.0
+var turn_rate: float = 14.0
 
 var state: S = S.GROUND
 var model: Node3D
@@ -313,10 +316,12 @@ func _physics_process(delta: float) -> void:
 			combo_label = ""
 	if Input.is_action_just_pressed("pk_lock"):
 		strafing = not strafing
-	if Input.is_action_just_pressed("pk_slowmo"):
+	if Input.is_action_just_pressed("pk_slowmo") and not realistic_traversal:
 		manual_slowmo = not manual_slowmo
 		if manual_slowmo:
 			_register_combo("FOCUS SLOW-MO")
+	elif realistic_traversal:
+		manual_slowmo = false
 	sprinting = Input.is_action_pressed("pk_dash") or Input.is_action_pressed("sprint")
 	var flow_locked: bool = false
 	if _flow_extras:
@@ -325,7 +330,7 @@ func _physics_process(delta: float) -> void:
 	var aim := Vector3.FORWARD.rotated(Vector3.UP, yaw) if strafing else wish
 	var turn: float = 0.0
 	if aim.length() > 0.1 and state in [S.GROUND, S.AIR]:
-		var rate: float = (14.0 if state == S.GROUND else 4.0) * delta
+		var rate: float = (turn_rate if state == S.GROUND else 4.0) * delta
 		turn = clampf(facing.signed_angle_to(aim.normalized(), Vector3.UP), -rate, rate)
 		facing = facing.rotated(Vector3.UP, turn).normalized()
 
@@ -400,7 +405,8 @@ func _step_state(
 				flips = 0
 				state = S.GROUND
 				velocity = facing * 3.0
-				_vfx.spawn_ring(global_position, Color(0.5, 1.0, 0.94))
+				if not realistic_traversal:
+					_vfx.spawn_ring(global_position, Color(0.5, 1.0, 0.94))
 		S.SLIDE:
 			velocity = facing * 10.0
 			velocity.y = -1.0
@@ -454,13 +460,22 @@ func _step_state(
 			else:
 				velocity.y -= gravity * delta
 			if timer <= 0.0:
-				if _recover_phase == 0 and anim.has_animation("kip_up"):
+				if _recover_phase == 0 and anim.has_animation("lie_dazed"):
 					_recover_phase = 1
-					_play("kip_up", 0.04)
-					timer = clampf(anim.get_animation("kip_up").length, 0.45, 0.9)
+					_play("lie_dazed", 0.08)
+					timer = clampf(anim.get_animation("lie_dazed").length * 0.35, 0.7, 1.2)
 				elif _recover_phase == 0:
 					_recover_phase = 1
 					timer = 0.35
+				elif _recover_phase == 1:
+					_recover_phase = 2
+					var recover_clip: String = "kip_up"
+					if _health and float(_health.current_health) < 45.0:
+						recover_clip = "get_up_slow"
+					if not anim.has_animation(recover_clip):
+						recover_clip = "kip_up" if anim.has_animation("kip_up") else "stumble_recover"
+					_play(recover_clip, 0.05)
+					timer = clampf(anim.get_animation(recover_clip).length, 0.45, 1.6)
 				else:
 					_recover_phase = 0
 					state = S.GROUND
@@ -478,14 +493,19 @@ func _step_ground(
 	lead: String,
 ) -> void:
 	var target_spd: float = run_speed if sprinting else walk_speed
-	flat = flat.move_toward(wish * target_spd, 45.0 * delta)
+	flat = flat.move_toward(wish * target_spd, ground_accel * delta)
 	velocity = Vector3(flat.x, -1.0, flat.z)
 	if is_on_floor():
 		coyote_t = 0.16
 	elif coyote_t <= 0.0 and velocity.y < -0.5:
 		state = S.AIR
 	var emote_idx: int = _poll_emote_index()
-	if dodge != 0:
+	if dodge != 0 and realistic_traversal:
+		velocity += right * float(dodge) * 2.8
+		timer = 0.34
+		_play("skid_turn_right" if dodge > 0 else "skid_turn_left", 0.06)
+		_register_combo("SIDESTEP")
+	elif dodge != 0:
 		velocity = right * float(dodge) * 9.0 + Vector3.UP * 5.5
 		state = S.AIR
 		coyote_t = 0.0
@@ -551,7 +571,7 @@ func _step_air(
 	velocity.y -= gravity * delta
 
 	var n: Vector3 = _wall()
-	var dash_pressed: bool = (
+	var dash_pressed: bool = not realistic_traversal and (
 		Input.is_action_just_pressed("pk_dash") or Input.is_action_just_pressed("pk_air_dash")
 	)
 	var auto_grabbed: bool = false
@@ -575,7 +595,7 @@ func _step_air(
 		state = S.WALL
 		flips = 0
 		wall_n = n
-		timer = 1.4
+		timer = 0.65 if realistic_traversal else 1.4
 		velocity.y = 2.0
 		_register_combo("WALL RUN")
 		auto_grabbed = true
@@ -594,7 +614,7 @@ func _step_air(
 		jump_buf_t = 0.0
 		velocity.y = jump_force
 		_play("jump", 0.14)
-	elif not auto_grabbed and (jump or dodge != 0) and flips < 1:
+	elif not realistic_traversal and not auto_grabbed and (jump or dodge != 0) and flips < 1:
 		jump_buf_t = 0.0
 		flips += 1
 		var trick: String = TRICK_CLIPS[tricks % 3]
@@ -618,6 +638,8 @@ func _step_air(
 		anim.speed_scale = clampf(
 			(catch_t - 0.06 - anim.current_animation_position) / 0.2, 0.0, 1.0
 		)
+	if realistic_traversal and state == S.AIR and velocity.y < -10.0 and current != "fall":
+		_play("fall", 0.12)
 
 
 func _step_wall(
@@ -633,7 +655,10 @@ func _step_wall(
 	facing = facing.slerp(along, 1.0 - exp(-14.0 * delta)).normalized()
 	var vy: float = maxf(velocity.y - 5.0 * delta, -2.0)
 	var wall_input: bool = wish.length() > 0.1
-	var wall_speed: float = run_speed if wall_input else minf(run_speed * 0.25, 2.5)
+	var wall_speed: float = (
+		minf(run_speed, 7.0) if realistic_traversal and wall_input
+		else (run_speed if wall_input else minf(run_speed * 0.25, 2.5))
+	)
 	velocity = along * wall_speed - wall_n
 	velocity.y = vy
 	wall_right = (-wall_n).dot(right) > 0.0
@@ -659,7 +684,8 @@ func _step_wall(
 			shake = 0.35
 			_play(leap_clip, 0.08)
 			_slowmo(0.42, 0.26)
-			_vfx.spawn_ring(global_position + Vector3.UP, Color(0.5, 1.0, 0.94))
+			if not realistic_traversal:
+				_vfx.spawn_ring(global_position + Vector3.UP, Color(0.5, 1.0, 0.94))
 			_register_combo("WALL LEAP")
 		else:
 			velocity = wall_n * 7.0 + along * run_speed * 0.6 + Vector3.UP * jump_force
@@ -668,7 +694,8 @@ func _step_wall(
 			shake = 0.3
 			_play("wall_kick" if wall_right else "wall_kick_left", 0.18)
 			_slowmo(0.45, 0.22)
-			_vfx.spawn_ring(global_position + Vector3.UP, Color(0.5, 1.0, 0.94))
+			if not realistic_traversal:
+				_vfx.spawn_ring(global_position + Vector3.UP, Color(0.5, 1.0, 0.94))
 			_register_combo("WALL KICK")
 	elif timer <= 0.0 or _wall() == Vector3.ZERO:
 		state = S.AIR
@@ -729,7 +756,8 @@ func _step_climb(delta: float, wish: Vector3, jump: bool) -> void:
 		shake = 0.38
 		_play("wall_leap_back", 0.06)
 		_slowmo(0.40, 0.28)
-		_vfx.spawn_ring(global_position + Vector3.UP, Color(0.5, 1.0, 0.94))
+		if not realistic_traversal:
+			_vfx.spawn_ring(global_position + Vector3.UP, Color(0.5, 1.0, 0.94))
 		_register_combo("WALL LEAP BACK")
 	elif Input.is_action_just_pressed("pk_slide") or timer <= 0.0:
 		state = S.AIR
@@ -748,30 +776,40 @@ func _land(impact: float) -> void:
 	if impact > 24.0:
 		state = S.RECOVER
 		_recover_phase = 0
-		var impact_clip: String = "roll_land" if anim.has_animation("roll_land") else "stumble_recover"
+		var impact_clip: String = "heavy_land" if anim.has_animation("heavy_land") else "roll_land"
 		_play(impact_clip, 0.12)
-		timer = clampf(anim.get_animation(impact_clip).length * 0.42, 0.45, 0.75)
+		timer = clampf(anim.get_animation(impact_clip).length * 0.7, 0.55, 1.25)
 		velocity.x = 0.0
 		velocity.z = 0.0
 		shake = 0.9
-		_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 0.72, 1.0))
+		_spawn_impact_dust(impact)
+		if not realistic_traversal:
+			_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 0.72, 1.0))
 		_rumble(0.42, 0.7, 0.2)
 		_register_combo("HARD LANDING")
+	elif impact > 17.0 and anim.has_animation("hard_land"):
+		_play("hard_land", 0.08)
+		shake = maxf(shake, 0.55)
+		_spawn_impact_dust(impact)
 	elif is_rolling:
 		state = S.ROLL
 		timer = 0.7
 		shake = 0.8
 		_play("roll_land" + ("" if tricks % 2 == 0 else "_left"), 0.2)
-		_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 1.0, 0.94))
+		_spawn_impact_dust(impact)
+		if not realistic_traversal:
+			_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 1.0, 0.94))
 		_rumble(0.3, 0.55, 0.16)
 		_register_combo("ROLL LANDING")
 	elif LAND_AT.has(current):
 		smooth.kick(0.14)
 		anim.seek(float(LAND_AT[current]), true)
 		shake = clampf(impact / 16.0, 0.0, 0.7)
-		if impact > 5.0:
+		if impact > 5.0 and not realistic_traversal:
 			_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 1.0, 0.94))
 			_rumble(0.15, 0.25, 0.08)
+	elif impact > 3.0 and anim.has_animation("land_soft"):
+		_play("land_soft", 0.08)
 
 	if impact > 17.0 and _health:
 		var mit: float = 0.5 if (is_rolling or Input.is_action_pressed("pk_slide")) else 1.0
@@ -786,6 +824,36 @@ func _land(impact: float) -> void:
 		_register_combo("ROUGH LANDING")
 		if _health.is_dead:
 			trigger_death_reload()
+
+
+func _spawn_impact_dust(impact: float) -> void:
+	if DisplayServer.get_name() == "headless" or not get_parent():
+		return
+	var dust := CPUParticles3D.new()
+	dust.one_shot = true
+	dust.emitting = true
+	dust.amount = clampi(roundi(impact * 1.5), 8, 36)
+	dust.lifetime = 0.65
+	dust.explosiveness = 0.95
+	dust.direction = Vector3.UP
+	dust.spread = 65.0
+	dust.initial_velocity_min = 0.7
+	dust.initial_velocity_max = 2.5
+	dust.gravity = Vector3(0.0, -3.0, 0.0)
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	dust.emission_sphere_radius = 0.22
+	var particle_mesh := SphereMesh.new()
+	particle_mesh.radius = 0.07
+	particle_mesh.height = 0.14
+	var particle_material := StandardMaterial3D.new()
+	particle_material.albedo_color = Color(0.52, 0.47, 0.40, 0.58)
+	particle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	particle_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	particle_mesh.material = particle_material
+	dust.mesh = particle_mesh
+	get_parent().add_child(dust)
+	dust.global_position = global_position + Vector3.UP * 0.05
+	get_tree().create_timer(1.0).timeout.connect(dust.queue_free)
 
 
 func apply_impact_damage(dmg: float, knock_vel: Vector3, combo_tag: String) -> void:
@@ -813,11 +881,17 @@ func take_vehicle_impact(vehicle_position: Vector3) -> void:
 	if knock_dir.length_squared() < 0.001:
 		knock_dir = facing
 	knock_dir = knock_dir.normalized()
+	var side: float = knock_dir.dot(facing.cross(Vector3.UP))
+	var hit_clip: String = "hurt_light"
+	if side > 0.35:
+		hit_clip = "hurt_light_right"
+	elif side < -0.35:
+		hit_clip = "hurt_light_left"
 	velocity = knock_dir * 4.0 + Vector3.UP * 2.6
 	state = S.AIR
 	timer = 0.45
 	shake = maxf(shake, 0.65)
-	_play("stumble_recover", 0.04)
+	_play(hit_clip if anim.has_animation(hit_clip) else "stumble_recover", 0.04)
 	apply_impact_damage(8.0, Vector3.ZERO, "VEHICLE IMPACT")
 
 
@@ -903,7 +977,7 @@ func _juice(delta: float) -> void:
 		echo_t = 0.07
 		_vfx.spawn_echo(smooth)
 	var spd: float = velocity.length()
-	var lines_on: bool = (
+	var lines_on: bool = not realistic_traversal and (
 		spd > 7.4 or state in [S.DASH, S.SLIDE, S.WALL] or bt_intensity > 0.3
 	)
 	var move_dir := velocity.normalized() if spd > 0.5 else facing
@@ -917,13 +991,15 @@ func _check_clip_hits() -> void:
 	var pos_t: float = anim.current_animation_position
 	if HIT_TIMES.has(current):
 		var hit_t: float = float(HIT_TIMES[current])
-		if _prev_clip_t < hit_t and pos_t >= hit_t:
+		if _prev_clip_t < hit_t and pos_t >= hit_t and not realistic_traversal:
 			shake = maxf(shake, 0.55)
 			_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 1.0, 0.94))
 	_prev_clip_t = pos_t
 
 
 func _slowmo(amount: float, seconds: float) -> void:
+	if realistic_traversal:
+		return
 	slow_to = amount
 	slow_t = seconds
 
