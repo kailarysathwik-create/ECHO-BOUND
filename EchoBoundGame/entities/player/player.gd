@@ -9,9 +9,12 @@ enum S { GROUND, AIR, WALL, SLIDE, VAULT, ROLL, DASH, CLIMB, MANTLE, EMOTE }
 const PARKOUR_MODEL_SCENE := preload("res://entities/player/parkour_moves.glb")
 const ParkourVfxScript := preload("res://entities/player/parkour_vfx.gd")
 const InertialSmootherScript := preload("res://entities/player/inertial_smoother.gd")
+const FlowExtrasScript := preload("res://entities/player/flow_extras.gd")
 const LOOPS: PackedStringArray = [
 	"idle", "idle_relaxed", "run", "wall_run", "wall_run_left",
 	"wall_climb", "antigrav_float", "run_back", "strafe_left", "strafe_right",
+	"sprint", "crouch_walk", "crouch_idle", "balance_walk", "ledge_hang",
+	"ledge_shimmy_right", "ledge_shimmy_left", "bar_swing", "wall_slide",
 ]
 const LAND_AT: Dictionary = {
 	"jump": 0.84, "jump_left": 0.84, "antigrav_flip": 0.96, "corkscrew": 1.0,
@@ -110,7 +113,9 @@ var combo_timer: float = 0.0
 var coyote_t: float = 0.0
 var jump_buf_t: float = 0.0
 var damage_flash: float = 0.0
+var is_reloading: bool = false
 var smooth: SkeletonModifier3D
+var _flow_extras: Node
 
 var _spawn_position: Vector3 = Vector3.ZERO
 var _idle_still_t: float = 0.0
@@ -119,7 +124,6 @@ var _regen_cd: float = 0.0
 var _emote_cycle_idx: int = 0
 var _health: Node
 var _vfx: Node = ParkourVfxScript.new()
-var is_reloading: bool = false
 var _reload_timer: float = 0.0
 var _cam_sphere: SphereShape3D
 var _cam_cur_dist: float = 5.5
@@ -132,6 +136,10 @@ func _ready() -> void:
 	col = ParkourVfxScript.setup_collider(self, col, shape)
 	shape = col.shape as CapsuleShape3D
 	_setup_character()
+	_flow_extras = FlowExtrasScript.new()
+	_flow_extras.name = "FlowExtras"
+	add_child(_flow_extras)
+	_flow_extras.call("setup", self)
 	ParkourVfxScript.setup_camera(self, cam)
 	cam.near = 0.08
 	_cam_sphere = SphereShape3D.new()
@@ -298,6 +306,9 @@ func _physics_process(delta: float) -> void:
 		if manual_slowmo:
 			_register_combo("FOCUS SLOW-MO")
 	sprinting = Input.is_action_pressed("pk_dash") or Input.is_action_pressed("sprint")
+	var flow_locked: bool = false
+	if _flow_extras:
+		flow_locked = bool(_flow_extras.call("before_step", delta, wish, flat))
 
 	var aim := Vector3.FORWARD.rotated(Vector3.UP, yaw) if strafing else wish
 	var turn: float = 0.0
@@ -323,7 +334,8 @@ func _physics_process(delta: float) -> void:
 		else "_left"
 	)
 
-	_step_state(delta, wish, flat, jump, right, side, dodge, lead)
+	if not flow_locked:
+		_step_state(delta, wish, flat, jump, right, side, dodge, lead)
 
 	if not state in [S.VAULT, S.MANTLE]:
 		var impact: float = -velocity.y
@@ -332,6 +344,8 @@ func _physics_process(delta: float) -> void:
 			_land(impact)
 		elif state == S.CLIMB and is_on_floor() and velocity.y < -0.5:
 			_land(0.0)
+	if _flow_extras:
+		_flow_extras.call("after_step", wish, flow_locked)
 
 	model.rotation.y = lerp_angle(
 		model.rotation.y, atan2(facing.x, facing.z), 1.0 - exp(-15.0 * delta)

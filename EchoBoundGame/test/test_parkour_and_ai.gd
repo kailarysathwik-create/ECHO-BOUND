@@ -70,6 +70,10 @@ func _test_addon_and_shader_resources() -> void:
 		ResourceLoader.exists("res://entities/player/parkour_moves.glb"),
 		"Uploaded parkour_moves.glb missing"
 	)
+	_assert(
+		ResourceLoader.exists("res://entities/player/flow_moves.glb"),
+		"Flow movement GLB missing"
+	)
 
 	for shader_path: String in [
 		"res://shaders/cel_shaded.gdshader",
@@ -129,13 +133,18 @@ func _test_runner_rig_and_animations() -> void:
 		"slide_left", "wall_kick_left", "corkscrew_left", "roll_land_left",
 		"mantle", "wall_leap_left", "wall_leap_right", "wall_leap_back",
 		"emote_wave", "emote_stretch", "emote_look", "emote_box", "emote_dance",
+		"sprint", "sprint_start", "skid_stop", "turn_180_left", "turn_180_right",
+		"crouch_walk", "crouch_idle", "balance_walk", "ledge_hang",
+		"ledge_shimmy_right", "ledge_shimmy_left", "ledge_pullup", "bar_swing",
+		"swing_release", "wall_slide", "tic_tac", "tic_tac_left", "cat_leap",
+		"front_handspring", "butterfly_twist", "kip_up", "stumble_recover",
 	]
 	if player.anim:
 		for anim_name: String in expected_anims:
 			_assert(player.anim.has_animation(anim_name), "Missing clip: " + anim_name)
 		_assert(
-			player.anim.get_animation_list().size() == 39,
-			"Expected 39 animations on parkour_moves.glb"
+			player.anim.get_animation_list().size() == 61,
+			"Expected 61 animations across the parkour and Flow sets"
 		)
 		for loop_name: String in player.LOOPS:
 			var a: Animation = player.anim.get_animation(loop_name)
