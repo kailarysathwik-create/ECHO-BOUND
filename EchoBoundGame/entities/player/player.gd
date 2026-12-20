@@ -593,10 +593,13 @@ func _step_wall(
 		along = -along
 	facing = facing.slerp(along, 1.0 - exp(-14.0 * delta)).normalized()
 	var vy: float = maxf(velocity.y - 5.0 * delta, -2.0)
-	velocity = along * run_speed - wall_n
+	var wall_input: bool = wish.length() > 0.1
+	var wall_speed: float = run_speed if wall_input else minf(run_speed * 0.25, 2.5)
+	velocity = along * wall_speed - wall_n
 	velocity.y = vy
 	wall_right = (-wall_n).dot(right) > 0.0
-	_play("wall_run" if wall_right else "wall_run_left")
+	var wall_clip: String = "wall_run" if wall_right else "wall_run_left"
+	_play(wall_clip if wall_input else "wall_slide")
 	if jump or dodge != 0:
 		var opposite_hit := _ray(global_position + Vector3.UP, wall_n * 5.2)
 		var pressing_across: bool = wish.dot(wall_n) > 0.35 or dodge != 0
@@ -652,14 +655,24 @@ func _step_climb(delta: float, wish: Vector3, jump: bool) -> void:
 	var wall_right_dir := Vector3.UP.cross(climb_n).normalized()
 	var lat: float = wish.dot(wall_right_dir) * 2.4
 	velocity = -climb_n * 1.5 + wall_right_dir * lat + Vector3.UP * (vertical_intent * climb_speed)
-	_play("wall_climb")
-	anim.speed_scale = 1.15 if absf(vertical_intent) > 0.1 else 0.18
 
 	var head_clear := _ray(global_position + Vector3.UP * 2.15, -climb_n * 1.1)
-	if head_clear.is_empty() and vertical_intent >= 0.0:
+	var at_ledge: bool = head_clear.is_empty()
+	if at_ledge and (vertical_intent > 0.1 or jump):
 		if _try_mantle():
 			_register_combo("TOP MANTLE")
 			return
+	if at_ledge:
+		var ledge_clip: String = "ledge_hang"
+		if lat > 0.1:
+			ledge_clip = "ledge_shimmy_right"
+		elif lat < -0.1:
+			ledge_clip = "ledge_shimmy_left"
+		_play(ledge_clip)
+		anim.speed_scale = clampf(absf(lat) / 2.4, 0.18, 1.0)
+	else:
+		_play("wall_climb")
+		anim.speed_scale = 1.15 if absf(vertical_intent) > 0.1 else 0.18
 
 	if jump:
 		facing = climb_n
@@ -930,6 +943,7 @@ func _try_vault() -> bool:
 
 
 func _try_mantle() -> bool:
+	var from_climb: bool = state == S.CLIMB
 	var chest_hit := _ray(global_position + Vector3.UP * 1.15, facing * 1.2)
 	var roof_hit: Dictionary = {}
 	var into := Vector3.ZERO
@@ -955,7 +969,7 @@ func _try_mantle() -> bool:
 	timer = mantle_time
 	col.disabled = true
 	velocity = Vector3.ZERO
-	_play("mantle", 0.06)
+	_play("ledge_pullup" if from_climb else "mantle", 0.06)
 	anim.speed_scale = 1.0 / mantle_time
 	return true
 

@@ -96,6 +96,7 @@ func _ready() -> void:
 	add_child(nav_region)
 
 	_add_helios_city(nav_region)
+	_build_ground(nav_region)
 	_build_water()
 	_build_all_buildings()
 	_build_parkour_elements()
@@ -509,6 +510,20 @@ func _build_parkour_elements() -> void:
 	var pk_node := Node3D.new()
 	pk_node.name = "ParkourElements"
 	add_child(pk_node)
+	var swing_bar := _add_cel_box(
+		"FlowSwingBar", Vector3(2.6, 0.12, 0.12), Vector3(-18.0, 12.75, 20.0),
+		BARRIER_COLOR, pk_node, 0.0, true
+	)
+	var swing_body := swing_bar.get_node_or_null("StaticBody3D") as StaticBody3D
+	if swing_body:
+		swing_body.add_to_group(&"flow_bar")
+	var balance_beam := _add_cel_box(
+		"FlowBalanceBeam", Vector3(6.0, 0.3, 0.35), Vector3(-18.0, 10.15, 20.0),
+		CLEAN_ACCENT, pk_node, 0.15, true
+	)
+	var beam_body := balance_beam.get_node_or_null("StaticBody3D") as StaticBody3D
+	if beam_body:
+		beam_body.add_to_group(&"beam")
 
 	# Wall run & parallel wall-leap alleys (designated WallRunSurface Layer 2 + group)
 	_add_cel_box("WallRunAlley1", Vector3(0.5, 8, 13), Vector3(-16.0, 12, 30), Color(0.48, 0.42, 0.66), pk_node, 0.3, true, true)

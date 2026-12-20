@@ -236,6 +236,13 @@ func _show_extras_tab(tab_name: String) -> void:
 				+ "• Interact in Kai's Den: G  (X / Square)\n"
 				+ "• Side Flip / Wall Leap: Q / E  (LB / RB or L1 / R1)\n"
 				+ "• Focus Slow-Motion Front Cam: V  (LT / L2)\n"
+				+ "• Flow Sprint / Crouch / Move Reel: Z / X / F6\n"
+				+ "• Flow Tricks: Y Tic-Tac, U Left Tic-Tac, I Cat Leap, O Handspring, P Twist\n"
+				+ "• Recovery / Swing: K Kip-Up, L Stumble Recover, B Bar Swing (Space releases)\n"
+				+ "• Climb ledges: W / Space Pull-Up, A/D Shimmy; idle hangs. Beams use Balance Walk.\n"
+				+ "• Wall movement: move to Wall Run; release movement for Wall Slide.\n"
+				+ "• Sprint start, skid stop, and 180 turns play automatically on transitions.\n"
+				+ "• F6 plays the Flow move reel; F remains Air Dash.\n"
 				+ "• Emotes: 1 - 5  |  Time Skip +2.5h: T  |  Controls Sheet: H"
 			)
 		"lore":

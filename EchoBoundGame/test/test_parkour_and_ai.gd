@@ -240,6 +240,82 @@ func _test_runner_rig_and_animations() -> void:
 		_assert(minimap_vp.positional_shadow_atlas_size == 0, "Minimap shadow atlas should be 0")
 		_assert(minimap_vp.msaa_3d == Viewport.MSAA_DISABLED, "Minimap MSAA should be disabled")
 
+	for action: String in ["flow_sprint", "flow_crouch", "flow_reel", "flow_bar_swing"]:
+		_assert(InputMap.has_action(action), "Missing Flow action: " + action)
+
+	player.state = Player.S.GROUND
+	player.timer = 0.0
+	player.velocity = Vector3.ZERO
+	Input.action_press("pk_fwd")
+	Input.action_press("flow_sprint")
+	await physics_frame
+	await physics_frame
+	Input.action_release("pk_fwd")
+	Input.action_release("flow_sprint")
+	_assert(
+		player.sprinting and is_equal_approx(player.run_speed, 11.5),
+		"Flow sprint input failed"
+	)
+
+	player.state = Player.S.GROUND
+	player.timer = 0.0
+	player.velocity = Vector3.ZERO
+	Input.action_press("flow_crouch")
+	await physics_frame
+	await physics_frame
+	Input.action_release("flow_crouch")
+	_assert(is_equal_approx(player.shape.height, 1.1), "Flow crouch input failed")
+	_assert(player.current == "crouch_idle", "Flow crouch did not select crouch_idle")
+	Input.action_press("flow_crouch")
+	await physics_frame
+	await physics_frame
+	Input.action_release("flow_crouch")
+	_assert(is_equal_approx(player.shape.height, 1.8), "Flow crouch could not stand back up")
+
+	var flow_actions: Dictionary = {
+		"flow_tic_tac": "tic_tac",
+		"flow_tic_tac_left": "tic_tac_left",
+		"flow_cat_leap": "cat_leap",
+		"flow_front_handspring": "front_handspring",
+		"flow_butterfly_twist": "butterfly_twist",
+		"flow_kip_up": "kip_up",
+		"flow_stumble_recover": "stumble_recover",
+	}
+	for action: String in flow_actions:
+		_assert(InputMap.has_action(action), "Missing Flow action: " + action)
+		player.state = Player.S.GROUND
+		player.timer = 0.0
+		player.velocity = Vector3.ZERO
+		Input.action_press(action)
+		await physics_frame
+		await physics_frame
+		Input.action_release(action)
+		_assert(
+			player.current == str(flow_actions[action]),
+			"Flow action did not play its mapped clip: " + action
+		)
+
+	Input.action_press("flow_bar_swing")
+	await physics_frame
+	await physics_frame
+	Input.action_release("flow_bar_swing")
+	_assert(player.current == "bar_swing", "Bar Swing control did not play bar_swing")
+	Input.action_press("pk_jump")
+	await physics_frame
+	await physics_frame
+	Input.action_release("pk_jump")
+	_assert(player.current == "swing_release", "Jump did not release the bar swing")
+
+	Input.action_press("flow_reel")
+	await physics_frame
+	await physics_frame
+	Input.action_release("flow_reel")
+	_assert(player.current == "sprint_start", "Flow reel did not start at sprint_start")
+	Input.action_press("flow_reel")
+	await physics_frame
+	await physics_frame
+	Input.action_release("flow_reel")
+
 	host.queue_free()
 	await physics_frame
 
@@ -251,7 +327,10 @@ func _test_parkour_physics_and_probes() -> void:
 
 	var host := Node3D.new()
 	root.add_child(host)
-	host.add_child(_make_static_box(Vector3(60.0, 1.0, 60.0), Vector3(0.0, -0.5, 0.0)))
+	var ground_builder_script := load("res://levels/vertical_slice/city_generator.gd") as GDScript
+	var ground_builder: Node3D = ground_builder_script.new() as Node3D
+	ground_builder.call("_build_ground", host)
+	ground_builder.free()
 	# Hurdle at z=-1.1 (0.9m high) for _try_vault test
 	host.add_child(_make_static_box(Vector3(4.0, 0.9, 0.5), Vector3(0.0, 0.45, -1.1)))
 	# Wall at x=-0.7, z=10.0 for _wall test
@@ -263,6 +342,7 @@ func _test_parkour_physics_and_probes() -> void:
 	host.add_child(player)
 	await physics_frame
 	await physics_frame
+	_assert(player.is_on_floor(), "Player did not stand on the generated solid city ground")
 
 	# 1. Locomotion & strafe clip selection
 	player.facing = Vector3.FORWARD
@@ -289,6 +369,11 @@ func _test_parkour_physics_and_probes() -> void:
 	player.facing = Vector3.FORWARD
 	var wall_n: Vector3 = player._wall()
 	_assert(wall_n.x > 0.8, "_wall failed to detect left vertical wall")
+	player.state = Player.S.WALL
+	player.wall_n = wall_n
+	player.timer = 1.0
+	player._step_wall(0.016, Vector3.ZERO, false, Vector3.RIGHT, 0)
+	_assert(player.current == "wall_slide", "Idle wall contact should play wall_slide")
 
 	# 4. Slide ceiling clearance
 	player.global_position = Vector3(-8.0, 0.0, 0.0)
@@ -326,6 +411,36 @@ func _test_parkour_physics_and_probes() -> void:
 		await physics_frame
 	_assert(player.global_position.y > 1.85, "Mantle did not climb onto 2.0m ledge")
 	_assert(not player.col.disabled, "Collider stayed disabled after mantle")
+	player.state = Player.S.CLIMB
+	player.global_position = Vector3(16.0, 0.0, -2.9)
+	player.facing = Vector3.FORWARD
+	var ledge_pullup: bool = player._try_mantle()
+	_assert(
+		ledge_pullup and player.current == "ledge_pullup",
+		"Climb mantle did not play ledge_pullup"
+	)
+	player.col.disabled = false
+
+	player.state = Player.S.CLIMB
+	# Keep the player outside the wall so the climb ray can contact its face.
+	player.global_position = Vector3(-13.8, 6.5, -5.0)
+	player.climb_n = Vector3.RIGHT
+	player.facing = Vector3.LEFT
+	player.timer = 1.0
+	player._step_climb(0.016, Vector3.ZERO, false)
+	_assert(player.current == "ledge_hang", "A stationary ledge climb should play ledge_hang")
+	player.state = Player.S.CLIMB
+	player._step_climb(0.016, Vector3.FORWARD, false)
+	_assert(
+		player.current == "ledge_shimmy_right",
+		"Right ledge input should play ledge_shimmy_right"
+	)
+	player.state = Player.S.CLIMB
+	player._step_climb(0.016, Vector3.BACK, false)
+	_assert(
+		player.current == "ledge_shimmy_left",
+		"Left ledge input should play ledge_shimmy_left"
+	)
 
 	player.state = Player.S.GROUND
 	player.global_position = Vector3(-16.0, 0.0, -3.8)
