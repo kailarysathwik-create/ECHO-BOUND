@@ -152,6 +152,17 @@ func _test_runner_rig_and_animations() -> void:
 				a != null and a.loop_mode == Animation.LOOP_LINEAR,
 				"Loop clip missing LOOP_LINEAR: " + loop_name
 			)
+		var run_clip: Animation = player.anim.get_animation("run")
+		var sprint_clip: Animation = player.anim.get_animation("sprint")
+		player.anim.play("run", 0.0)
+		player.anim.seek(run_clip.length * 0.6, true)
+		player.current = "run"
+		player._play("sprint")
+		_assert(
+			player.current == "sprint"
+			and absf(player.anim.current_animation_position - sprint_clip.length * 0.6) < 0.02,
+			"Run-to-sprint crossfade did not preserve the normalized loop phase"
+		)
 		for clip_key: String in player.LAND_AT:
 			var catch_sec: float = float(player.LAND_AT[clip_key])
 			var anim_res: Animation = player.anim.get_animation(clip_key)

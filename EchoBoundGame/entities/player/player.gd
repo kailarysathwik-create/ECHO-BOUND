@@ -876,14 +876,26 @@ func _play(n: String, from: float = 0.0) -> void:
 		return
 	if current == n and n in LOOPS:
 		return
-	var keep: bool = current in LOOPS and n in LOOPS and anim.is_playing()
-	var at: float = anim.current_animation_position if keep else from
+	var at: float = from
+	var blend_time: float = 0.12
+	if not anim.is_playing():
+		blend_time = 0.0
+	elif n in ["roll_land", "roll_land_left", "mantle", "ledge_pullup"]:
+		blend_time = 0.08
+	elif current in LOOPS and n in LOOPS:
+		blend_time = 0.18
+	if current in LOOPS and n in LOOPS and anim.is_playing():
+		var old_length: float = anim.get_animation(current).length
+		var new_length: float = anim.get_animation(n).length
+		if old_length > 0.001 and new_length > 0.001:
+			var loop_phase: float = fposmod(anim.current_animation_position, old_length) / old_length
+			at = loop_phase * new_length
 	if smooth:
 		smooth.kick(0.25 if n in LOOPS else 0.16)
 	current = n
 	_prev_clip_t = at
 	anim.speed_scale = 1.0
-	anim.play(n, 0.0)
+	anim.play(n, blend_time)
 	anim.seek(at, true)
 
 
