@@ -511,14 +511,14 @@ func _build_parkour_elements() -> void:
 	pk_node.name = "ParkourElements"
 	add_child(pk_node)
 	var swing_bar := _add_cel_box(
-		"FlowSwingBar", Vector3(2.6, 0.12, 0.12), Vector3(-18.0, 12.75, 20.0),
+		"FlowSwingBar", Vector3(2.6, 0.12, 0.12), Vector3(20.0, 2.85, 20.0),
 		BARRIER_COLOR, pk_node, 0.0, true
 	)
 	var swing_body := swing_bar.get_node_or_null("StaticBody3D") as StaticBody3D
 	if swing_body:
 		swing_body.add_to_group(&"flow_bar")
 	var balance_beam := _add_cel_box(
-		"FlowBalanceBeam", Vector3(6.0, 0.3, 0.35), Vector3(-18.0, 10.15, 20.0),
+		"FlowBalanceBeam", Vector3(6.0, 0.3, 0.35), Vector3(20.0, 0.2, 20.0),
 		CLEAN_ACCENT, pk_node, 0.15, true
 	)
 	var beam_body := balance_beam.get_node_or_null("StaticBody3D") as StaticBody3D

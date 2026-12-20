@@ -672,10 +672,44 @@ func _test_level_and_perf_optimizations() -> void:
 
 	var level: Node = level_scene.instantiate()
 	root.add_child(level)
-	await physics_frame
+	for _frame in 4:
+		await physics_frame
 	var city: Node = level.get_node_or_null("CityGenerator")
-	_assert(level.get_node_or_null("Player") != null, "VerticalSliceLevel missing Player")
+	var level_player: Player = level.get_node_or_null("Player") as Player
+	_assert(level_player != null, "VerticalSliceLevel missing Player")
 	_assert(city != null, "VerticalSliceLevel missing CityGenerator")
+	if level_player:
+		var spawn_position: Vector3 = level_player.global_position
+		_assert(
+			level_player.is_on_floor(),
+			"Vertical slice spawn is not supported by a solid rooftop surface"
+		)
+		level_player.global_position = Vector3(2.0, 1.0, 2.0)
+		level_player.velocity = Vector3.ZERO
+		level_player.state = Player.S.AIR
+		for _road_frame in 48:
+			await physics_frame
+		_assert(level_player.is_on_floor(), "Player fell through the generated city road")
+
+		level_player.global_position = Vector3(-18.0, 16.0, 20.0)
+		level_player.velocity = Vector3.ZERO
+		level_player.state = Player.S.AIR
+		for _roof_frame in 48:
+			await physics_frame
+		_assert(
+			level_player.is_on_floor() and level_player.global_position.y > 14.0,
+			"Player fell through the Safehouse roof collision"
+		)
+
+		level_player.global_position = Vector3(0.0, -26.0, 0.0)
+		await physics_frame
+		for _respawn_frame in 4:
+			await physics_frame
+		_assert(
+			level_player.is_on_floor()
+			and level_player.global_position.distance_to(spawn_position) < 0.3,
+			"Player respawn did not return to a stable rooftop spawn"
+		)
 	if city:
 		_assert(_count_csg_nodes(city) == 0, "CityGenerator should not spawn runtime CSGShape3D nodes")
 		_assert(city.get_node_or_null("Ocean") != null, "CityGenerator missing Ocean")
@@ -746,7 +780,6 @@ func _test_level_and_perf_optimizations() -> void:
 					absf(delta_h - 6.0) < 0.25,
 					"Kai's Den bunk interaction failed to shift time +6h"
 				)
-	var level_player: Node = level.get_node_or_null("Player")
 	if level_player:
 		var hud: Node = level_player.get_node_or_null("PlayerHUD")
 		_assert(hud != null, "VerticalSliceLevel Player missing PlayerHUD")
