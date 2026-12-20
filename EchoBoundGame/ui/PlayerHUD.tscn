@@ -254,6 +254,28 @@ theme_override_font_sizes/font_size = 12
 horizontal_alignment = 1
 text = "SKYLINE BEACONS: 0 / 6"
 
+[node name="DeliveryPill" type="PanelContainer" parent="."]
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -218.0
+offset_top = 304.0
+offset_right = -18.0
+offset_bottom = 358.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_btn")
+
+[node name="DeliveryLabel" type="Label" parent="DeliveryPill"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.45, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+vertical_alignment = 1
+text = "DELIVERY 1/4 | PICK UP THE PARCEL"
+
 [node name="InteractPrompt" type="PanelContainer" parent="."]
 visible = false
 anchors_preset = 7

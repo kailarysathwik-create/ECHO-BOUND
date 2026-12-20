@@ -1,0 +1,197 @@
+extends Node3D
+## Short rooftop delivery route with physical checkpoints and saved mission progress.
+
+const GAME_SCENE: String = "res://levels/vertical_slice/VerticalSliceLevel.tscn"
+const MISSION_ID: String = "central_core_delivery"
+const OBJECTIVES: PackedStringArray = [
+	"PICK UP THE PARCEL",
+	"TAKE THE RAMP",
+	"CROSS THE ROOFTOP",
+	"DELIVER TO CENTRAL PLAZA",
+]
+const CHECKPOINTS: Array[Vector3] = [
+	Vector3(10.0, 0.1, -26.0),
+	Vector3(-4.0, 3.6, -20.0),
+	Vector3(-20.0, 7.1, -20.0),
+	Vector3(0.0, 0.1, 0.0),
+]
+const REACH_RADII: Array[float] = [3.2, 2.8, 3.4, 3.6]
+
+var _player: CharacterBody3D
+var _city: Node3D
+var _step: int = 0
+var _marker: Node3D
+var _ring: MeshInstance3D
+var _label: Label3D
+var _ping: AudioStreamPlayer
+var _elapsed: float = 0.0
+var _finished: bool = false
+
+
+func setup(player: CharacterBody3D, city: Node3D) -> void:
+	_player = player
+	_city = city
+	var game_manager: Node = get_node_or_null("/root/GameManager")
+	if game_manager and bool(game_manager.get("has_active_save")):
+		if str(game_manager.get("saved_mission_id")) == MISSION_ID:
+			_step = clampi(int(game_manager.get("saved_mission_step")), 0, CHECKPOINTS.size())
+		_finished = _step >= CHECKPOINTS.size()
+	_create_waypoint()
+	_create_ping()
+	_update_hud()
+
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(_player):
+		return
+	_elapsed += delta
+	if _marker and not _finished:
+		_marker.position = CHECKPOINTS[_step] + Vector3.UP * (0.45 + sin(_elapsed * 2.2) * 0.12)
+		_marker.rotation.y = _elapsed * 0.65
+		var distance: float = _player.global_position.distance_to(CHECKPOINTS[_step])
+		_update_hud(distance)
+		if distance <= REACH_RADII[_step]:
+			_complete_step()
+	elif _finished:
+		_update_hud(0.0)
+
+
+func _create_waypoint() -> void:
+	_marker = Node3D.new()
+	_marker.name = "DeliveryWaypoint"
+	_marker.visible = not _finished
+	add_child(_marker)
+	var beacon := MeshInstance3D.new()
+	var beam_mesh := CylinderMesh.new()
+	beam_mesh.top_radius = 0.045
+	beam_mesh.bottom_radius = 0.12
+	beam_mesh.height = 3.0
+	beam_mesh.radial_segments = 8
+	beacon.mesh = beam_mesh
+	var beam_material := StandardMaterial3D.new()
+	beam_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_material.albedo_color = Color(0.12, 0.84, 1.0, 0.34)
+	beam_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beam_material.emission_enabled = true
+	beam_material.emission = Color(0.04, 0.65, 1.0)
+	beam_material.emission_energy_multiplier = 2.0
+	beacon.material_override = beam_material
+	beacon.position.y = 1.3
+	_marker.add_child(beacon)
+	_ring = MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.9
+	ring_mesh.outer_radius = 1.12
+	ring_mesh.rings = 12
+	ring_mesh.ring_segments = 20
+	_ring.mesh = ring_mesh
+	_ring.rotation.x = PI * 0.5
+	var ring_material := StandardMaterial3D.new()
+	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_material.albedo_color = Color(0.1, 0.82, 1.0)
+	ring_material.emission_enabled = true
+	ring_material.emission = Color(0.05, 0.65, 1.0)
+	ring_material.emission_energy_multiplier = 3.0
+	_ring.material_override = ring_material
+	_marker.add_child(_ring)
+	_label = Label3D.new()
+	_label.font_size = 48
+	_label.pixel_size = 0.005
+	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_label.no_depth_test = true
+	_label.modulate = Color(0.74, 0.96, 1.0)
+	_label.outline_size = 8
+	_label.outline_modulate = Color(0.06, 0.08, 0.15)
+	_label.position.y = 2.15
+	_marker.add_child(_label)
+	_refresh_marker()
+
+
+func _create_ping() -> void:
+	var sample_rate: int = 22050
+	var sample_count: int = 3308
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = sample_rate
+	var samples := PackedByteArray()
+	samples.resize(sample_count * 2)
+	for sample_index: int in sample_count:
+		var time: float = float(sample_index) / float(sample_rate)
+		var envelope: float = exp(-time * 7.0)
+		var tone: float = sin(TAU * 880.0 * time) * envelope * 0.15
+		samples.encode_s16(sample_index * 2, int(tone * 32767.0))
+	stream.data = samples
+	_ping = AudioStreamPlayer.new()
+	_ping.stream = stream
+	_ping.volume_db = -7.0
+	_ping.bus = "UI" if AudioServer.get_bus_index("UI") >= 0 else "Master"
+	add_child(_ping)
+
+
+func _complete_step() -> void:
+	if _finished or _step >= CHECKPOINTS.size():
+		return
+	_step += 1
+	if _ping and DisplayServer.get_name() != "headless":
+		_ping.play()
+	if _step >= CHECKPOINTS.size():
+		_finished = true
+		_marker.visible = false
+		if _city.has_method("say"):
+			_city.call("say", "DELIVERY COMPLETE // Rooftop route cleared.", 4.0)
+		_save_progress(CHECKPOINTS.back())
+	else:
+		var checkpoint: Vector3 = CHECKPOINTS[_step]
+		_player.set("_spawn_position", checkpoint + Vector3.UP * 0.2)
+		if _city:
+			_city.set("spawn", checkpoint + Vector3.UP * 0.2)
+		if _city.has_method("say"):
+			_city.call(
+				"say",
+				"CHECKPOINT %d / %d // %s" % [_step, CHECKPOINTS.size(), OBJECTIVES[_step]],
+				2.8
+			)
+		_refresh_marker()
+		_save_progress(checkpoint + Vector3.UP * 0.2)
+	_update_hud()
+
+
+func _save_progress(position: Vector3) -> void:
+	var game_manager: Node = get_node_or_null("/root/GameManager")
+	if not game_manager:
+		return
+	var time_hours: float = 20.0
+	var cycle: Node = _city.get("day_night") as Node
+	if cycle:
+		time_hours = float(cycle.get("time_hours"))
+	(
+		game_manager
+		. call(
+			"save_progress",
+			GAME_SCENE,
+			position,
+			time_hours,
+			PackedInt32Array(),
+			MISSION_ID,
+			_step,
+		)
+	)
+
+
+func _refresh_marker() -> void:
+	if not _marker or _finished:
+		return
+	var objective: String = OBJECTIVES[_step]
+	if _label:
+		_label.text = objective
+	_marker.position = CHECKPOINTS[_step] + Vector3.UP * 0.45
+	_marker.visible = true
+
+
+func _update_hud(distance: float = 0.0) -> void:
+	var hud: Node = get_tree().get_first_node_in_group(&"player_hud")
+	if not hud or not hud.has_method("show_delivery_status"):
+		return
+	var count: int = CHECKPOINTS.size()
+	var objective: String = "ROUTE COMPLETE" if _finished else OBJECTIVES[_step]
+	hud.call("show_delivery_status", objective, mini(_step + 1, count), count, distance, _finished)

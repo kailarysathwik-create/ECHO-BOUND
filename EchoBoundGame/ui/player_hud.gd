@@ -13,6 +13,8 @@ var _alert_timer: float = 0.0
 @onready var clock_label: Label = $ClockPill/ClockLabel
 @onready var beacon_pill: PanelContainer = $BeaconPill
 @onready var beacon_label: Label = $BeaconPill/BeaconLabel
+@onready var delivery_pill: PanelContainer = $DeliveryPill
+@onready var delivery_label: Label = $DeliveryPill/DeliveryLabel
 @onready var controls_sheet: PanelContainer = $ControlsSheet
 @onready var basic_label: Label = $ControlsSheet/Margin/VBox/Columns/BasicLabel
 @onready var combos_label: Label = $ControlsSheet/Margin/VBox/Columns/CombosLabel
@@ -52,6 +54,16 @@ func _ready() -> void:
 		minimap_viewport.msaa_3d = Viewport.MSAA_DISABLED
 		minimap_viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 		minimap_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var scene_path: String = ""
+	if get_tree().current_scene:
+		scene_path = get_tree().current_scene.scene_file_path
+	if scene_path.ends_with("VerticalSliceLevel.tscn"):
+		show_lore_card(
+			"CENTRAL CORE / COURIER TUTORIAL",
+			"Collect the glowing parcel marker, follow the rooftop route, and deliver at the plaza. "
+			+ "Middle Mouse grapples to solid structures; Space releases your swing.",
+			9.0,
+		)
 
 	var gm := get_node_or_null("/root/GameManager")
 	if gm:
@@ -136,6 +148,7 @@ func _populate_controls_sheet() -> void:
 			"Space / %s          : Jump / Double-Jump / Mantle" % btn_j,
 			"C / %s             : Power Slide (Sprint+Slide)" % btn_s,
 			"F / Air %s      : Air Dash / Side Dash" % btn_d,
+			"Middle Mouse / D-Pad Right : Grapple Hook / Release",
 			"Q,E / %s,%s          : Side Flip / Wall Leap" % [sh_l, sh_r],
 			"V / %s                 : Focus Slow-Mo (Front Cam)" % tr_l,
 			"G / Ground %s      : Interact (Kai's Den)" % btn_d,
@@ -165,10 +178,28 @@ func _populate_controls_sheet() -> void:
 			"Climb at ledge: W / Space Pull-Up, A/D Shimmy, idle Hang",
 			"Wall + no movement    : Wall Slide; move to Wall Run",
 			"Existing narrow beams : Balance Walk; jump under handholds to swing",
+			"Grapple             : Hook solid city surfaces; release with Space",
 			"Vehicle contact       : Street car stops; Kai takes damage and stumbles",
-			"Drop > 17 m/s Land     : Fall Damage (50%% less w/ Slide)",
-			"Drop > 12.5 m/s Land   : Safe Impact Roll + Shockwave",
+			"Drop > 10 m/s        : Light impact damage",
+			"Drop > 17 m/s        : Fall damage; >24 locks control for recovery",
+			"Drop > 36 m/s        : Fatal impact / respawn",
 		])
+
+
+func show_delivery_status(
+	objective: String, step: int, total: int, distance: float, completed: bool
+) -> void:
+	if not delivery_pill or not delivery_label:
+		return
+	delivery_pill.visible = true
+	if completed:
+		delivery_label.text = "DELIVERY COMPLETE // ROOFTOP ROUTE CLEARED"
+		delivery_label.modulate = Color(0.4, 1.0, 0.72)
+	else:
+		delivery_label.text = "DELIVERY %d/%d  •  %s\nWAYPOINT %.0f m" % [
+			step, total, objective, distance
+		]
+		delivery_label.modulate = Color(0.45, 0.92, 1.0)
 
 
 func _toggle_controls_sheet() -> void:

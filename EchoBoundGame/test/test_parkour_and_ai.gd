@@ -737,11 +737,21 @@ func _test_level_and_perf_optimizations() -> void:
 				var shape: CollisionShape3D = shape_node as CollisionShape3D
 				if shape.shape != null and not shape.disabled:
 					has_active_shape = true
+			var collision_summary := (
+				"City surface is not player-solid and climbable: "
+				+ "%s [layer=%d group=%s active_shape=%s]"
+				% [
+					body.get_path(),
+					body.collision_layer,
+					body.is_in_group(&"climbable_surface"),
+					has_active_shape
+				]
+			)
 			_assert(
 				(body.collision_layer & 1) != 0
 				and body.is_in_group(&"climbable_surface")
 				and has_active_shape,
-				"City surface is not player-solid and climbable: " + str(body.get_path())
+				collision_summary
 			)
 		_assert(_count_csg_nodes(city) == 0, "CityGenerator should not spawn runtime CSGShape3D nodes")
 		_assert(
@@ -834,7 +844,7 @@ func _test_level_and_perf_optimizations() -> void:
 				cycle.get_node_or_null("SkyClouds/Cloud_0") != null,
 				"DayNightCycle missing stylized SkyClouds"
 			)
-			cycle.advance_hours(16.0)
+			cycle.advance_hours(4.0)
 			_assert(
 				float(cycle.get("night_factor")) > 0.7 and cycle.get_phase_name() == "NIGHT",
 				"DayNightCycle failed to transition to NIGHT phase"

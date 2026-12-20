@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://d3a4b5c6"]
 
 [ext_resource type="PackedScene" uid="uid://cxab34r2" path="res://entities/player/Player.tscn" id="1_player"]
-[ext_resource type="Script" uid="uid://c28cw0fy6vcl3" path="res://levels/vertical_slice/city_generator.gd" id="2_citygen"]
+[ext_resource type="Script" path="res://levels/vertical_slice/helios_core_city.gd" id="2_citygen"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_dawn"]
 sky_top_color = Color(0.11, 0.14, 0.38, 1)
@@ -61,4 +61,4 @@ light_energy = 0.45
 script = ExtResource("2_citygen")
 
 [node name="Player" parent="." unique_id=1819259982 instance=ExtResource("1_player")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 10.05, 20)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0.1, -26)

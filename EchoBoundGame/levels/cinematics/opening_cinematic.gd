@@ -303,7 +303,7 @@ func _finish_cinematic() -> void:
 		gm.pending_restore_save = false
 		if DisplayServer.get_name() != "headless":
 			gm.save_progress(
-				VERTICAL_SLICE_SCENE, Vector3(-18.0, 10.05, 20.0), 6.5, PackedInt32Array()
+				VERTICAL_SLICE_SCENE, Vector3(10.0, 0.1, -26.0), 20.0, PackedInt32Array()
 			)
 	var bus := get_node_or_null("/root/EventBus")
 	if bus:

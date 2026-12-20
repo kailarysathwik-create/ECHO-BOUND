@@ -18,6 +18,13 @@ var _flow_sprinting: bool = false
 var _bar_swinging: bool = false
 var _bar_anchor: Vector3 = Vector3.ZERO
 var _bar_phase: float = 0.0
+var _grapple_active: bool = false
+var _grapple_anchor: Vector3 = Vector3.ZERO
+var _grapple_body: Object
+var _grapple_length: float = 0.0
+var _grapple_time: float = 0.0
+var _grapple_cooldown: float = 0.0
+var _grapple_rope: MeshInstance3D
 var _previous_wish: bool = false
 var _previous_speed: float = 0.0
 var _base_walk_speed: float = 0.0
@@ -32,11 +39,24 @@ func setup(player: CharacterBody3D) -> void:
 	_load_animations()
 
 
+func cancel_traversal() -> void:
+	_bar_swinging = false
+	if _grapple_active:
+		_release_grapple(false)
+	if _grapple_rope:
+		_grapple_rope.visible = false
+
+
 func before_step(delta: float, wish: Vector3, flat: Vector3) -> bool:
 	if not _loaded or not is_instance_valid(_player):
 		return false
 	if _bar_swinging:
 		return _step_bar_swing(delta)
+	_grapple_cooldown = maxf(0.0, _grapple_cooldown - delta)
+	if _grapple_active:
+		return _step_grapple(delta, wish)
+	if Input.is_action_just_pressed("pk_grapple") and _try_grapple():
+		return true
 	if Input.is_action_just_pressed("pk_jump") and _try_auto_bar_swing():
 		return true
 
@@ -82,6 +102,131 @@ func before_step(delta: float, wish: Vector3, flat: Vector3) -> bool:
 	_previous_speed = speed
 	_previous_wish = wish.length() > 0.1
 	return false
+
+
+func _try_grapple() -> bool:
+	if _grapple_cooldown > 0.0 or int(_player.get("state")) not in [0, 1]:
+		return false
+	var camera: Camera3D = _player.get("cam") as Camera3D
+	if not camera or not camera.current:
+		return false
+	var origin: Vector3 = camera.global_position
+	var direction: Vector3 = -camera.global_basis.z
+	var hit: Dictionary = _player.call("_ray", origin, direction * 38.0)
+	if hit.is_empty():
+		return false
+	var collider: Object = hit.get("collider")
+	if not collider is StaticBody3D or collider.is_in_group(&"grapple_forbidden"):
+		return false
+	var normal: Vector3 = hit.get("normal", Vector3.UP)
+	var anchor: Vector3 = hit.get("position", Vector3.ZERO)
+	var chest_position: Vector3 = _player.global_position + Vector3.UP * 0.85
+	var distance: float = chest_position.distance_to(anchor)
+	if normal.y > 0.62 or distance < 3.0 or distance > 38.0:
+		return false
+	_grapple_anchor = anchor
+	_grapple_body = collider
+	_grapple_length = distance
+	_grapple_time = 0.0
+	_grapple_active = true
+	_player.set("state", 1)
+	_player.set("timer", 0.0)
+	_player.call("_play", "bar_swing", 0.1)
+	_create_grapple_rope()
+	_update_grapple_rope()
+	_player.call("_register_combo", "GRAPPLE CATCH")
+	return true
+
+
+func _step_grapple(delta: float, wish: Vector3) -> bool:
+	if (
+		bool(_player.get("is_reloading"))
+		or not is_instance_valid(_grapple_body)
+		or _grapple_time > 5.0
+	):
+		_release_grapple(false)
+		return false
+	if Input.is_action_just_pressed("pk_grapple") or Input.is_action_just_pressed("pk_jump"):
+		_release_grapple(Input.is_action_just_pressed("pk_jump"))
+		return true
+	_grapple_time += delta
+	var flat := Vector3(_player.velocity.x, 0.0, _player.velocity.z)
+	if wish.length_squared() > 0.01:
+		flat = flat.move_toward(wish.normalized() * 4.5, 5.5 * delta)
+	else:
+		flat = flat.move_toward(Vector3.ZERO, 0.7 * delta)
+	_player.velocity.x = flat.x
+	_player.velocity.z = flat.z
+	if _player.is_on_floor():
+		_player.velocity.y = -0.5
+	else:
+		_player.velocity.y -= float(_player.get("gravity")) * 0.82 * delta
+	_player.move_and_slide()
+	var chest: Vector3 = _player.global_position + Vector3.UP * 0.85
+	var rope_vector: Vector3 = chest - _grapple_anchor
+	var distance: float = rope_vector.length()
+	if distance > _grapple_length and distance > 0.001:
+		var outward: Vector3 = rope_vector / distance
+		_player.global_position -= outward * (distance - _grapple_length)
+		var outward_speed: float = _player.velocity.dot(outward)
+		if outward_speed > 0.0:
+			_player.velocity -= outward * outward_speed
+	_player.set("state", 1)
+	_player.call("_play", "bar_swing")
+	_update_grapple_rope()
+	return true
+
+
+func _release_grapple(jump_release: bool) -> void:
+	_grapple_active = false
+	_grapple_body = null
+	_grapple_cooldown = 0.28
+	if _grapple_rope:
+		_grapple_rope.visible = false
+	if not is_instance_valid(_player):
+		return
+	_player.set("state", 1)
+	_player.set("timer", 0.18)
+	if jump_release:
+		_player.velocity.y = maxf(_player.velocity.y, 2.1)
+	_player.call("_play", "swing_release", 0.08)
+	_player.call("_register_combo", "GRAPPLE RELEASE")
+
+
+func _create_grapple_rope() -> void:
+	if _grapple_rope:
+		_grapple_rope.visible = true
+		return
+	_grapple_rope = MeshInstance3D.new()
+	_grapple_rope.name = "GrappleTether"
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.025
+	cylinder.bottom_radius = 0.035
+	cylinder.height = 1.0
+	cylinder.radial_segments = 6
+	_grapple_rope.mesh = cylinder
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(0.2, 0.9, 1.0)
+	material.emission_enabled = true
+	material.emission = Color(0.05, 0.7, 1.0)
+	material.emission_energy_multiplier = 1.5
+	_grapple_rope.material_override = material
+	_grapple_rope.top_level = true
+	_player.add_child(_grapple_rope)
+
+
+func _update_grapple_rope() -> void:
+	if not _grapple_rope or not _grapple_active:
+		return
+	var start: Vector3 = _player.global_position + Vector3.UP * 1.28
+	var rope: Vector3 = _grapple_anchor - start
+	var length: float = rope.length()
+	if length < 0.01:
+		return
+	var rotation := Quaternion(Vector3.UP, rope / length)
+	var basis := Basis(rotation).scaled(Vector3(1.0, length, 1.0))
+	_grapple_rope.global_transform = Transform3D(basis, start + rope * 0.5)
 
 
 func after_step(wish: Vector3, traversal_locked: bool) -> void:

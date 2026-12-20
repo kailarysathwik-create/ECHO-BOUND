@@ -197,6 +197,25 @@ static func ensure_inputs() -> void:
 			var e := InputEventKey.new()
 			e.physical_keycode = keys[k]
 			InputMap.action_add_event(action_name, e)
+	if not InputMap.has_action("pk_grapple"):
+		InputMap.add_action("pk_grapple")
+	var grapple_has_mouse: bool = InputMap.action_get_events("pk_grapple").any(
+		func(event: InputEvent) -> bool:
+			return event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE
+	)
+	if not grapple_has_mouse:
+		var grapple_mouse := InputEventMouseButton.new()
+		grapple_mouse.button_index = MOUSE_BUTTON_MIDDLE
+		InputMap.action_add_event("pk_grapple", grapple_mouse)
+	var grapple_has_pad: bool = InputMap.action_get_events("pk_grapple").any(
+		func(event: InputEvent) -> bool:
+			return event is InputEventJoypadButton and event.button_index == JOY_BUTTON_DPAD_RIGHT
+	)
+	if not grapple_has_pad:
+		var grapple_pad := InputEventJoypadButton.new()
+		grapple_pad.button_index = JOY_BUTTON_DPAD_RIGHT
+		grapple_pad.pressed = true
+		InputMap.action_add_event("pk_grapple", grapple_pad)
 	var joy_btns: Dictionary = {
 		"pk_jump": JOY_BUTTON_A, "pk_slide": JOY_BUTTON_B, "pk_air_dash": JOY_BUTTON_X,
 		"pk_emote_cycle": JOY_BUTTON_Y, "pk_dash": JOY_BUTTON_LEFT_STICK,

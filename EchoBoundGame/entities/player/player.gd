@@ -4,7 +4,7 @@ extends CharacterBody3D
 ## WASD move, Space jump/vault/mantle/climb/leap/float, C slide, Shift dash, Q/E dodge/leap,
 ## V slow-motion focus, Tab strafe lock, 1-5 emotes, R respawn, free mouse look + RMB fallback.
 
-enum S { GROUND, AIR, WALL, SLIDE, VAULT, ROLL, DASH, CLIMB, MANTLE, EMOTE }
+enum S { GROUND, AIR, WALL, SLIDE, VAULT, ROLL, DASH, CLIMB, MANTLE, EMOTE, RECOVER }
 
 const PARKOUR_MODEL_SCENE := preload("res://entities/player/parkour_moves.glb")
 const ParkourVfxScript := preload("res://entities/player/parkour_vfx.gd")
@@ -61,7 +61,7 @@ const ECHO_FLASH_CLIPS: PackedStringArray = [
 	"wall_leap_right", "wall_leap_back", "wall_kick", "wall_kick_left",
 ]
 const STATE_NAMES: PackedStringArray = [
-	"GROUND", "AIR", "WALL", "SLIDE", "VAULT", "ROLL", "DASH", "CLIMB", "MANTLE", "EMOTE",
+	"GROUND", "AIR", "WALL", "SLIDE", "VAULT", "ROLL", "DASH", "CLIMB", "MANTLE", "EMOTE", "RECOVER",
 ]
 
 @export var spawn_test_course: bool = true
@@ -128,6 +128,7 @@ var _vfx: Node = ParkourVfxScript.new()
 var _reload_timer: float = 0.0
 var _cam_sphere: SphereShape3D
 var _cam_cur_dist: float = 5.5
+var _recover_phase: int = 0
 
 
 func _ready() -> void:
@@ -171,6 +172,8 @@ func _exit_tree() -> void:
 
 
 func respawn() -> void:
+	if _flow_extras and _flow_extras.has_method("cancel_traversal"):
+		_flow_extras.call("cancel_traversal")
 	Engine.time_scale = 1.0
 	bt_intensity = 0.0
 	manual_slowmo = false
@@ -179,6 +182,7 @@ func respawn() -> void:
 	global_position = _spawn_position
 	velocity = Vector3.ZERO
 	state = S.GROUND
+	_recover_phase = 0
 	flips = 0
 	can_dash = true
 	timer = 0.0
@@ -214,6 +218,11 @@ func respawn() -> void:
 	cam.global_position = target + cam_off
 	cam.look_at(target)
 	reset_physics_interpolation()
+
+
+func set_respawn_position(position: Vector3) -> void:
+	_spawn_position = position
+	respawn()
 
 
 func get_state_name() -> String:
@@ -437,6 +446,26 @@ func _step_state(
 			):
 				state = S.GROUND
 				_loco(flat)
+		S.RECOVER:
+			velocity.x = move_toward(velocity.x, 0.0, 28.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 28.0 * delta)
+			if is_on_floor():
+				velocity.y = -1.0
+			else:
+				velocity.y -= gravity * delta
+			if timer <= 0.0:
+				if _recover_phase == 0 and anim.has_animation("kip_up"):
+					_recover_phase = 1
+					_play("kip_up", 0.04)
+					timer = clampf(anim.get_animation("kip_up").length, 0.45, 0.9)
+				elif _recover_phase == 0:
+					_recover_phase = 1
+					timer = 0.35
+				else:
+					_recover_phase = 0
+					state = S.GROUND
+					velocity = Vector3.ZERO
+					_play("idle", 0.08)
 
 
 func _step_ground(
@@ -716,7 +745,19 @@ func _land(impact: float) -> void:
 	anim.speed_scale = 1.0
 	timer = 0.18
 	var is_rolling: bool = impact > roll_impact
-	if is_rolling:
+	if impact > 24.0:
+		state = S.RECOVER
+		_recover_phase = 0
+		var impact_clip: String = "roll_land" if anim.has_animation("roll_land") else "stumble_recover"
+		_play(impact_clip, 0.12)
+		timer = clampf(anim.get_animation(impact_clip).length * 0.42, 0.45, 0.75)
+		velocity.x = 0.0
+		velocity.z = 0.0
+		shake = 0.9
+		_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 0.72, 1.0))
+		_rumble(0.42, 0.7, 0.2)
+		_register_combo("HARD LANDING")
+	elif is_rolling:
 		state = S.ROLL
 		timer = 0.7
 		shake = 0.8
@@ -736,6 +777,15 @@ func _land(impact: float) -> void:
 		var mit: float = 0.5 if (is_rolling or Input.is_action_pressed("pk_slide")) else 1.0
 		var dmg: float = 100.0 if impact > 36.0 else clampf((impact - 17.0) * 4.5 * mit, 6.0, 95.0)
 		apply_impact_damage(dmg, Vector3.ZERO, "HARD IMPACT -%d HP" % int(round(dmg)))
+	elif impact > 10.0 and _health:
+		var light_damage: float = clampf((impact - 10.0) * 1.2, 1.0, 7.0)
+		_health.take_damage(light_damage)
+		_regen_cd = 0.0
+		damage_flash = maxf(damage_flash, 0.35)
+		shake = maxf(shake, 0.18)
+		_register_combo("ROUGH LANDING")
+		if _health.is_dead:
+			trigger_death_reload()
 
 
 func apply_impact_damage(dmg: float, knock_vel: Vector3, combo_tag: String) -> void:

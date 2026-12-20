@@ -15,9 +15,11 @@ const MOVEMENT_COURSE_SCENE: String = "res://levels/movement_gym/MovementTestCou
 var current_state: GameState = GameState.PLAYING
 var has_active_save: bool = false
 var saved_scene: String = VERTICAL_SLICE_SCENE
-var saved_player_pos: Vector3 = Vector3(-18.0, 10.05, 20.0)
+var saved_player_pos: Vector3 = Vector3(10.0, 0.1, -26.0)
 var saved_time_hours: float = 6.5
 var saved_beacons: PackedInt32Array = PackedInt32Array()
+var saved_mission_id: String = ""
+var saved_mission_step: int = 0
 var pending_restore_save: bool = false
 var mouse_sensitivity_scale: float = 1.0
 var base_fov: float = 75.0
@@ -147,17 +149,23 @@ func save_progress(
 	player_pos: Vector3,
 	time_hours: float,
 	beacon_indices: PackedInt32Array = PackedInt32Array(),
+	mission_id: String = "",
+	mission_step: int = 0,
 ) -> void:
 	saved_scene = scene_path
 	saved_player_pos = player_pos
 	saved_time_hours = fmod(time_hours, 24.0)
 	saved_beacons = beacon_indices
+	saved_mission_id = mission_id
+	saved_mission_step = maxi(0, mission_step)
 	has_active_save = true
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "scene", saved_scene)
 	cfg.set_value("progress", "pos", saved_player_pos)
 	cfg.set_value("progress", "hour", saved_time_hours)
 	cfg.set_value("progress", "beacons", Array(saved_beacons))
+	cfg.set_value("progress", "mission_id", saved_mission_id)
+	cfg.set_value("progress", "mission_step", saved_mission_step)
 	cfg.save(SAVE_PATH)
 
 
@@ -168,9 +176,11 @@ func _load_save_metadata() -> void:
 		return
 	saved_scene = str(cfg.get_value("progress", "scene", VERTICAL_SLICE_SCENE))
 	saved_player_pos = cfg.get_value(
-		"progress", "pos", Vector3(-18.0, 10.05, 20.0)
+		"progress", "pos", Vector3(10.0, 0.1, -26.0)
 	) as Vector3
 	saved_time_hours = float(cfg.get_value("progress", "hour", 6.5))
+	saved_mission_id = str(cfg.get_value("progress", "mission_id", ""))
+	saved_mission_step = int(cfg.get_value("progress", "mission_step", 0))
 	var arr: Array = cfg.get_value("progress", "beacons", []) as Array
 	saved_beacons.clear()
 	for v in arr:
@@ -182,9 +192,11 @@ func clear_progress() -> void:
 	has_active_save = false
 	pending_restore_save = false
 	saved_scene = VERTICAL_SLICE_SCENE
-	saved_player_pos = Vector3(-18.0, 10.05, 20.0)
+	saved_player_pos = Vector3(10.0, 0.1, -26.0)
 	saved_time_hours = 6.5
 	saved_beacons.clear()
+	saved_mission_id = ""
+	saved_mission_step = 0
 	var dir := DirAccess.open("user://")
 	if dir and dir.file_exists("save.cfg"):
 		dir.remove("save.cfg")
