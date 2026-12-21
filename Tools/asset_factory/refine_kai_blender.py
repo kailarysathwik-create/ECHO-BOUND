@@ -18,24 +18,24 @@ PREVIEW_DIR = (
 
 TARGET_HEIGHT = 1.78
 VOXEL_SIZE = 0.0028  # 2.8mm watertight remesh: welds 143k internal soup while keeping spiky hair & fingers crisp
-TARGET_TRIS = 22000  # Clean hero polygon budget for QEM collapse
+TARGET_TRIS = 15000  # Clean hero polygon budget matching concept sheet silhouette
 TEX_SIZE = 2048
 
 POS_MIN = (-1.0, -0.6, -0.1)
 POS_SPAN = (2.0, 1.2, 2.0)
 
-# Clean KAI-normal.png anime color palette (sRGB — tuned slightly brighter so cel shading reads cleanly!)
-SRGB_HAIR = np.array([0.110, 0.122, 0.168], dtype=np.float32)      # Crisp deep indigo-charcoal spiky hair
-SRGB_SKIN = np.array([0.920, 0.730, 0.595], dtype=np.float32)      # Clean warm stylized anime skin
-SRGB_JACKET = np.array([0.195, 0.215, 0.270], dtype=np.float32)    # Stylized charcoal-slate hoodie
-SRGB_TEE = np.array([0.290, 0.320, 0.390], dtype=np.float32)       # Inner charcoal tee
-SRGB_AMBER = np.array([0.950, 0.590, 0.105], dtype=np.float32)     # Helios courier amber stripe
-SRGB_BADGE = np.array([0.940, 0.960, 0.990], dtype=np.float32)     # Crisp chest courier crest
-SRGB_PANTS = np.array([0.170, 0.190, 0.242], dtype=np.float32)     # Matte tactical cargo joggers
-SRGB_CARGO = np.array([0.235, 0.260, 0.320], dtype=np.float32)     # Pockets, belt & hood trim
-SRGB_BAG = np.array([0.310, 0.225, 0.170], dtype=np.float32)       # Leather courier bag & strap
-SRGB_GLOVES = np.array([0.135, 0.148, 0.185], dtype=np.float32)    # Fingerless gloves & cuffs
-SRGB_SHOE_UP = np.array([0.165, 0.180, 0.225], dtype=np.float32)   # Sneaker upper
+# Clean KAI-normal.png anime color palette (sRGB — matched strictly to Kai Vance reference sheet)
+SRGB_HAIR = np.array([0.095, 0.105, 0.145], dtype=np.float32)      # Deep charcoal spiky anime hair
+SRGB_SKIN = np.array([0.915, 0.720, 0.585], dtype=np.float32)      # Warm stylized anime skin
+SRGB_JACKET = np.array([0.145, 0.158, 0.195], dtype=np.float32)    # Matte dark charcoal courier hoodie
+SRGB_TEE = np.array([0.235, 0.258, 0.312], dtype=np.float32)       # Inner charcoal tee
+SRGB_AMBER = np.array([0.945, 0.575, 0.090], dtype=np.float32)     # Helios courier vibrant amber stripe
+SRGB_BADGE = np.array([0.960, 0.970, 0.990], dtype=np.float32)     # Crisp white HCC triangle & markings
+SRGB_PANTS = np.array([0.128, 0.140, 0.175], dtype=np.float32)     # Deep charcoal tactical cargo pants
+SRGB_CARGO = np.array([0.185, 0.205, 0.250], dtype=np.float32)     # Pockets, utility belt & collar trim
+SRGB_BAG = np.array([0.105, 0.115, 0.140], dtype=np.float32)       # Matte black HCC messenger satchel
+SRGB_GLOVES = np.array([0.110, 0.120, 0.150], dtype=np.float32)    # Fingerless tactical gloves & cuffs
+SRGB_SHOE_UP = np.array([0.130, 0.142, 0.178], dtype=np.float32)   # Sneaker upper
 SRGB_SHOE_SOLE = np.array([0.910, 0.900, 0.860], dtype=np.float32) # Off-white sneaker outsole
 
 
@@ -514,13 +514,17 @@ def _paint_and_assign_albedo(mesh_obj: bpy.types.Object, arm_obj: bpy.types.Obje
         )
         rgb = _blend(rgb, SRGB_AMBER, a_slv)
 
-    # Crisp White Inverted Chevron Helios Chest Emblem + Wing Cutout (KAI-normal.png icon!)
+    # Crisp White Inverted Chevron Helios Chest Emblem + Thigh Cargo Crest (concept sheet accurate!)
     bx = x - 0.095
     bz = z - 1.344
     tri_base = np.maximum(0.0, (bz + 0.017) * 0.72)
     in_tri = (bz >= -0.017) & (bz <= 0.015) & (np.abs(bx) <= tri_base) & (y < -0.068)
     cut_inner = (bz >= -0.004) & (bz <= 0.008) & (np.abs(bx) <= tri_base * 0.38)
     rgb = _blend(rgb, SRGB_BADGE, (in_tri & (~cut_inner)).astype(np.float32) * a_torso)
+    tbx = x - 0.145
+    tbz = z - 0.785
+    in_thigh_crest = (np.abs(tbx) < 0.014) & (np.abs(tbz) < 0.012) & (y < -0.055)
+    rgb = _blend(rgb, SRGB_AMBER, in_thigh_crest.astype(np.float32))
     rgb = _blend(rgb, SRGB_CARGO, a_torso * _sstep(1.425, 1.438, z) * _sstep(0.020, 0.032, y) * _sstep(0.14, 0.125, ax))
 
     # 6. Messenger Bag cleanly outside right hip + full back pouch cover + Sleek Diagonal Strap
@@ -563,40 +567,43 @@ def _paint_and_assign_albedo(mesh_obj: bpy.types.Object, arm_obj: bpy.types.Obje
     ao_factor = np.where(skin_layer_mask, 1.0, ao_cloth)
     rgb = np.clip(rgb * ao_factor[:, :, None], 0.0, 1.0)
 
-    # 8. Crisp 10x-Texel Anime Eyes + Eyebrows + Nose + Mouth (zero jagged steps!)
-    face_front = is_face & (y <= -0.055) & (y >= -0.105) & (ny < -0.08)
+    # 8. Crisp 10x-Texel Anime Eyes + Warm Amber Irises + Bold Brows + Nose/Mouth (concept sheet match!)
+    face_front = is_face & (y <= -0.050) & (y >= -0.112) & (ny < -0.05)
     ff_float = face_front.astype(np.float32)
     for sx in (-1.0, 1.0):
         dx = x - sx * 0.0245
-        dz = z - (1.616 + 0.0014 * ((ax - 0.024) / 0.010))
-        d_sclera = np.hypot(dx / 0.0110, dz / 0.0058)
-        rgb = _blend(rgb, np.array([0.96, 0.97, 0.99], dtype=np.float32), ff_float * _sstep(1.06, 0.90, d_sclera))
+        dz = z - (1.615 + 0.0016 * ((ax - 0.024) / 0.010))
+        d_sclera = np.hypot(dx / 0.0125, dz / 0.0068)
+        rgb = _blend(rgb, np.array([0.97, 0.98, 0.99], dtype=np.float32), ff_float * _sstep(1.06, 0.88, d_sclera))
 
         # Bold dark curved upper eyeliner arch + crisp corner taper
-        lash_arc = np.abs(dz - (0.0046 - 0.0020 * (dx / 0.0115) ** 2))
-        a_lash = ff_float * _sstep(0.0124, 0.0104, np.abs(dx)) * _sstep(0.0019, 0.0008, lash_arc)
-        rgb = _blend(rgb, np.array([0.045, 0.050, 0.080], dtype=np.float32), a_lash)
+        lash_arc = np.abs(dz - (0.0054 - 0.0022 * (dx / 0.0128) ** 2))
+        a_lash = ff_float * _sstep(0.0138, 0.0112, np.abs(dx)) * _sstep(0.0024, 0.0009, lash_arc)
+        rgb = _blend(rgb, np.array([0.04, 0.045, 0.065], dtype=np.float32), a_lash)
 
-        # Warm chestnut-amber/indigo iris + pupil + bright anime specular catchlight
-        d_iris = np.hypot(dx / 0.0058, (dz - 0.0002) / 0.0049)
-        rgb = _blend(rgb, np.array([0.15, 0.22, 0.34], dtype=np.float32), ff_float * _sstep(1.06, 0.90, d_iris))
-        d_pupil = np.hypot(dx / 0.0029, dz / 0.0029)
-        rgb = _blend(rgb, np.array([0.04, 0.045, 0.075], dtype=np.float32), ff_float * _sstep(1.06, 0.88, d_pupil))
-        d_glint = np.hypot((x - (sx * 0.0245 + 0.0024)) / 0.0019, (dz - 0.0020) / 0.0019)
-        rgb = _blend(rgb, np.array([0.99, 0.99, 1.00], dtype=np.float32), ff_float * _sstep(1.08, 0.72, d_glint))
+        # Warm chestnut-amber iris + dark pupil + crisp anime highlight
+        d_iris = np.hypot(dx / 0.0066, (dz - 0.0002) / 0.0058)
+        rgb = _blend(rgb, np.array([0.38, 0.23, 0.11], dtype=np.float32), ff_float * _sstep(1.06, 0.88, d_iris))
+        d_pupil = np.hypot(dx / 0.0033, dz / 0.0033)
+        rgb = _blend(rgb, np.array([0.045, 0.04, 0.05], dtype=np.float32), ff_float * _sstep(1.06, 0.86, d_pupil))
+        d_glint = np.hypot((x - (sx * 0.0245 + 0.0026)) / 0.0021, (dz - 0.0024) / 0.0021)
+        rgb = _blend(rgb, np.array([0.99, 0.99, 1.00], dtype=np.float32), ff_float * _sstep(1.08, 0.70, d_glint))
 
-        # Expressive angled brow cleanly above eye (z ~ 1.630)
-        brow_z = 1.630 + 0.0022 * ((ax - 0.014) / 0.022)
-        a_brow = ff_float * _sstep(0.0120, 0.0148, x * sx) * _sstep(0.0365, 0.0335, x * sx) * _sstep(0.0024, 0.0012, np.abs(z - brow_z))
+        # Expressive dark charcoal brow cleanly arched above eye (z ~ 1.630)
+        brow_z = 1.631 + 0.0028 * ((ax - 0.014) / 0.022)
+        a_brow = ff_float * _sstep(0.0115, 0.0145, x * sx) * _sstep(0.0395, 0.0355, x * sx) * _sstep(0.0032, 0.0014, np.abs(z - brow_z))
         rgb = _blend(rgb, SRGB_HAIR, a_brow)
 
-    # Subtle clean anime nose underside shadow & determined mouth line (100% crisp at 10x density!)
-    a_nose_sh = is_face.astype(np.float32) * _sstep(-0.088, -0.095, y) * _sstep(0.0048, 0.0022, ax) * _sstep(1.594, 1.597, z) * _sstep(1.604, 1.600, z)
+    # Clean anime nose underside shadow & determined mouth line
+    a_nose_sh = is_face.astype(np.float32) * _sstep(-0.088, -0.096, y) * _sstep(0.0052, 0.0022, ax) * _sstep(1.594, 1.597, z) * _sstep(1.604, 1.600, z)
     rgb = _blend(rgb, np.array([0.74, 0.52, 0.41], dtype=np.float32), a_nose_sh)
-    a_mouth = ff_float * _sstep(0.0135, 0.0105, ax) * _sstep(0.0018, 0.0007, np.abs(z - 1.576))
-    rgb = _blend(rgb, np.array([0.48, 0.28, 0.22], dtype=np.float32), a_mouth)
+    a_mouth = ff_float * _sstep(0.0145, 0.0110, ax) * _sstep(0.0020, 0.0008, np.abs(z - 1.576))
+    rgb = _blend(rgb, np.array([0.46, 0.26, 0.20], dtype=np.float32), a_mouth)
 
-    rgb[~valid] = SRGB_JACKET * 0.85
+    # Clean outer UV margin without dark spots spilling into bangs/skin
+    is_skin_or_face = skin_layer_mask | is_face.astype(bool)
+    rgb[~valid] = SRGB_SKIN * 0.92
+    rgb[(~valid) & (~is_skin_or_face)] = SRGB_JACKET * 0.92
 
     out_rgba = np.ones((TEX_SIZE, TEX_SIZE, 4), dtype=np.float32)
     out_rgba[:, :, :3] = rgb

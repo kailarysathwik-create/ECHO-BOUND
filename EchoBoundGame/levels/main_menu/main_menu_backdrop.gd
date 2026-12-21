@@ -3,15 +3,20 @@ extends Node3D
 ## Live 3D sunset rooftop backdrop matching the ECHOBOUND key-art composition.
 
 const PARKOUR_MODEL_SCENE := preload("res://entities/player/parkour_moves.glb")
+const KAI_HERO_SCENE := preload("res://entities/player/kai_hero.glb")
+const KAI_ALBEDO_TEX := preload("res://entities/player/kai_albedo.png")
 const SCIFI_CRATE_SCENE := preload("res://assets/props/scifi_crate/SciFiCrate.tscn")
 const CEL_SHADER := preload("res://shaders/cel_shaded.gdshader")
 const ParkourVfxScript := preload("res://entities/player/parkour_vfx.gd")
 
 const TOON_SHADER: String = (
 	"shader_type spatial; render_mode specular_disabled;"
-	+ " void fragment(){ALBEDO=COLOR.rgb;}"
+	+ " uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;"
+	+ " uniform bool use_albedo_tex = false;"
+	+ " void fragment(){ALBEDO = use_albedo_tex ? texture(albedo_tex, UV).rgb : COLOR.rgb;"
+	+ " EMISSION=ALBEDO*0.14;}"
 	+ " void light(){float n=dot(NORMAL,LIGHT);"
-	+ " float b=n>0.52?1.0:(n>0.04?0.62:0.28);"
+	+ " float b=n>0.52?1.0:(n>0.04?0.66:0.30);"
 	+ " DIFFUSE_LIGHT+=LIGHT_COLOR*b*ATTENUATION/PI;}"
 )
 const OUTLINE_SHADER: String = (
@@ -217,9 +222,8 @@ func _build_rooftop_overlook() -> void:
 
 
 func _build_kai_hero() -> void:
-	if not PARKOUR_MODEL_SCENE:
-		return
-	var kai := PARKOUR_MODEL_SCENE.instantiate() as Node3D
+	var use_hero: bool = KAI_HERO_SCENE != null
+	var kai := (KAI_HERO_SCENE if use_hero else PARKOUR_MODEL_SCENE).instantiate() as Node3D
 	if not kai:
 		return
 	kai.name = "KaiHero"
@@ -228,19 +232,44 @@ func _build_kai_hero() -> void:
 	add_child(kai)
 
 	var toon := ParkourVfxScript.make_shader(TOON_SHADER)
+	if use_hero and KAI_ALBEDO_TEX:
+		toon.set_shader_parameter("albedo_tex", KAI_ALBEDO_TEX)
+		toon.set_shader_parameter("use_albedo_tex", true)
 	toon.next_pass = ParkourVfxScript.make_shader(OUTLINE_SHADER)
 	for mi in kai.find_children("*", "MeshInstance3D", true, false):
 		if mi is MeshInstance3D:
 			(mi as MeshInstance3D).material_override = toon
 
-	var anims := kai.find_children("*", "AnimationPlayer", true, false)
-	if not anims.is_empty():
-		var ap := anims[0] as AnimationPlayer
-		var clip := "idle_relaxed" if ap.has_animation("idle_relaxed") else "idle"
-		if ap.has_animation(clip):
-			ap.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-			ap.play(clip)
-			ap.speed_scale = 0.85
+	if use_hero:
+		var skel := kai.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var ap := AnimationPlayer.new()
+		kai.add_child(ap)
+		var spath := str(kai.get_path_to(skel))
+		var src := PARKOUR_MODEL_SCENE.instantiate()
+		var sap := src.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+		var lib := AnimationLibrary.new()
+		var clip := "idle_relaxed" if sap.has_animation("idle_relaxed") else "idle"
+		var dup := sap.get_animation(clip).duplicate(true) as Animation
+		for ti in dup.get_track_count():
+			var pstr := str(dup.track_get_path(ti))
+			var ci := pstr.find(":")
+			if ci != -1:
+				dup.track_set_path(ti, NodePath(spath + pstr.substr(ci)))
+		dup.loop_mode = Animation.LOOP_LINEAR
+		lib.add_animation(clip, dup)
+		ap.add_animation_library("", lib)
+		src.free()
+		ap.play(clip)
+		ap.speed_scale = 0.85
+	else:
+		var anims := kai.find_children("*", "AnimationPlayer", true, false)
+		if not anims.is_empty():
+			var ap := anims[0] as AnimationPlayer
+			var clip := "idle_relaxed" if ap.has_animation("idle_relaxed") else "idle"
+			if ap.has_animation(clip):
+				ap.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+				ap.play(clip)
+				ap.speed_scale = 0.85
 
 
 func _build_skyline_and_halo_spire() -> void:

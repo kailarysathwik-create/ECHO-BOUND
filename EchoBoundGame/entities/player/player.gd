@@ -7,6 +7,8 @@ extends CharacterBody3D
 enum S { GROUND, AIR, WALL, SLIDE, VAULT, ROLL, DASH, CLIMB, MANTLE, EMOTE, RECOVER }
 
 const PARKOUR_MODEL_SCENE := preload("res://entities/player/parkour_moves.glb")
+const KAI_HERO_SCENE := preload("res://entities/player/kai_hero.glb")
+const KAI_ALBEDO_TEX := preload("res://entities/player/kai_albedo.png")
 const COURIER_PACK_SCENE := preload("res://assets/characters/courier_pack.glb")
 const CelLib := preload("res://materials/cel_material_library.gd")
 const ParkourVfxScript := preload("res://entities/player/parkour_vfx.gd")
@@ -42,21 +44,26 @@ const BT_WINDOWS: Dictionary = {
 }
 const TOON: String = (
 	"shader_type spatial; render_mode specular_disabled;"
-	+ " void fragment(){ALBEDO=COLOR.rgb;"
+	+ " uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;"
+	+ " uniform bool use_albedo_tex = false;"
+	+ " void fragment(){ALBEDO = use_albedo_tex ? texture(albedo_tex, UV).rgb : COLOR.rgb;"
 	+ " float nv=clamp(dot(NORMAL,VIEW),0.0,0.999);"
-	+ " float rim=step(0.68,1.0-nv)*0.34;"
-	+ " EMISSION=vec3(0.18,0.90,1.0)*rim;}"
+	+ " float rim=step(0.76,1.0-nv)*0.16;"
+	+ " EMISSION=vec3(0.95,0.62,0.16)*rim*0.32 + ALBEDO*0.06;}"
 	+ " void light(){float n=dot(NORMAL,LIGHT);"
-	+ " float b1=step(0.04,n); float b2=step(0.64,n);"
+	+ " float b1=step(0.04,n); float b2=step(0.66,n);"
 	+ " vec2 g=fract(FRAGCOORD.xy/5.0)-vec2(0.5);"
 	+ " float dots=step(length(g),0.34)*(1.0-b1);"
 	+ " vec3 sh=mix(vec3(0.46,0.42,0.72),vec3(0.20,0.18,0.34),dots*0.85);"
-	+ " vec3 lit=mix(sh,mix(vec3(0.90,0.92,0.98),vec3(1.16),b2),b1);"
+	+ " vec3 lit=mix(sh,mix(vec3(0.92,0.93,0.97),vec3(1.03),b2),b1);"
 	+ " DIFFUSE_LIGHT+=LIGHT_COLOR*lit*ATTENUATION/PI;}"
 )
 const OUTLINE: String = (
 	"shader_type spatial; render_mode unshaded, cull_front;"
-	+ " void vertex(){VERTEX+=NORMAL*0.016;}"
+	+ " void vertex(){vec4 vp=MODELVIEW_MATRIX*vec4(VERTEX,1.0);"
+	+ " vec3 rn=(MODELVIEW_NORMAL_MATRIX*NORMAL).xyz;"
+	+ " float nl=length(rn); vec3 vn=(nl>0.0001)?(rn/nl):vec3(0.0,0.0,1.0);"
+	+ " vp.xyz+=vn*min(0.0020+length(vp.xyz)*0.0009,0.012); POSITION=PROJECTION_MATRIX*vp;}"
 	+ " void fragment(){ALBEDO=vec3(0.015,0.012,0.028);}"
 )
 const TRICK_CLIPS: PackedStringArray = ["antigrav_flip", "corkscrew", "corkscrew_left"]
@@ -126,6 +133,7 @@ var coyote_t: float = 0.0
 var jump_buf_t: float = 0.0
 var damage_flash: float = 0.0
 var is_reloading: bool = false
+var interior_camera_mode: bool = false
 var smooth: SkeletonModifier3D
 var _flow_extras: Node
 var _vehicle_hit_cd: float = 0.0
@@ -236,6 +244,11 @@ func respawn() -> void:
 func set_respawn_position(position: Vector3) -> void:
 	_spawn_position = position
 	respawn()
+
+
+func set_interior_mode(enabled: bool) -> void:
+	interior_camera_mode = enabled
+	_cam_cur_dist = 2.65 if enabled else 5.5
 
 
 func get_state_name() -> String:
@@ -957,10 +970,13 @@ func _trace_camera(from: Vector3, motion: Vector3) -> float:
 func _juice(delta: float) -> void:
 	var real_d: float = delta / maxf(Engine.time_scale, 0.05)
 	var bt_ease: float = bt_intensity * bt_intensity * (3.0 - 2.0 * bt_intensity)
-	var target := global_position + Vector3.UP * lerpf(1.3, 1.1, bt_ease)
+	var target_h: float = 1.36 if interior_camera_mode else 1.3
+	var target := global_position + Vector3.UP * lerpf(target_h, 1.1, bt_ease)
 	var cam_yaw: float = yaw + bt_ease * 2.15
-	var cam_dist: float = lerpf(5.5, 4.0, bt_ease)
-	var cam_h: float = lerpf(1.1, 0.72, bt_ease)
+	var base_dist: float = 2.65 if interior_camera_mode else 5.5
+	var base_h: float = 0.42 if interior_camera_mode else 1.1
+	var cam_dist: float = lerpf(base_dist, 4.0, bt_ease)
+	var cam_h: float = lerpf(base_h, 0.72, bt_ease)
 	var raw_off := Vector3(0.0, cam_h, cam_dist).rotated(Vector3.RIGHT, pitch).rotated(
 		Vector3.UP, cam_yaw
 	)
@@ -984,6 +1000,8 @@ func _juice(delta: float) -> void:
 	cam.look_at(target)
 	var gm := get_node_or_null("/root/GameManager")
 	var base_fov_val: float = float(gm.base_fov) if gm else 70.0
+	if interior_camera_mode:
+		base_fov_val = minf(base_fov_val, 68.0)
 	var kick: float = (
 		18.0 if state == S.DASH else (8.0 if velocity.length() > 7.4 else 0.0)
 	)
@@ -1318,16 +1336,46 @@ func _ensure_inputs() -> void:
 
 
 func _setup_character() -> void:
+	var use_hero: bool = KAI_HERO_SCENE != null
 	var anims := find_children("*", "AnimationPlayer", true, false)
-	if anims.is_empty():
-		var spawned := PARKOUR_MODEL_SCENE.instantiate() as Node3D
-		spawned.name = "parkour_moves"
-		add_child(spawned)
-		anims = find_children("*", "AnimationPlayer", true, false)
-	anim = anims[0] as AnimationPlayer
-	model = anim.get_parent() as Node3D
+	if use_hero:
+		for c: Node in get_children():
+			if c.name == "parkour_moves" or c.name == "kai_hero":
+				remove_child(c)
+				c.free()
+		var hero := KAI_HERO_SCENE.instantiate() as Node3D
+		hero.name = "kai_hero"
+		add_child(hero)
+		model = hero
+		skel = hero.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		skel.name = "Skeleton3D"
+		anim = AnimationPlayer.new()
+		anim.name = "AnimationPlayer"
+		skel.get_parent().add_child(anim)
+		anim.root_node = NodePath("..")
+		var src_pack := PARKOUR_MODEL_SCENE.instantiate()
+		var src_ap := src_pack.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+		var lib := AnimationLibrary.new()
+		for aname: String in src_ap.get_animation_list():
+			var dup := src_ap.get_animation(aname).duplicate(true) as Animation
+			for ti in dup.get_track_count():
+				var pstr := str(dup.track_get_path(ti))
+				var ci := pstr.find(":")
+				if ci != -1:
+					dup.track_set_path(ti, NodePath("Skeleton3D" + pstr.substr(ci)))
+			lib.add_animation(aname, dup)
+		anim.add_animation_library("", lib)
+		src_pack.free()
+	else:
+		if anims.is_empty():
+			var spawned := PARKOUR_MODEL_SCENE.instantiate() as Node3D
+			spawned.name = "parkour_moves"
+			add_child(spawned)
+			anims = find_children("*", "AnimationPlayer", true, false)
+		anim = anims[0] as AnimationPlayer
+		model = anim.get_parent() as Node3D
+		skel = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	model.rotation = Vector3(0.0, atan2(facing.x, facing.z), 0.0)
-	skel = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	smooth = InertialSmootherScript.new()
 	smooth.name = "Smoother"
 	skel.add_child(smooth)
@@ -1335,11 +1383,20 @@ func _setup_character() -> void:
 		if anim.has_animation(n):
 			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	var toon := ParkourVfxScript.make_shader(TOON)
+	if use_hero and KAI_ALBEDO_TEX:
+		toon.set_shader_parameter("albedo_tex", KAI_ALBEDO_TEX)
+		toon.set_shader_parameter("use_albedo_tex", true)
 	toon.next_pass = ParkourVfxScript.make_shader(OUTLINE)
+	var named_runner: bool = false
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		if mi is MeshInstance3D:
-			(mi as MeshInstance3D).material_override = toon
-	_attach_courier_pack()
+			var mesh_inst := mi as MeshInstance3D
+			mesh_inst.material_override = toon
+			if use_hero and not named_runner:
+				mesh_inst.name = "Runner"
+				named_runner = true
+	if not use_hero:
+		_attach_courier_pack()
 	_play("idle")
 
 

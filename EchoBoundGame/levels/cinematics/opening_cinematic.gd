@@ -3,14 +3,19 @@ extends Node3D
 ## Echo Signal Transmission, and seamless transition into VerticalSliceLevel gameplay.
 
 const PARKOUR_MODEL_SCENE := preload("res://entities/player/parkour_moves.glb")
+const KAI_HERO_SCENE := preload("res://entities/player/kai_hero.glb")
+const KAI_ALBEDO_TEX := preload("res://entities/player/kai_albedo.png")
 const ParkourVfxScript := preload("res://entities/player/parkour_vfx.gd")
 const VERTICAL_SLICE_SCENE := "res://levels/vertical_slice/VerticalSliceLevel.tscn"
 
 const TOON_SHADER: String = (
 	"shader_type spatial; render_mode specular_disabled;"
-	+ " void fragment(){ALBEDO=COLOR.rgb;}"
+	+ " uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;"
+	+ " uniform bool use_albedo_tex = false;"
+	+ " void fragment(){ALBEDO = use_albedo_tex ? texture(albedo_tex, UV).rgb : COLOR.rgb;"
+	+ " EMISSION=ALBEDO*0.14;}"
 	+ " void light(){float n=dot(NORMAL,LIGHT);"
-	+ " float b=n>0.55?1.0:(n>0.05?0.6:0.25);"
+	+ " float b=n>0.55?1.0:(n>0.05?0.64:0.28);"
 	+ " DIFFUSE_LIGHT+=LIGHT_COLOR*b*ATTENUATION/PI;}"
 )
 const OUTLINE_SHADER: String = (
@@ -112,9 +117,8 @@ func _process(delta: float) -> void:
 
 
 func _spawn_kai_actor() -> void:
-	if not PARKOUR_MODEL_SCENE:
-		return
-	_kai = PARKOUR_MODEL_SCENE.instantiate() as Node3D
+	var use_hero: bool = KAI_HERO_SCENE != null
+	_kai = (KAI_HERO_SCENE if use_hero else PARKOUR_MODEL_SCENE).instantiate() as Node3D
 	if not _kai:
 		return
 	_kai.name = "KaiCinematicActor"
@@ -123,18 +127,43 @@ func _spawn_kai_actor() -> void:
 	add_child(_kai)
 
 	var toon := ParkourVfxScript.make_shader(TOON_SHADER)
+	if use_hero and KAI_ALBEDO_TEX:
+		toon.set_shader_parameter("albedo_tex", KAI_ALBEDO_TEX)
+		toon.set_shader_parameter("use_albedo_tex", true)
 	toon.next_pass = ParkourVfxScript.make_shader(OUTLINE_SHADER)
 	for mi in _kai.find_children("*", "MeshInstance3D", true, false):
 		if mi is MeshInstance3D:
 			(mi as MeshInstance3D).material_override = toon
 
-	var anims := _kai.find_children("*", "AnimationPlayer", true, false)
-	if not anims.is_empty():
-		_kai_anim = anims[0] as AnimationPlayer
-		for n: String in ["idle", "idle_relaxed", "run", "emote_stretch", "emote_look"]:
-			if _kai_anim.has_animation(n):
-				_kai_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	if use_hero:
+		var skel := _kai.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		_kai_anim = AnimationPlayer.new()
+		_kai.add_child(_kai_anim)
+		var spath := str(_kai.get_path_to(skel))
+		var src := PARKOUR_MODEL_SCENE.instantiate()
+		var sap := src.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+		var lib := AnimationLibrary.new()
+		for aname: String in sap.get_animation_list():
+			var dup := sap.get_animation(aname).duplicate(true) as Animation
+			for ti in dup.get_track_count():
+				var pstr := str(dup.track_get_path(ti))
+				var ci := pstr.find(":")
+				if ci != -1:
+					dup.track_set_path(ti, NodePath(spath + pstr.substr(ci)))
+			if aname in ["idle", "idle_relaxed", "run", "emote_stretch", "emote_look"]:
+				dup.loop_mode = Animation.LOOP_LINEAR
+			lib.add_animation(aname, dup)
+		_kai_anim.add_animation_library("", lib)
+		src.free()
 		_play_clip("idle", 1.0)
+	else:
+		var anims := _kai.find_children("*", "AnimationPlayer", true, false)
+		if not anims.is_empty():
+			_kai_anim = anims[0] as AnimationPlayer
+			for n: String in ["idle", "idle_relaxed", "run", "emote_stretch", "emote_look"]:
+				if _kai_anim.has_animation(n):
+					_kai_anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+			_play_clip("idle", 1.0)
 
 
 func _setup_pulse_ring() -> void:

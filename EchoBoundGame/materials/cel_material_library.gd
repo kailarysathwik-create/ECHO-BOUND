@@ -12,9 +12,17 @@ static var _sculta_mat_cache: Dictionary = {}
 
 
 static func _get_cached_cel_mat(
-	tint: Color, use_vtx: bool, emit_col: Color, emit_energy: float
+	tint: Color,
+	use_vtx: bool,
+	emit_col: Color,
+	emit_energy: float,
+	spec_strength: float = 0.24,
+	albedo_tex: Texture2D = null,
 ) -> ShaderMaterial:
-	var key := "%s|%s|%s|%.2f" % [tint.to_html(), str(use_vtx), emit_col.to_html(), emit_energy]
+	var tex_key: String = albedo_tex.resource_path if albedo_tex else "none"
+	var key := "%s|%s|%s|%.2f|%.2f|%s" % [
+		tint.to_html(), str(use_vtx), emit_col.to_html(), emit_energy, spec_strength, tex_key
+	]
 	if _sculta_mat_cache.has(key):
 		return _sculta_mat_cache[key] as ShaderMaterial
 	var dup := MAT_PROP_OUTLINED.duplicate() as ShaderMaterial
@@ -22,6 +30,12 @@ static func _get_cached_cel_mat(
 	dup.set_shader_parameter("use_vertex_color", use_vtx)
 	dup.set_shader_parameter("emission_color", emit_col)
 	dup.set_shader_parameter("emission_energy", emit_energy)
+	dup.set_shader_parameter("specular_strength", spec_strength)
+	if albedo_tex:
+		dup.set_shader_parameter("albedo_texture", albedo_tex)
+		dup.set_shader_parameter("has_albedo_texture", true)
+	else:
+		dup.set_shader_parameter("has_albedo_texture", false)
 	_sculta_mat_cache[key] = dup
 	return dup
 
@@ -105,6 +119,11 @@ static func apply_sculta_cel(
 			var sname: String = surf_mat.resource_name if surf_mat else ""
 			var use_vtx: bool = std != null and std.vertex_color_use_as_albedo
 			var col: Color = std.albedo_color if std else Color.WHITE
+			var is_char_slot: bool = (
+				"Skin" in sname or "Jacket" in sname or "Coat" in sname
+				or "Pants" in sname or "Hair" in sname or "Shoes" in sname
+				or "Eye" in sname
+			)
 			var is_coat: bool = (
 				"Jacket" in sname or "Coat" in sname or "Body" in sname
 				or "Paint" in sname or "Hull" in sname or sname == "ScultaMat"
@@ -112,6 +131,8 @@ static func apply_sculta_cel(
 			)
 			if body_tint != Color.WHITE and is_coat:
 				col = body_tint
+			var alb_tex: Texture2D = std.albedo_texture if std else null
+			var spec: float = 0.0 if is_char_slot else 0.24
 			var slot_glows: bool = (
 				inst_glows
 				or sname.begins_with("M_Emissive")
@@ -126,6 +147,6 @@ static func apply_sculta_cel(
 				maxf(std.emission_energy_multiplier if std else 0.0, emissive_boost)
 				if slot_glows else 0.0
 			)
-			var cel := _get_cached_cel_mat(col, use_vtx, e_col, e_energy)
+			var cel := _get_cached_cel_mat(col, use_vtx, e_col, e_energy, spec, alb_tex)
 			inst.set_surface_override_material(s_idx, cel)
 		set_instance_look(inst, Color.WHITE, 0.0)

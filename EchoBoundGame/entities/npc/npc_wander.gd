@@ -55,7 +55,7 @@ func _physics_process(delta: float) -> void:
 func move_along(direction: Vector3, speed: float, delta: float) -> void:
 	_desired_horizontal_vel = direction * speed
 	if direction.length_squared() > 0.01:
-		var target_yaw: float = atan2(-direction.x, -direction.z)
+		var target_yaw: float = atan2(direction.x, direction.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, 1.0 - exp(-turn_speed * delta))
 
 
@@ -63,7 +63,7 @@ func look_toward(world_pos: Vector3, delta: float) -> void:
 	var dir: Vector3 = world_pos - global_position
 	dir.y = 0.0
 	if dir.length_squared() > 0.01:
-		var target_yaw: float = atan2(-dir.x, -dir.z)
+		var target_yaw: float = atan2(dir.x, dir.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, 1.0 - exp(-turn_speed * delta))
 
 
@@ -106,26 +106,7 @@ func _build_citizen_rig() -> void:
 
 	var p_idx: int = abs(int(home_position.x * 3.0 + home_position.z)) % OUTFIT_COLORS.size()
 	var jacket_col: Color = OUTFIT_COLORS[p_idx]
-
-	var base_cel := CelLib.character_vertex()
-	var jacket_mat := CelLib.prop_outlined().duplicate() as ShaderMaterial
-	if jacket_mat:
-		jacket_mat.set_shader_parameter("base_color", jacket_col)
-		jacket_mat.set_shader_parameter("use_vertex_color", false)
-
-	for mi in rig.find_children("*", "MeshInstance3D", true, false):
-		var inst := mi as MeshInstance3D
-		if not inst or not inst.mesh:
-			continue
-		for s_idx in inst.mesh.get_surface_count():
-			var surf := inst.mesh.surface_get_material(s_idx)
-			var sname: String = surf.resource_name if surf else ""
-			if sname == "Jacket" and jacket_mat:
-				inst.set_surface_override_material(s_idx, jacket_mat)
-			else:
-				inst.set_surface_override_material(s_idx, base_cel)
-				if sname == "Visor" and DisplayServer.get_name() != "headless":
-					CelLib.set_instance_look(inst, Color.WHITE, 1.8)
+	CelLib.apply_sculta_cel(rig, jacket_col, 0.0)
 
 	var anims := rig.find_children("*", "AnimationPlayer", true, false)
 	if not anims.is_empty():
@@ -137,7 +118,7 @@ func _build_citizen_rig() -> void:
 			_anim_player.play("idle")
 			_last_clip = "idle"
 
-	# Attach Sculta courier cyber-pack to alternate courier/runner citizens
+	# Attach Sculta courier cyber-pack cleanly on BACK (-Z) of alternate couriers
 	if p_idx % 2 == 0 and COURIER_PACK_SCENE and DisplayServer.get_name() != "headless":
 		var skels := rig.find_children("*", "Skeleton3D", true, false)
 		if not skels.is_empty():
@@ -150,7 +131,8 @@ func _build_citizen_rig() -> void:
 				skel.add_child(attach)
 				var pack := COURIER_PACK_SCENE.instantiate() as Node3D
 				if pack:
-					pack.position = Vector3(0.0, 0.14, 0.16)
-					pack.scale = Vector3.ONE * 0.78
+					pack.position = Vector3(0.0, 0.14, -0.17)
+					pack.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+					pack.scale = Vector3.ONE * 0.72
 					attach.add_child(pack)
-					CelLib.apply_sculta_cel(pack, Color.WHITE, 1.6)
+					CelLib.apply_sculta_cel(pack, Color.WHITE, 1.4)

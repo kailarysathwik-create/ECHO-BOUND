@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://kai_apartment_f"]
 
 [ext_resource type="Script" path="res://levels/apartment/kai_apartment.gd" id="1_apt"]
-[ext_resource type="PackedScene" uid="uid://ct8uij8uqm4j" path="res://entities/player/Player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://entities/player/Player.tscn" id="2_player"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_apt"]
 sky_top_color = Color(0.14, 0.2, 0.5, 1)
@@ -41,4 +41,4 @@ shadow_enabled = true
 [node name="LoftGeometry" type="Node3D" parent="."]
 
 [node name="Player" parent="." instance=ExtResource("2_player")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 5.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 0.05, 2)

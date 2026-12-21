@@ -340,7 +340,7 @@ func _process(delta: float) -> void:
 		)
 		var in_apt: bool = (
 			sc_path.ends_with("KaiApartment.tscn")
-			or get_tree().root.find_child("MiraChenNPC", true, false) != null
+			or get_tree().root.find_child("WindowGlassCollider", true, false) != null
 		)
 		if not cycle_nodes.is_empty() and cycle_nodes[0].has_method("get_clock_text"):
 			clock_label.text = "%s | T: TIME" % cycle_nodes[0].get_clock_text()

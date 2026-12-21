@@ -733,7 +733,7 @@ func _interactables() -> void:
 	}
 	add_child(ally)
 	var ally_rig := _person_node(0, "wave")
-	ally_rig.rotation.y = PI
+	ally_rig.rotation.y = 0.25
 	ally.add_child(ally_rig)
 
 
@@ -743,21 +743,23 @@ func _person_node(i: int, clip: String = "walk") -> Node3D:
 	npc.name = "CitizenNPC_%d" % i
 	var coat_hex: Array[String] = ["2f8f8a", "a23b6b", "d89d42", "5a4fb0", "3d85c6"]
 	var coat_col := Color(coat_hex[i % coat_hex.size()])
-	CelLib.apply_sculta_cel(npc, coat_col, 1.35)
+	CelLib.apply_sculta_cel(npc, coat_col, 0.0)
 	if i % 3 == 0:
 		var skel := npc.find_child("Skeleton3D", true, false) as Skeleton3D
 		var pack := COURIER_PACK_SCENE.instantiate() as Node3D
-		CelLib.apply_sculta_cel(pack, coat_col.lightened(0.25), 1.6)
+		CelLib.apply_sculta_cel(pack, coat_col.lightened(0.25), 1.4)
 		if skel and skel.find_bone("Chest") >= 0:
 			var att := BoneAttachment3D.new()
 			att.bone_name = "Chest"
 			skel.add_child(att)
-			pack.position = Vector3(0.0, 0.14, 0.08)
-			pack.scale = Vector3.ONE * 0.78
+			pack.position = Vector3(0.0, 0.14, -0.17)
+			pack.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+			pack.scale = Vector3.ONE * 0.72
 			att.add_child(pack)
 		else:
-			pack.position = Vector3(0.0, 1.15, -0.18)
-			pack.scale = Vector3.ONE * 0.78
+			pack.position = Vector3(0.0, 1.15, -0.17)
+			pack.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+			pack.scale = Vector3.ONE * 0.72
 			npc.add_child(pack)
 	var ap := npc.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if ap:
