@@ -295,7 +295,7 @@ layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
 theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
-text = "VERTICAL SLICE CITY — HELIOS FREE ROAM"
+text = "HELIOS CITY — FREE ROAM"
 
 [node name="BtnOpeningCinematic" type="Button" parent="LoadGamePanel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 46)
@@ -303,7 +303,7 @@ layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
 theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
-text = "PHASE D — OPENING CINEMATIC (STORY INTRO)"
+text = "ACT I — DAYBREAK OVER HELIOS"
 
 [node name="BtnPhaseEFacility" type="Button" parent="LoadGamePanel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 46)
@@ -311,7 +311,7 @@ layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
 theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
-text = "PHASE E — SECTOR-07 INCIDENT & RESEARCH LAB"
+text = "ACT II — SECTOR-07 INCIDENT"
 
 [node name="BtnPhaseFApartment" type="Button" parent="LoadGamePanel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 46)
@@ -319,7 +319,7 @@ layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
 theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
-text = "PHASE F — KAI'S LOFT APARTMENT & DIALOGUE"
+text = "KAI'S LOFT — RESIDENTIAL HEIGHTS"
 
 [node name="BtnMovementCourse" type="Button" parent="LoadGamePanel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 46)
@@ -327,7 +327,7 @@ layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
 theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
-text = "MOVEMENT TEST COURSE — PARKOUR GYM"
+text = "TRAINING ROOFTOP — PARKOUR PRACTICE"
 
 [node name="BtnLoadBack" type="Button" parent="LoadGamePanel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 42)

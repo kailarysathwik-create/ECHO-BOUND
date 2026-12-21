@@ -263,27 +263,29 @@ func _update_grapple_rope() -> void:
 	_grapple_rope.global_transform = Transform3D(basis, start + rope * 0.5)
 
 
-func after_step(wish: Vector3, traversal_locked: bool) -> void:
+func get_desired_loco_clip(flat: Vector3, wish: Vector3) -> String:
+	if _bar_swinging or not _loaded or not is_instance_valid(_player):
+		return ""
+	if _crouching:
+		var speed: float = flat.length()
+		return "crouch_idle" if speed < 1.0 else "crouch_walk"
+	if _is_on_beam():
+		return "balance_walk"
+	if _flow_sprinting and wish.length() > 0.1:
+		return "sprint"
+	return ""
+
+
+func after_step(_wish: Vector3, traversal_locked: bool) -> void:
 	if traversal_locked or _bar_swinging or not _loaded or not is_instance_valid(_player):
 		return
 	if int(_player.get("state")) != 0 or float(_player.get("timer")) > 0.0:
 		return
-
-	var clip: String = ""
-	if _crouching:
-		var speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
-		clip = "crouch_idle" if speed < 1.0 else "crouch_walk"
-	elif _is_on_beam():
-		clip = "balance_walk"
-	elif _flow_sprinting and wish.length() > 0.1:
-		clip = "sprint"
-	if clip.is_empty():
-		return
-
-	_player.call("_play", clip)
-	var flat_speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
-	var run_speed: float = maxf(float(_player.get("run_speed")), 0.1)
-	_player.anim.speed_scale = clampf(flat_speed / run_speed, 0.55, 1.15)
+	var cur: String = str(_player.get("current"))
+	if cur in ["sprint", "crouch_walk", "balance_walk"]:
+		var flat_speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
+		var run_speed: float = maxf(float(_player.get("run_speed")), 0.1)
+		_player.anim.speed_scale = clampf(flat_speed / run_speed, 0.55, 1.18)
 
 
 func select_jump_clip(flat: Vector3, wish: Vector3, right: Vector3) -> String:

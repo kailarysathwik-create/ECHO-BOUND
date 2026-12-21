@@ -232,7 +232,7 @@ func _process(delta: float) -> void:
 		if _active_idx >= 0:
 			hud.show_interact_prompt(str(_stations[_active_idx]["prompt"]))
 		elif _near_loft_door:
-			hud.show_interact_prompt("[G / X] Enter Kai's Loft Interior (Phase F)")
+			hud.show_interact_prompt("[G / X] Enter Kai's Loft Interior")
 		elif hud.has_method("hide_interact_prompt"):
 			hud.hide_interact_prompt()
 
@@ -265,13 +265,13 @@ func _trigger_station(sid: String) -> void:
 			if hud:
 				var log_num: int = ((_intel_idx - 1) % INTEL_LOGS.size()) + 1
 				hud.show_lore_card(
-					"HACKER TERMINAL // LOG %d/%d" % [log_num, INTEL_LOGS.size()], msg
+					"WORKSTATION LOG %d / %d" % [log_num, INTEL_LOGS.size()], msg
 				)
 		"corkboard":
 			var note: String = CORKBOARD_NOTES[_clue_idx % CORKBOARD_NOTES.size()]
 			_clue_idx += 1
 			if hud:
-				hud.show_lore_card("CASE CORKBOARD // MYSTERY ARCHIVE", note)
+				hud.show_lore_card("CASE BOARD — CITY NOTES", note)
 		"bunk":
 			var cycles := get_tree().get_nodes_in_group(&"day_night_cycle")
 			if not cycles.is_empty() and cycles[0].has_method("advance_hours"):

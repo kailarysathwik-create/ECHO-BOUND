@@ -19,6 +19,7 @@ const LOOPS: PackedStringArray = [
 	"wall_climb", "antigrav_float", "run_back", "strafe_left", "strafe_right",
 	"sprint", "crouch_walk", "crouch_idle", "balance_walk", "ledge_hang",
 	"ledge_shimmy_right", "ledge_shimmy_left", "bar_swing", "wall_slide",
+	"fall", "lie_dazed",
 ]
 const LAND_AT: Dictionary = {
 	"jump": 0.84, "jump_left": 0.84, "antigrav_flip": 0.96, "corkscrew": 1.0,
@@ -570,16 +571,24 @@ func _step_ground(
 		_register_combo("POWER SLIDE")
 	elif emote_idx >= 0 and flat.length() < 1.2:
 		_start_emote(emote_idx)
-	elif timer <= 0.0 and (wish.length() > 0.1 or current in LOOPS or not anim.is_playing()):
-		if wish.length() > 0.1 or flat.length() >= 1.0:
-			_idle_still_t = 0.0
-			_loco(flat)
-		else:
-			_idle_still_t += delta
-			if _idle_still_t > 3.5:
-				_play("idle_relaxed")
+	elif timer <= 0.0:
+		var flow_clip: String = (
+			str(_flow_extras.call("get_desired_loco_clip", flat, wish)) if _flow_extras else ""
+		)
+		if not flow_clip.is_empty():
+			if wish.length() > 0.1 or flat.length() >= 1.0:
+				_idle_still_t = 0.0
+			_loco(flat, flow_clip)
+		elif wish.length() > 0.1 or current in LOOPS or not anim.is_playing():
+			if wish.length() > 0.1 or flat.length() >= 1.0:
+				_idle_still_t = 0.0
+				_loco(flat, "")
 			else:
-				_play("idle")
+				_idle_still_t += delta
+				if _idle_still_t > 3.5:
+					_play("idle_relaxed")
+				else:
+					_play("idle")
 
 
 func _step_air(
@@ -1093,20 +1102,21 @@ func _play(n: String, from: float = 0.0) -> void:
 			var loop_phase: float = fposmod(anim.current_animation_position, old_length) / old_length
 			at = loop_phase * new_length
 	if smooth:
-		smooth.kick(0.25 if n in LOOPS else 0.16)
+		smooth.kick(0.20 if n in LOOPS else 0.14)
 	current = n
 	_prev_clip_t = at
 	anim.speed_scale = 1.0
 	anim.play(n, blend_time)
-	anim.seek(at, true)
+	if at > 0.001:
+		anim.seek(at, true)
 
 
-func _loco(flat: Vector3) -> void:
-	if flat.length() < 1.0:
+func _loco(flat: Vector3, flow_override: String = "") -> void:
+	if flat.length() < 1.0 and flow_override.is_empty():
 		_play("idle")
 		return
-	var n: String = "run"
-	if strafing:
+	var n: String = flow_override if not flow_override.is_empty() else "run"
+	if strafing and flat.length() >= 1.0:
 		var f := flat.normalized()
 		var fwd: float = f.dot(facing)
 		if fwd < -0.6:
@@ -1114,7 +1124,10 @@ func _loco(flat: Vector3) -> void:
 		elif fwd < 0.6:
 			n = "strafe_right" if f.dot(facing.cross(Vector3.UP)) > 0.0 else "strafe_left"
 	_play(n)
-	anim.speed_scale = clampf(flat.length() / maxf(run_speed, 0.1), 0.55, 1.15)
+	if n == "crouch_idle" or n == "idle" or n == "idle_relaxed":
+		anim.speed_scale = 1.0
+	else:
+		anim.speed_scale = clampf(flat.length() / maxf(run_speed, 0.1), 0.55, 1.18)
 
 
 func _height(h: float) -> void:

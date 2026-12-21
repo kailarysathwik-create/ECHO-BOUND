@@ -726,8 +726,8 @@ func _interactables() -> void:
 		"gate": {
 			"speaker": "Jin [Skyline Scout]",
 			"color": Color(0.24, 0.92, 1.0),
-			"text": "Check the glowing magenta Sector-07 gate right on Central Plaza at (12.5, 8.5), "
-			+ "or head back inside Kai's Loft on Spawn Roof!",
+			"text": "Head across Central Plaza to the glowing Sector-07 transit gate, "
+			+ "or head up to Kai's Loft on the rooftop!",
 			"next": "",
 		},
 	}
@@ -989,20 +989,22 @@ func _ready() -> void:
 	flash.color = Color(0, 0, 0, 0)
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(flash)
-	hud_top.position = Vector2(24, 118)
+	hud_top.position = Vector2(20, 120)
 	hud_top.add_theme_font_override("font", CITY_DISPLAY_FONT)
 	hud_top.add_theme_font_size_override("font_size", 15)
+	hud_top.add_theme_constant_override("outline_size", 5)
+	hud_top.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08, 1.0))
 	layer.add_child(hud_top)
 	hud_msg.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	hud_msg.position = Vector2(-340, -90)
-	hud_msg.size = Vector2(680, 60)
+	hud_msg.position = Vector2(-340, -148)
+	hud_msg.size = Vector2(680, 56)
 	hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud_msg.add_theme_font_override("font", CITY_DISPLAY_FONT)
 	hud_msg.add_theme_font_size_override("font_size", 20)
 	hud_msg.add_theme_constant_override("outline_size", 8)
 	hud_msg.add_theme_color_override("font_outline_color", Color.BLACK)
 	layer.add_child(hud_msg)
-	say("CENTRAL CORE // Blue hour delivery run. G interacts; middle mouse grapples.", 7.0)
+	say("Central Plaza — Blue hour delivery run. Press G to interact or Middle Mouse to grapple.", 7.0)
 	var delivery := DeliveryScript.new()
 	delivery.name = "CentralCoreDelivery"
 	add_child(delivery)

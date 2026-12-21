@@ -247,13 +247,13 @@ func _show_extras_tab(tab_name: String) -> void:
 				+ "• Air Dash / Lateral Dash: F  (X / Square)\n"
 				+ "• Interact in Kai's Den: G  (X / Square)\n"
 				+ "• Side Flip / Wall Leap: Q / E  (LB / RB or L1 / R1)\n"
-				+ "• Focus Slow-Motion Front Cam: V  (LT / L2)\n"
+				+ "• Focus Slow-Motion: V  (LT / L2)\n"
 				+ "• Flow Sprint / Crouch: Z / X; Flow tricks trigger automatically from traversal.\n"
 				+ "• Fast and diagonal jumps, wall rebounds, and roll recoveries choose Flow moves.\n"
 				+ "• Jump under an existing handhold to swing; Space releases. Vehicle hits stop cars.\n"
 				+ "• Climb ledges: W / Space Pull-Up, A/D Shimmy; idle hangs. Beams use Balance Walk.\n"
 				+ "• Wall movement: move to Wall Run; release movement for Wall Slide.\n"
-				+ "• Sprint start, skid stop, and 180 turns play automatically on transitions.\n"
+				+ "• Start, skid stops, and quick 180 turns blend automatically as you move.\n"
 				+ "• Emotes: 1 - 5  |  Time Skip +2.5h: T  |  Controls Sheet: H"
 			)
 		"lore":
@@ -269,11 +269,10 @@ func _show_extras_tab(tab_name: String) -> void:
 			)
 		"credits":
 			extras_body.text = (
-				"ECHOBOUND — VERTICAL SLICE (v0.4.0)\n\n"
-				+ "• Stylized Direction: Ultimate Spider-Man Comic Cel + Halftone + Ink Outlines\n"
-				+ "• Procedural Audio Engine: Pooled SFX, Grapple Thwip, Echo Sonar & Wind Bed\n"
-				+ "• Phases Complete: A (Cel), B (Helios), C (Rooftops), D (Opening), "
-				+ "E (Sector-07 Lab), F (Kai's Loft & Dialogue), G (Audio, Lighting & QA)"
+				"ECHOBOUND — HELIOS CHRONICLE\n\n"
+				+ "• Visual Style: Comic Cel-Shading, Halftone Shadows & Ink Outlines\n"
+				+ "• Audio Design: Procedural Footsteps, Grapple, Echo Pulse & Wind\n"
+				+ "• Playable Areas: Opening Dawn, Helios Rooftops, Sector-07 Lab & Kai's Loft"
 			)
 
 

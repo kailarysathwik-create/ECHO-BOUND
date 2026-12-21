@@ -107,7 +107,7 @@ func _build_floor_and_borders() -> void:
 		Color(0.18, 0.90, 1.0)
 	)
 	_add_label(
-		"EMOTE STAGE (KEYS 1-5 | WAIT 3.5s FOR RELAXED IDLE)",
+		"EXPRESSIONS (KEYS 1-5 | STAND STILL FOR RELAXED IDLE)",
 		Vector3(7.5, 2.2, 4.0),
 		Color(0.45, 0.95, 0.88)
 	)

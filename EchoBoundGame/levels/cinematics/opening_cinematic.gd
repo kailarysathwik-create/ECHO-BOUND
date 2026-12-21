@@ -211,7 +211,7 @@ func _update_beats_and_subtitles() -> void:
 		title_label.modulate.a = t_alpha
 		if _beat_index != 0:
 			_beat_index = 0
-			speaker_label.text = "COURIER DISPATCH // HELIOS GRID"
+			speaker_label.text = "COURIER DISPATCH — HELIOS GRID"
 			if bus:
 				bus.show_subtitle.emit(
 					"06:25 Dawn. Anomalous pulses rising from the Halo Spire. Elevators locked down.",
@@ -231,7 +231,7 @@ func _update_beats_and_subtitles() -> void:
 		title_label.modulate.a = 0.0
 		if _beat_index != 2:
 			_beat_index = 2
-			speaker_label.text = "ECHO SIGNAL // UNKNOWN"
+			speaker_label.text = "UNKNOWN ECHO SIGNAL"
 			if bus:
 				bus.show_subtitle.emit(
 					"...Kai. Stay above the street patrols. Trace the Skyline Beacons east.",

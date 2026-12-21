@@ -1,13 +1,13 @@
 """Binds the sculpted KaiBody mesh cleanly to parkour_moves.glb's 20-bone T-pose armature.
 
-Poses KaiBody from its original A-pose into exact alignment with parkour_moves.glb's 20 joints,
-consolidates 41 Mixamo weights down to the 20 parkour/Flow bone names, and exports
-EchoBoundGame/entities/player/kai_hero.glb so all 39+33 animations play cleanly without distortion.
+Poses KaiBody from A-pose to T-pose, aligns anatomical shoulder, elbow, wrist,
+hip, knee, and ankle joints coaxially with parkour_moves.glb bone pivots, locks
+hip satchel weights rigidly to Hips/Spine, feathers joint transition bands to
+eliminate candy-wrapper elbow/shoulder pinches, and exports kai_hero.glb.
 """
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 import bpy
@@ -22,7 +22,6 @@ PREVIEW_DIR = Path(
     r"\2bdd3b49-6e40-4f90-ab6c-d04d077d61ca\scratch"
 )
 
-# Map KaiArmature Mixamo-like 41 vertex groups -> parkour_moves.glb 20 target bones
 GROUP_MERGE_MAP: dict[str, str] = {
     "Hips": "Hips",
     "Spine": "Spine",
@@ -49,8 +48,17 @@ GROUP_MERGE_MAP: dict[str, str] = {
 }
 
 
-def _merge_vertex_groups(mesh_obj: bpy.types.Object) -> None:
-    """Fold Mixamo-style vertex groups cleanly into the 20 parkour_moves bone names."""
+def _sstep(e0: float, e1: float, x: float) -> float:
+    if abs(e1 - e0) < 1e-6:
+        return 1.0 if x >= e1 else 0.0
+    t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _merge_and_feather_weights(
+    mesh_obj: bpy.types.Object, pm_heads: dict[str, Vector]
+) -> None:
+    """Fold 41 Mixamo vertex groups -> 20 bones, lock satchel, and feather joint creases."""
     accum: dict[int, dict[str, float]] = {}
     for v in mesh_obj.data.vertices:
         row: dict[str, float] = {}
@@ -77,6 +85,58 @@ def _merge_vertex_groups(mesh_obj: bpy.types.Object) -> None:
                 row[k] /= tot
         accum[v.index] = row
 
+    l_sh_x = pm_heads["LeftUpperArm"].x
+    l_el_x = pm_heads["LeftLowerArm"].x
+    l_wr_x = pm_heads["LeftHand"].x
+    l_knee_z = pm_heads["LeftLowerLeg"].z
+    l_hip_z = pm_heads["LeftUpperLeg"].z
+
+    for v in mesh_obj.data.vertices:
+        co = v.co
+        ax = abs(co.x)
+        row = accum[v.index]
+
+        # 1. Rigidly lock hip courier satchel & lower pouch to Hips+Spine (zero thigh pull!)
+        is_side_bag = co.x < -0.180 and 0.76 <= co.z <= 1.12 and co.y > -0.14
+        is_back_bag = co.x < -0.142 and co.y > 0.032 and 0.78 <= co.z <= 1.10
+        if is_side_bag or is_back_bag:
+            accum[v.index] = {"Hips": 0.65, "Spine": 0.35}
+            continue
+
+        # 2. Feather arm joints smoothly across coaxial shoulder & elbow pivots
+        if co.z > 1.24 and ax > l_sh_x - 0.06:
+            side = "Left" if co.x >= 0.0 else "Right"
+            sh_b = f"{side}Shoulder"
+            ua_b = f"{side}UpperArm"
+            la_b = f"{side}LowerArm"
+            hd_b = f"{side}Hand"
+            if l_sh_x - 0.05 <= ax <= l_sh_x + 0.08:
+                # Shoulder deltoid blend: keep sleeve smooth across armpit & raise
+                w_ua = _sstep(l_sh_x - 0.05, l_sh_x + 0.075, ax)
+                w_rem = max(0.0, 1.0 - w_ua)
+                accum[v.index] = {
+                    ua_b: w_ua,
+                    sh_b: w_rem * 0.62,
+                    "Chest": w_rem * 0.38,
+                }
+            elif l_sh_x + 0.08 < ax < l_wr_x - 0.04:
+                # Smooth 13cm elbow sleeve gradient (stops candy-wrapper forearm pinch)
+                w_la = _sstep(l_el_x - 0.065, l_el_x + 0.065, ax)
+                accum[v.index] = {ua_b: 1.0 - w_la, la_b: w_la}
+            elif ax >= l_wr_x - 0.04:
+                w_hd = _sstep(l_wr_x - 0.035, l_wr_x + 0.035, ax)
+                accum[v.index] = {la_b: 1.0 - w_hd, hd_b: w_hd}
+            continue
+
+        # 3. Feather knee joints cleanly across +/-5.5cm
+        if 0.25 <= co.z <= l_hip_z - 0.06 and ax < 0.26:
+            side = "Left" if co.x >= 0.0 else "Right"
+            ul_b = f"{side}UpperLeg"
+            ll_b = f"{side}LowerLeg"
+            if l_knee_z - 0.055 <= co.z <= l_knee_z + 0.055:
+                w_up = _sstep(l_knee_z - 0.055, l_knee_z + 0.055, co.z)
+                accum[v.index] = {ul_b: w_up, ll_b: 1.0 - w_up}
+
     mesh_obj.vertex_groups.clear()
     target_names = [
         "Root", "Hips", "Spine", "Chest", "Neck", "Head",
@@ -87,9 +147,13 @@ def _merge_vertex_groups(mesh_obj: bpy.types.Object) -> None:
     ]
     vg_lookup = {name: mesh_obj.vertex_groups.new(name=name) for name in target_names}
     for v_idx, weights in accum.items():
+        tot = sum(weights.values())
+        if tot <= 1e-5:
+            continue
         for bname, w in weights.items():
-            if bname in vg_lookup and w > 0.001:
-                vg_lookup[bname].add([v_idx], w, "REPLACE")
+            nw = w / tot
+            if bname in vg_lookup and nw > 0.001:
+                vg_lookup[bname].add([v_idx], nw, "REPLACE")
 
 
 def _aim_bone_in_pose(
@@ -97,7 +161,6 @@ def _aim_bone_in_pose(
     pbone_name: str,
     target_dir_world: Vector,
 ) -> None:
-    """Rotate pose bone so its current axis aligns smoothly to target_dir_world."""
     pb = arm_obj.pose.bones.get(pbone_name)
     if not pb:
         return
@@ -107,19 +170,100 @@ def _aim_bone_in_pose(
     if cur_vec.length < 1e-5 or tgt.length < 1e-5:
         return
     rot_world = cur_vec.rotation_difference(tgt)
-    # Apply delta in world space via pose bone matrix
     m_world = arm_obj.matrix_world @ pb.matrix
-    loc, rot, scale = m_world.decompose()
+    loc, rot, _scale = m_world.decompose()
     rot_mat = (rot_world @ rot).to_matrix().to_4x4()
     rot_mat.translation = loc
     pb.matrix = arm_obj.matrix_world.inverted() @ rot_mat
     bpy.context.view_layer.update()
 
 
+def _align_kai_joints_to_skeleton(
+    mesh_obj: bpy.types.Object,
+    k_joints: dict[str, Vector],
+    pm_heads: dict[str, Vector],
+) -> None:
+    """Piecewise-align Kai's posed arm & leg joints cleanly to parkour_moves pivots."""
+    k_sh_x = 0.5 * (abs(k_joints["LeftArm"].x) + abs(k_joints["RightArm"].x))
+    k_el_x = 0.5 * (abs(k_joints["LeftForeArm"].x) + abs(k_joints["RightForeArm"].x))
+    k_wr_x = 0.5 * (abs(k_joints["LeftHand"].x) + abs(k_joints["RightHand"].x))
+    k_sh_z = 0.5 * (k_joints["LeftArm"].z + k_joints["RightArm"].z)
+    k_el_z = 0.5 * (k_joints["LeftForeArm"].z + k_joints["RightForeArm"].z)
+    k_wr_z = 0.5 * (k_joints["LeftHand"].z + k_joints["RightHand"].z)
+    k_sh_y = 0.5 * (k_joints["LeftArm"].y + k_joints["RightArm"].y)
+
+    t_sh_x = pm_heads["LeftUpperArm"].x
+    t_el_x = pm_heads["LeftLowerArm"].x
+    t_wr_x = pm_heads["LeftHand"].x
+    t_arm_z = pm_heads["LeftUpperArm"].z
+
+    k_hip_z = 0.5 * (k_joints["LeftUpLeg"].z + k_joints["RightUpLeg"].z)
+    k_knee_z = 0.5 * (k_joints["LeftLeg"].z + k_joints["RightLeg"].z)
+    t_hip_z = pm_heads["LeftUpperLeg"].z
+    t_knee_z = pm_heads["LeftLowerLeg"].z
+
+    min_z = min(v.co.z for v in mesh_obj.data.vertices)
+    ys = [v.co.y for v in mesh_obj.data.vertices]
+    center_y = 0.5 * (min(ys) + max(ys))
+
+    k_hip_local = max(0.2, k_hip_z - min_z)
+    k_knee_local = max(0.1, k_knee_z - min_z)
+
+    for v in mesh_obj.data.vertices:
+        x = v.co.x
+        y = v.co.y - center_y
+        z = v.co.z - min_z
+
+        # Lift overhanging front bangs slightly above brow ridge
+        if 1.595 < z < 1.665 and y < -0.095 and abs(x) < 0.068:
+            tip_w = max(0.0, 1.0 - abs(x) / 0.068)
+            z += 0.018 * tip_w
+            y -= 0.004 * tip_w
+
+        # Piece-wise vertical fit: sole(0) -> knee(0.51) -> hip(0.95) -> shoulder(1.47); head stays 1:1
+        k_sh_local = k_sh_z - min_z
+        if z <= k_knee_local:
+            z = (z / k_knee_local) * t_knee_z
+        elif z <= k_hip_local:
+            u = (z - k_knee_local) / max(0.05, k_hip_local - k_knee_local)
+            z = t_knee_z + u * (t_hip_z - t_knee_z)
+        elif z <= k_sh_local:
+            u = (z - k_hip_local) / max(0.1, k_sh_local - k_hip_local)
+            z = t_hip_z + u * (t_arm_z - t_hip_z)
+        else:
+            z = t_arm_z + (z - k_sh_local)
+
+        # Coaxial arm alignment along X and shoulder/elbow/wrist Y/Z axis
+        ax = abs(x)
+        if v.co.z > 1.24 and ax > k_sh_x * 0.78:
+            sgn = 1.0 if x >= 0.0 else -1.0
+            blend_arm = _sstep(k_sh_x * 0.78, k_sh_x, ax)
+            if ax <= k_sh_x:
+                nx = ax * (t_sh_x / max(0.05, k_sh_x))
+                arm_cz = k_sh_z - min_z
+            elif ax <= k_el_x:
+                u = (ax - k_sh_x) / max(0.05, k_el_x - k_sh_x)
+                nx = t_sh_x + u * (t_el_x - t_sh_x)
+                arm_cz = (k_sh_z - min_z) + u * (k_el_z - k_sh_z)
+            elif ax <= k_wr_x:
+                u = (ax - k_el_x) / max(0.05, k_wr_x - k_el_x)
+                nx = t_el_x + u * (t_wr_x - t_el_x)
+                arm_cz = (k_el_z - min_z) + u * (k_wr_z - k_el_z)
+            else:
+                nx = t_wr_x + (ax - k_wr_x) * 1.02
+                arm_cz = k_wr_z - min_z
+            x = sgn * (ax * (1.0 - blend_arm) + nx * blend_arm)
+            z_off = (v.co.z - min_z) - arm_cz
+            z = z * (1.0 - blend_arm) + (t_arm_z + z_off) * blend_arm
+            y -= (k_sh_y - center_y) * 0.75 * blend_arm
+
+        v.co = Vector((x, y, z))
+    mesh_obj.data.update()
+
+
 def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
-    # 1. Import parkour_moves.glb cleanly to get its EXACT 20-bone Rest Skeleton (stripped of animations & blocky mesh)
     bpy.ops.import_scene.gltf(filepath=str(PARKOUR_GLB))
     pm_arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     pm_arm.name = "Armature"
@@ -136,16 +280,11 @@ def main() -> None:
     for child in list(pm_arm.children):
         if child.type == "MESH":
             bpy.data.objects.remove(child, do_unlink=True)
-
-    # Ensure unscaled clean transform matching target height ~1.78m (parkour_moves feet at 0.0, top ~1.88 -> 0.96 scale on armature?
-    # Wait: scale Skeleton object or keep scale 1.0 so Godot local position keyframes stay exact!)
     pm_arm.scale = Vector((1.0, 1.0, 1.0))
     bpy.context.view_layer.update()
-    # Read target bone world positions from parkour_moves.glb's 20-bone armature
     pm_heads = {b.name: (pm_arm.matrix_world @ b.head_local).copy() for b in pm_arm.data.bones}
 
-    # Append KaiArmature + KaiBody from kai_refined.blend
-    with bpy.data.libraries.load(str(KAI_REF_BLEND), link=False) as (data_from, data_to):
+    with bpy.data.libraries.load(str(KAI_REF_BLEND), link=False) as (_df, data_to):
         data_to.objects = ["KaiArmature", "KaiBody"]
     k_arm = bpy.data.objects["KaiArmature"]
     k_mesh = bpy.data.objects["KaiBody"]
@@ -160,7 +299,6 @@ def main() -> None:
         pb.scale = Vector((1.0, 1.0, 1.0))
     bpy.context.view_layer.update()
 
-    # 3. Pose KaiArmature from A-pose into exact T-pose matching parkour_moves.glb limbs
     bpy.context.view_layer.objects.active = k_arm
     bpy.ops.object.mode_set(mode="POSE")
     for p_name, tgt_vec in [
@@ -176,46 +314,28 @@ def main() -> None:
         ("RightLeg", Vector((0.0, 0.0, -1.0))),
     ]:
         _aim_bone_in_pose(k_arm, p_name, tgt_vec)
+    k_joints = {
+        pb.name.replace("mixamorig:", ""): (k_arm.matrix_world @ pb.head).copy()
+        for pb in k_arm.pose.bones
+    }
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    # Bake posed T-pose geometry into KaiBody mesh
     bpy.context.view_layer.objects.active = k_mesh
     bpy.ops.object.select_all(action="DESELECT")
     k_mesh.select_set(True)
     arm_mod = next((m for m in k_mesh.modifiers if m.type == "ARMATURE"), None)
     if arm_mod:
         bpy.ops.object.modifier_apply(modifier=arm_mod.name)
-
-    # Remove old parent & scale KaiBody slightly cleanly to align shoulder/hip landmarks with parkour_moves bones
     bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    # Center X/Y cleanly over origin (overall mesh Z-forward/back centered near Y=0 & foot contact Z >= 0)
-    k_zs = [v.co.z for v in k_mesh.data.vertices]
-    k_ys = [v.co.y for v in k_mesh.data.vertices]
-    min_z = min(k_zs)
-    center_y = 0.5 * (min(k_ys) + max(k_ys))
-    scale_fit = 1.02
-    for v in k_mesh.data.vertices:
-        v.co.y -= center_y
-        v.co.z -= min_z
-        # Lift overhanging front bangs slightly above brow ridge so amber eyes read cleanly
-        if 1.595 < v.co.z < 1.665 and v.co.y < -0.095 and abs(v.co.x) < 0.068:
-            tip_w = max(0.0, 1.0 - abs(v.co.x) / 0.068)
-            v.co.z += 0.018 * tip_w
-            v.co.y -= 0.004 * tip_w
-        v.co.x *= scale_fit
-        v.co.y *= scale_fit
-        v.co.z *= scale_fit
-    k_mesh.data.update()
+    _align_kai_joints_to_skeleton(k_mesh, k_joints, pm_heads)
+    _merge_and_feather_weights(k_mesh, pm_heads)
 
-    # 4. Fold 41 vertex groups -> 20 parkour_moves bone names and bind to pm_arm
-    _merge_vertex_groups(k_mesh)
     k_mesh.parent = pm_arm
     new_mod = k_mesh.modifiers.new("Armature", "ARMATURE")
     new_mod.object = pm_arm
 
-    # Delete KaiArmature + unused blocks
     bpy.data.objects.remove(k_arm, do_unlink=True)
     for block in (bpy.data.armatures, bpy.data.meshes, bpy.data.actions):
         for item in list(block):
@@ -223,9 +343,6 @@ def main() -> None:
                 block.remove(item)
 
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT_HERO_BLEND))
-    print("SAVED_HERO_BLEND=", OUT_HERO_BLEND)
-
-    # Export clean kai_hero.glb (20-bone Skeleton + textured KaiBody)
     bpy.ops.object.select_all(action="DESELECT")
     pm_arm.select_set(True)
     k_mesh.select_set(True)
@@ -242,24 +359,6 @@ def main() -> None:
         export_animations=False,
     )
     print("EXPORTED_HERO_GLB=", OUT_HERO_GLB)
-
-    # Render T-pose verification
-    scene = bpy.context.scene
-    scene.render.engine = "BLENDER_WORKBENCH"
-    scene.display.shading.light = "FLAT"
-    scene.display.shading.color_type = "TEXTURE"
-    scene.render.resolution_x = 640
-    scene.render.resolution_y = 640
-    cam_d = bpy.data.cameras.new("HC")
-    cam = bpy.data.objects.new("HC", cam_d)
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-    loc = Vector((0.0, -2.55, 0.96))
-    tgt = Vector((0.0, 0.0, 0.94))
-    cam.location = loc
-    cam.rotation_euler = (tgt - loc).to_track_quat("-Z", "Y").to_euler()
-    scene.render.filepath = str(PREVIEW_DIR / "kai_hero_tpose.png")
-    bpy.ops.render.render(write_still=True)
 
 
 if __name__ == "__main__":

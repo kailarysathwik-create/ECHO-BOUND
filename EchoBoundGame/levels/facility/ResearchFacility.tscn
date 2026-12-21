@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://research_facility_e"]
 
 [ext_resource type="Script" path="res://levels/facility/research_facility.gd" id="1_fac"]
-[ext_resource type="PackedScene" uid="uid://ct8uij8uqm4j" path="res://entities/player/Player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://entities/player/Player.tscn" id="2_player"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_fac"]
 sky_top_color = Color(0.03, 0.05, 0.12, 1)

@@ -1,325 +1,582 @@
 extends Node3D
-## KAI'S DEN — Stage 2-3 Blockout & Interior Scale/Camera Validation Scene.
-## Locked spec: Single continuous open-plan industrial rooftop maintenance loft
-## measuring 8.0m wide (X: -4..+4) x 6.0m deep (Z: -3..+3) x 3.2m ceiling (Y: 0..3.2).
+## Kai's Den: Residential Heights Rooftop Maintenance Loft (8m x 6m x 3.2m).
+## Single continuous open-plan loft featuring Workstation UI, Window Overlook,
+## Courier Corner, Bedside rest/radio, Kitchenette, and dynamic lighting/story states.
 
+const DialogueBoxScene := preload("res://ui/DialogueBox.tscn")
+const WorkstationUIScene := preload("res://ui/WorkstationUI.tscn")
 const CelLib := preload("res://materials/cel_material_library.gd")
+const DenEnvScript := preload("res://levels/apartment/kai_den_environment.gd")
+
+const SHELL_DETAILS_SCENE := preload("res://assets/environments/kais_den/loft_shell_details.glb")
+const WORKSTATION_SCENE := preload("res://assets/environments/kais_den/loft_workstation_kit.glb")
+const BED_SET_SCENE := preload("res://assets/environments/kais_den/loft_bed_set.glb")
+const KITCHEN_SET_SCENE := preload("res://assets/environments/kais_den/loft_kitchen_set.glb")
+const COURIER_CORNER_SCENE := preload("res://assets/environments/kais_den/loft_courier_corner.glb")
+const ENTRANCE_SET_SCENE := preload("res://assets/environments/kais_den/loft_entrance_set.glb")
 const COURIER_PACK_SCENE := preload("res://assets/characters/courier_pack.glb")
-const DIALOGUE_BOX_SCENE := preload("res://ui/DialogueBox.tscn")
-const VERTICAL_SLICE_SCENE := "res://levels/vertical_slice/VerticalSliceLevel.tscn"
 
-const SPAWN_POS := Vector3(0.4, 0.05, 2.0)
+const HELIOS_CITY_SCENE := "res://levels/city/VerticalSliceLevel.tscn"
 
-var _dialogue_ui: CanvasLayer
 var _interactables: Array[Dictionary] = []
-var _exiting: bool = false
+var _active_interactable: Dictionary = {}
+var _dialogue_ui: CanvasLayer
+var _workstation_ui: CanvasLayer
+var _env_controller: Node3D
+var _window_cam: Camera3D
+var _window_view_active: bool = false
+var _player_cam_prev: Camera3D
+var _leaving: bool = false
+var _last_prompt_id: String = ""
 
-@onready var player: Player = $Player
-@onready var loft_root: Node3D = $LoftGeometry
+@onready var loft_geometry: Node3D = $LoftGeometry
+@onready var player: CharacterBody3D = $Player
+@onready var world_env: WorldEnvironment = $WorldEnvironment
+@onready var sun_light: DirectionalLight3D = $Sun
 
 
 func _ready() -> void:
-	var gm := get_node_or_null("/root/GameManager")
-	if gm:
-		gm.current_state = gm.GameState.PLAYING
-	if DisplayServer.get_name() != "headless":
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_build_loft_shell()
+	_mount_loft_assets()
+	_setup_environment_controller()
+	_setup_window_camera()
+	_setup_interactables()
+	_setup_ui_overlays()
+	_configure_player_interior()
 
-	_build_loft_shell_blockout()
-	_build_zone_blockouts()
-	_build_panoramic_skyline_vista()
-	_dialogue_ui = DIALOGUE_BOX_SCENE.instantiate() as CanvasLayer
+
+func _process(delta: float) -> void:
+	if _env_controller:
+		_env_controller.call("update_vista", delta)
+	if _leaving or _is_modal_active():
+		return
+	if _window_view_active:
+		return
+	if not is_instance_valid(player):
+		return
+	_update_active_interactable()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _leaving:
+		return
+	if _window_view_active:
+		if event.is_action_pressed("ui_cancel") or (
+			event is InputEventKey and event.is_pressed() and not event.is_echo()
+			and (event as InputEventKey).physical_keycode == KEY_E
+		):
+			get_viewport().set_input_as_handled()
+			_toggle_window_observation(false)
+		return
+	if _is_modal_active():
+		return
+	if event is InputEventKey and event.is_pressed() and not event.is_echo():
+		var kc: int = (event as InputEventKey).physical_keycode
+		if kc == KEY_E and not _active_interactable.is_empty():
+			get_viewport().set_input_as_handled()
+			_trigger_interaction(_active_interactable)
+		elif kc == KEY_T:
+			get_viewport().set_input_as_handled()
+			_cycle_time_preset()
+
+
+func _make_arch_mat(tint: Color) -> ShaderMaterial:
+	var mat := CelLib.architecture().duplicate() as ShaderMaterial
+	mat.set_shader_parameter("base_color", tint)
+	return mat
+
+
+func _build_loft_shell() -> void:
+	var concrete_wall: Material = _make_arch_mat(Color(0.32, 0.34, 0.39))
+	var concrete_floor: Material = _make_arch_mat(Color(0.24, 0.25, 0.29))
+	var ceiling_mat: Material = _make_arch_mat(Color(0.2, 0.22, 0.26))
+	var north_pillar: Material = _make_arch_mat(Color(0.27, 0.29, 0.34))
+
+	_add_shell_box("Floor", Vector3(8.2, 0.2, 6.2), Vector3(0.0, -0.1, 0.0), concrete_floor, true)
+	_add_shell_box("Ceiling", Vector3(8.2, 0.2, 6.2), Vector3(0.0, 3.3, 0.0), ceiling_mat, true)
+	_add_shell_box("WestWall", Vector3(0.18, 3.2, 6.2), Vector3(-4.09, 1.6, 0.0), concrete_wall, true)
+	_add_shell_box("EastWall", Vector3(0.18, 3.2, 6.2), Vector3(4.09, 1.6, 0.0), concrete_wall, true)
+	_add_shell_box("SouthWall", Vector3(8.2, 3.2, 0.18), Vector3(0.0, 1.6, 3.09), concrete_wall, true)
+
+	# North Panoramic Window Opening (5.5m W x 2.0m H, sill at 0.80m, lintel at 2.80m)
+	_add_shell_box(
+		"NorthKneeWall", Vector3(8.2, 0.8, 0.18), Vector3(0.0, 0.4, -3.09), north_pillar, true
+	)
+	_add_shell_box(
+		"NorthHeader", Vector3(8.2, 0.4, 0.18), Vector3(0.0, 3.0, -3.09), north_pillar, true
+	)
+	_add_shell_box(
+		"NorthPillarW", Vector3(1.35, 2.0, 0.18), Vector3(-3.42, 1.8, -3.09), north_pillar, true
+	)
+	_add_shell_box(
+		"NorthPillarE", Vector3(1.35, 2.0, 0.18), Vector3(3.42, 1.8, -3.09), north_pillar, true
+	)
+
+	var glass_mat := StandardMaterial3D.new()
+	glass_mat.albedo_color = Color(0.56, 0.78, 0.92, 0.14)
+	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass_mat.roughness = 0.25
+	var glass_body := _add_shell_box(
+		"WindowGlassCollider",
+		Vector3(5.5, 2.0, 0.06),
+		Vector3(0.0, 1.8, -3.04),
+		glass_mat,
+		true
+	)
+	glass_body.set_meta("den_interact_id", "window")
+
+
+func _mount_loft_assets() -> void:
+	_spawn_glb_kit(SHELL_DETAILS_SCENE, "LoftShellDetails", Vector3.ZERO, 0.0, 1.25)
+	_spawn_glb_kit(
+		WORKSTATION_SCENE, "LoftWorkstation", Vector3(-3.2, 0.0, -1.55), 90.0, 1.35
+	)
+	_spawn_glb_kit(BED_SET_SCENE, "LoftBedSet", Vector3(-3.12, 0.0, 1.92), 0.0, 1.2)
+	_spawn_glb_kit(KITCHEN_SET_SCENE, "LoftKitchenSet", Vector3(3.62, 0.0, 1.62), 0.0, 1.2)
+	_spawn_glb_kit(
+		COURIER_CORNER_SCENE, "LoftCourierCorner", Vector3(3.74, 0.0, -1.65), 0.0, 1.2
+	)
+	_spawn_glb_kit(ENTRANCE_SET_SCENE, "LoftEntranceSet", Vector3(0.4, 0.0, 2.86), 180.0, 1.2)
+
+	# Preserved Courier Backpack hero asset hung cleanly on the wall pegboard hook
+	if COURIER_PACK_SCENE:
+		var pack := COURIER_PACK_SCENE.instantiate() as Node3D
+		if pack:
+			pack.name = "CourierPackDisplay"
+			pack.position = Vector3(3.7, 1.66, -2.01)
+			pack.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+			CelLib.apply_sculta_cel(pack, Color(0.85, 0.9, 0.98), 1.2)
+			loft_geometry.add_child(pack)
+
+	# Static collision bodies paired carefully to furniture footprints & raycast IDs
+	var desk_c := _add_collider("WorkDeskTop", Vector3(0.86, 0.78, 1.88), Vector3(-3.55, 0.39, -1.55))
+	desk_c.set_meta("den_interact_id", "workstation")
+	_add_collider("WorkChairBlock", Vector3(0.56, 0.9, 0.56), Vector3(-2.76, 0.45, -1.55))
+
+	var bed_c := _add_collider("BedFrame", Vector3(1.08, 0.58, 2.08), Vector3(-3.41, 0.29, 1.92))
+	bed_c.set_meta("den_interact_id", "bed")
+	var stand_c := _add_collider(
+		"NightstandBlock", Vector3(0.52, 0.56, 0.52), Vector3(-2.54, 0.28, 2.7)
+	)
+	stand_c.set_meta("den_interact_id", "radio")
+
+	var kit_c := _add_collider("KitchenCounter", Vector3(0.7, 1.04, 2.58), Vector3(3.62, 0.52, 1.62))
+	kit_c.set_meta("den_interact_id", "coffee")
+
+	var rack_c := _add_collider(
+		"CourierRackBlock", Vector3(0.5, 1.55, 1.28), Vector3(3.74, 0.77, -1.65)
+	)
+	rack_c.set_meta("den_interact_id", "backpack")
+
+	var door_c := _add_collider("EntranceDoor", Vector3(1.22, 2.3, 0.22), Vector3(0.4, 1.15, 2.94))
+	door_c.set_meta("den_interact_id", "door")
+
+
+func _setup_environment_controller() -> void:
+	_env_controller = DenEnvScript.new()
+	_env_controller.name = "LoftAtmosphereController"
+	loft_geometry.add_child(_env_controller)
+	_env_controller.call("setup", loft_geometry, world_env, sun_light, CelLib)
+	_env_controller.call("register_screen_materials", loft_geometry)
+
+
+func _setup_window_camera() -> void:
+	_window_cam = Camera3D.new()
+	_window_cam.name = "WindowOverlookCamera"
+	_window_cam.fov = 64.0
+	_window_cam.position = Vector3(0.0, 1.68, -2.55)
+	loft_geometry.add_child(_window_cam)
+	_window_cam.look_at(Vector3(1.5, 5.2, -38.0), Vector3.UP)
+
+
+func _setup_interactables() -> void:
+	_interactables = [
+		{
+			"id": "workstation",
+			"pos": Vector3(-3.45, 1.05, -1.55),
+			"radius": 2.4,
+			"prompt": "[E] Open Workstation",
+		},
+		{
+			"id": "window",
+			"pos": Vector3(0.0, 1.5, -2.85),
+			"radius": 2.6,
+			"prompt": "[E] Look Out Window",
+		},
+		{
+			"id": "backpack",
+			"pos": Vector3(3.55, 1.4, -2.0),
+			"radius": 2.1,
+			"prompt": "[E] Inspect Courier Pack",
+		},
+		{
+			"id": "bed",
+			"pos": Vector3(-3.18, 0.65, 1.8),
+			"radius": 2.1,
+			"prompt": "[E] Rest on Bed",
+		},
+		{
+			"id": "notes",
+			"pos": Vector3(-3.4, 0.86, -2.05),
+			"radius": 1.8,
+			"prompt": "[E] Read Personal Notes",
+		},
+		{
+			"id": "fridge",
+			"pos": Vector3(3.38, 0.8, 0.66),
+			"radius": 1.8,
+			"prompt": "[E] Check Refrigerator",
+		},
+		{
+			"id": "coffee",
+			"pos": Vector3(3.4, 1.0, 1.9),
+			"radius": 1.8,
+			"prompt": "[E] Brew Coffee",
+		},
+		{
+			"id": "radio",
+			"pos": Vector3(-2.5, 0.65, 2.55),
+			"radius": 1.9,
+			"prompt": "[E] Toggle Bedside Radio",
+		},
+		{
+			"id": "door",
+			"pos": Vector3(0.4, 1.2, 2.68),
+			"radius": 2.1,
+			"prompt": "[E] Step Out to Helios Rooftops",
+		},
+	]
+
+
+func _setup_ui_overlays() -> void:
+	_dialogue_ui = DialogueBoxScene.instantiate()
 	add_child(_dialogue_ui)
+	_dialogue_ui.connect("dialogue_finished", _on_dialogue_finished)
 
+	_workstation_ui = WorkstationUIScene.instantiate()
+	add_child(_workstation_ui)
+	_workstation_ui.connect("closed", _on_workstation_closed)
+	_workstation_ui.connect("time_preset_requested", _on_time_requested)
+	_workstation_ui.connect("story_state_requested", _on_story_requested)
+
+
+func _configure_player_interior() -> void:
+	if player and player.has_method("set_interior_mode"):
+		player.call("set_interior_mode", true)
+	var hud := get_node_or_null("Player/HUD")
+	if hud and hud.has_method("set_objective"):
+		hud.call("set_objective", "Take a breath at the loft — press E near gear or T for lighting")
+
+
+func _update_active_interactable() -> void:
+	var p_pos: Vector3 = player.global_position
+	var cam := get_viewport().get_camera_3d()
+	var ray_id: String = ""
+	var cam_dir: Vector3 = Vector3.FORWARD
+	var cam_origin: Vector3 = p_pos + Vector3(0.0, 1.4, 0.0)
+	if cam:
+		cam_origin = cam.global_position
+		cam_dir = -cam.global_transform.basis.z.normalized()
+		var space := get_world_3d().direct_space_state
+		if space:
+			var rq := PhysicsRayQueryParameters3D.create(
+				cam_origin, cam_origin + cam_dir * 4.2, 1, [player.get_rid()]
+			)
+			var hit: Dictionary = space.intersect_ray(rq)
+			if not hit.is_empty():
+				var collider: Object = hit.get("collider")
+				if collider and collider.has_meta("den_interact_id"):
+					ray_id = str(collider.get_meta("den_interact_id"))
+
+	var best: Dictionary = {}
+	var best_score: float = -999.0
+	for item: Dictionary in _interactables:
+		var ipos: Vector3 = item["pos"]
+		var d: float = p_pos.distance_to(ipos)
+		if d > float(item["radius"]):
+			continue
+		var dir_to_item: Vector3 = (ipos - cam_origin).normalized()
+		var look_align: float = cam_dir.dot(dir_to_item)
+		var score: float = look_align * 2.2 - d * 0.65
+		if str(item["id"]) == ray_id:
+			score += 1.5
+		if score > best_score:
+			best_score = score
+			best = item
+
+	_active_interactable = best
+	var hud := get_node_or_null("Player/HUD")
+	if hud:
+		var cur_id: String = str(best.get("id", ""))
+		if cur_id != _last_prompt_id:
+			_last_prompt_id = cur_id
+			if cur_id.is_empty() and hud.has_method("hide_interact_prompt"):
+				hud.call("hide_interact_prompt")
+			elif not cur_id.is_empty() and hud.has_method("show_interact_prompt"):
+				hud.call("show_interact_prompt", str(best["prompt"]))
+
+
+func _trigger_interaction(item: Dictionary) -> void:
+	var id: String = str(item.get("id", ""))
+	var hud := get_node_or_null("Player/HUD")
+	var sm := get_node_or_null("/root/SoundManager")
+	match id:
+		"workstation":
+			_open_workstation()
+		"window":
+			_toggle_window_observation(true)
+		"backpack":
+			if player and player.has_method("trigger_echo_pulse"):
+				player.call("trigger_echo_pulse")
+			_start_mira_dialogue()
+		"bed":
+			_heal_player(100.0)
+			_cycle_time_preset()
+			if hud and hud.has_method("show_lore_card"):
+				var t_name: String = str(_env_controller.call("get_time_label"))
+				hud.call("show_lore_card", "Rested Up", "Time slipped ahead to %s." % t_name, 4.0)
+		"notes":
+			if sm and sm.has_method("play_ui"):
+				sm.call("play_ui", "ui", -6.0)
+			if hud and hud.has_method("show_lore_card"):
+				hud.call(
+					"show_lore_card",
+					"Kai's Desk Notes",
+					"North turbine conduit repaired. Check Midtown relay routes before nightfall.",
+					5.5
+				)
+		"fridge":
+			_heal_player(15.0)
+			if sm and sm.has_method("play_ui"):
+				sm.call("play_ui", "ui", -5.0)
+			if hud and hud.has_method("show_lore_card"):
+				hud.call(
+					"show_lore_card",
+					"Mini Fridge",
+					"Grabbed a chilled ginger brew and two wrapped courier ration bars.",
+					4.0
+				)
+		"coffee":
+			if sm and sm.has_method("play_ui"):
+				sm.call("play_ui", "beacon", -7.0)
+			if hud and hud.has_method("show_lore_card"):
+				hud.call(
+					"show_lore_card",
+					"Coffee Brewer",
+					"Fresh dark roast poured. Keeps hands steady along high rooftop rails.",
+					4.0
+				)
+		"radio":
+			var playing: bool = bool(_env_controller.call("toggle_radio"))
+			if sm and sm.has_method("play_ui"):
+				sm.call("play_ui", "ui", -5.0)
+			if hud and hud.has_method("show_lore_card"):
+				var msg: String = (
+					"Low-fi rooftop synth playing softly by the bed."
+					if playing
+					else "Bedside radio muted."
+				)
+				hud.call("show_lore_card", "Bedside Radio", msg, 3.5)
+		"door":
+			_leave_to_city()
+
+
+func _open_workstation() -> void:
 	if player:
-		player.set_respawn_position(SPAWN_POS)
-		player.global_position = SPAWN_POS
-		if player.has_method("set_interior_mode"):
-			player.call("set_interior_mode", true)
-		player.reset_physics_interpolation()
-		var hud := player.get_node_or_null("PlayerHUD")
+		player.set_physics_process(false)
+	var hud := get_node_or_null("Player/HUD")
+	if hud and hud.has_method("hide_interact_prompt"):
+		hud.call("hide_interact_prompt")
+	var gs := get_node_or_null("/root/GameState")
+	var stats := {
+		"deliveries": int(gs.get("deliveries_completed")) if gs else 0,
+		"credits": int(gs.get("credits")) if gs else 180,
+		"echoes": int(gs.get("echoes_collected")) if gs else 0,
+		"time_label": str(_env_controller.call("get_time_label")),
+	}
+	_workstation_ui.call(
+		"open_terminal",
+		int(_env_controller.get("time_preset")),
+		int(_env_controller.get("story_state")),
+		stats
+	)
+
+
+func _on_workstation_closed() -> void:
+	_last_prompt_id = ""
+	if player and not _leaving:
+		player.set_physics_process(true)
+
+
+func _on_time_requested(preset_id: int) -> void:
+	_env_controller.call("apply_atmosphere", preset_id, int(_env_controller.get("story_state")))
+	_workstation_ui.call(
+		"update_state_labels",
+		preset_id,
+		int(_env_controller.get("story_state")),
+		str(_env_controller.call("get_time_label"))
+	)
+
+
+func _on_story_requested(state_id: int) -> void:
+	_env_controller.call("apply_atmosphere", int(_env_controller.get("time_preset")), state_id)
+	_workstation_ui.call(
+		"update_state_labels",
+		int(_env_controller.get("time_preset")),
+		state_id,
+		str(_env_controller.call("get_time_label"))
+	)
+
+
+func _cycle_time_preset() -> void:
+	var nxt: int = (int(_env_controller.get("time_preset")) + 1) % 3
+	_env_controller.call("apply_atmosphere", nxt, int(_env_controller.get("story_state")))
+	var hud := get_node_or_null("Player/HUD")
+	if hud and hud.has_method("show_alert"):
+		var lbl: String = str(_env_controller.call("get_time_label"))
+		hud.call("show_alert", "Loft Lighting: %s" % lbl, false, 1.5)
+
+
+func _toggle_window_observation(enable: bool) -> void:
+	_window_view_active = enable
+	var hud := get_node_or_null("Player/HUD")
+	if enable:
+		_player_cam_prev = get_viewport().get_camera_3d()
+		if _window_cam:
+			_window_cam.current = true
+		if player:
+			player.set_physics_process(false)
+		if hud and hud.has_method("show_interact_prompt"):
+			hud.call("show_interact_prompt", "[E / Esc] Step Back From Window")
 		if hud and hud.has_method("show_lore_card"):
 			hud.call(
 				"show_lore_card",
-				"KAI'S DEN // STAGE 2-3 BLOCKOUT (8m x 6m x 3.2m)",
-				"Residential Heights Loft. Open-plan 6-zone blockout validated for 1.78m scale.",
-				6.0,
+				"Helios Skyline",
+				"Courier traffic hums past the Halo Spire across Residential Heights.",
+				4.5
 			)
-
-
-func _physics_process(_delta: float) -> void:
-	if not player or not is_instance_valid(player) or _exiting:
-		return
-	if _dialogue_ui and _dialogue_ui.has_method("is_active") and _dialogue_ui.call("is_active"):
-		return
-	if player.global_position.y < -4.0:
-		player.respawn()
-
-	var hud := player.get_node_or_null("PlayerHUD")
-	var best_idx: int = -1
-	var best_d: float = 2.0
-	for i in _interactables.size():
-		var d: float = player.global_position.distance_to(_interactables[i]["pos"] as Vector3)
-		if d < best_d:
-			best_d = d
-			best_idx = i
-
-	if best_idx >= 0:
-		if hud and hud.has_method("show_interact_prompt"):
-			hud.call("show_interact_prompt", str(_interactables[best_idx]["prompt"]))
-		if Input.is_action_just_pressed("pk_interact"):
-			_activate_station(_interactables[best_idx]["id"] as String)
-	elif hud and hud.has_method("hide_interact_prompt"):
-		hud.call("hide_interact_prompt")
-
-
-func _activate_station(sid: String) -> void:
-	var hud := player.get_node_or_null("PlayerHUD")
-	match sid:
-		"window":
-			if hud and hud.has_method("show_lore_card"):
-				hud.call(
-					"show_lore_card",
-					"PANORAMIC WINDOW // HELIOS SKYLINE",
-					"Looking out over Residential Heights rooftops toward Midtown and Helios Spire.",
-					4.0,
-				)
-		"workstation":
-			player.trigger_echo_pulse()
-			if hud and hud.has_method("show_lore_card"):
-				hud.call(
-					"show_lore_card",
-					"WORKSTATION BLOCKOUT [CURVED + VERTICAL MONITORS]",
-					"Courier Dashboard / Helios Map / Comms terminal placeholder ready.",
-					4.0,
-				)
-		"courier":
-			if hud and hud.has_method("show_lore_card"):
-				hud.call(
-					"show_lore_card",
-					"COURIER CORNER // APPROVED BACKPACK",
-					"Courier pack, gear rack, repair kit, and parcel shelf clearance verified.",
-					4.0,
-				)
-		"bed":
-			if player._health:
-				player._health.heal(100.0)
-			if hud and hud.has_method("show_lore_card"):
-				hud.call("show_lore_card", "SLEEPING AREA", "Blockout bed clearance validated.", 3.0)
-		"kitchen":
-			if hud and hud.has_method("show_lore_card"):
-				hud.call("show_lore_card", "KITCHENETTE", "Counter, fridge, sink & coffee maker.", 3.0)
-		"exit":
-			_exiting = true
-			get_tree().call_deferred("change_scene_to_file", VERTICAL_SLICE_SCENE)
+	else:
+		if _player_cam_prev and is_instance_valid(_player_cam_prev):
+			_player_cam_prev.current = true
+		elif player and player.get("cam") is Camera3D:
+			(player.get("cam") as Camera3D).current = true
+		if player:
+			player.set_physics_process(true)
+		_last_prompt_id = ""
+		if hud and hud.has_method("hide_interact_prompt"):
+			hud.call("hide_interact_prompt")
 
 
 func _start_mira_dialogue() -> void:
-	if not _dialogue_ui:
-		return
+	if player:
+		player.set_physics_process(false)
 	var tree := {
 		"root": {
-			"speaker": "Workstation Comms [Mira Chen]",
-			"color": Color(0.24, 0.92, 1.0),
-			"text": "Kai, your Residential Heights loft telemetry is synced. Ready for your next run?",
+			"speaker": "MIRA CHEN (COMMS)",
+			"color": Color(1.0, 0.85, 0.14),
+			"text": "Kai! Courier Dispatch says Midtown roof relays are live. Are you hitting "
+			+ "the skyline now or checking Sector 07 first?",
+			"choices": [
+				{"label": "Heading out the rooftops now.", "next": "run", "combo": "MIRA COMMS"},
+				{"label": "Tell me about the blue Echo glow.", "next": "echo_info"},
+				{"label": "Staying inside a minute longer.", "next": ""},
+			],
+		},
+		"run": {
+			"speaker": "MIRA CHEN",
+			"color": Color(0.25, 0.9, 1.0),
+			"text": "Copy that! Stay agile, chain those slides into vaults, and hit the "
+			+ "high roof beacons.",
+			"next": "",
+		},
+		"echo_info": {
+			"speaker": "MIRA CHEN",
+			"color": Color(1.0, 0.85, 0.14),
+			"text": "Dr. Lena Hart found those traces near Research Wing B right before "
+			+ "the Silence locked down the spire.",
 			"next": "",
 		},
 	}
 	_dialogue_ui.call("start_dialogue", tree, "root")
 
 
-func _box(
-	bname: String, size: Vector3, pos: Vector3, color: Color, emit: float = 0.0, col: bool = true
+func _on_dialogue_finished(last_node: String) -> void:
+	if player and not _leaving:
+		player.set_physics_process(true)
+	if last_node == "run":
+		_leave_to_city()
+
+
+func _leave_to_city() -> void:
+	if _leaving:
+		return
+	_leaving = true
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm and sm.has_method("play_ui"):
+		sm.call("play_ui", "ui", -4.0)
+	if DisplayServer.get_name() != "headless":
+		get_tree().change_scene_to_file(HELIOS_CITY_SCENE)
+
+
+func _is_modal_active() -> bool:
+	var dlg: bool = _dialogue_ui != null and bool(_dialogue_ui.call("is_active"))
+	var ws: bool = _workstation_ui != null and bool(_workstation_ui.call("is_active"))
+	return dlg or ws
+
+
+func _heal_player(amount: float) -> void:
+	if player and player.get("_health"):
+		var hp: Node = player.get("_health")
+		if hp.has_method("heal"):
+			hp.call("heal", amount)
+
+
+func _spawn_glb_kit(
+	scene: PackedScene, node_name: String, pos: Vector3, rot_y: float, emissive: float
+) -> Node3D:
+	if not scene:
+		return null
+	var inst := scene.instantiate() as Node3D
+	if not inst:
+		return null
+	inst.name = node_name
+	inst.position = pos
+	inst.rotation_degrees = Vector3(0.0, rot_y, 0.0)
+	CelLib.apply_sculta_cel(inst, Color.WHITE, emissive)
+	loft_geometry.add_child(inst)
+	return inst
+
+
+func _add_shell_box(
+	node_name: String, sz: Vector3, pos: Vector3, mat: Material, add_col: bool
 ) -> StaticBody3D:
 	var sb := StaticBody3D.new()
-	sb.name = bname
+	sb.name = node_name
 	sb.position = pos
-	sb.collision_layer = 1 if col else 0
-	if col:
-		sb.add_to_group(&"climbable_surface")
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = size
-		cs.shape = bs
-		sb.add_child(cs)
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = size
+	bm.size = sz
 	mi.mesh = bm
+	mi.material_override = mat
 	sb.add_child(mi)
-	loft_root.add_child(sb)
-	CelLib.apply_sculta_cel(mi, color, emit)
+	if add_col:
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = sz
+		cs.shape = bs
+		sb.add_child(cs)
+	loft_geometry.add_child(sb)
 	return sb
 
 
-func _build_loft_shell_blockout() -> void:
-	var concrete_floor := Color(0.36, 0.37, 0.40)
-	var concrete_wall := Color(0.56, 0.56, 0.58)
-	var metal_panel := Color(0.24, 0.26, 0.30)
-	var frame_dark := Color(0.14, 0.15, 0.18)
-
-	# Stage 2 Exact Shell: 8.0m W (-4..+4) x 6.0m D (-3..+3) x 3.2m H (0..3.2)
-	_box("LoftFloor", Vector3(8.4, 0.4, 6.4), Vector3(0.0, -0.2, 0.0), concrete_floor)
-	var pad := _box("FloorMetalPad", Vector3(2.8, 0.008, 2.2), Vector3(0.0, 0.001, 0.2),
-			metal_panel, 0.0, false)
-	for ch: Node in pad.get_children():
-		if ch is MeshInstance3D:
-			(ch as MeshInstance3D).material_override = CelLib.architecture()
-	var ceil_sb := _box("LoftCeiling", Vector3(8.4, 0.3, 6.4), Vector3(0.0, 3.35, 0.0), frame_dark)
-	for ch: Node in ceil_sb.get_children():
-		if ch is MeshInstance3D:
-			var cmi := ch as MeshInstance3D
-			cmi.layers = 2
-			cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	# Industrial ceiling I-beams & overhead ventilation duct (Y = 2.95..3.18)
-	for bx: float in [-2.6, 0.0, 2.6]:
-		_box("CeilingBeam_%d" % int(bx * 10), Vector3(0.22, 0.24, 6.0),
-				Vector3(bx, 3.08, 0.0), frame_dark)
-	_box("CeilingVentDuct", Vector3(7.6, 0.28, 0.42), Vector3(0.0, 2.96, 1.9), metal_panel)
-
-	# Solid concrete walls: West (-4), East (+4), South (+3)
-	_box("WestWall", Vector3(0.24, 3.2, 6.2), Vector3(-4.12, 1.6, 0.0), concrete_wall)
-	_box("EastWall", Vector3(0.24, 3.2, 6.2), Vector3(4.12, 1.6, 0.0), concrete_wall)
-	_box("SouthWall", Vector3(8.4, 3.2, 0.24), Vector3(0.0, 1.6, 3.12), concrete_wall)
-
-	# North Panoramic City-Facing Wall (Z = -3.0) with 5.4m x 2.05m window opening
-	_box("NorthWallKnee", Vector3(8.4, 0.78, 0.24), Vector3(0.0, 0.39, -3.12), concrete_wall)
-	_box("NorthWallHeader", Vector3(8.4, 0.38, 0.24), Vector3(0.0, 3.01, -3.12), concrete_wall)
-	_box("NorthPillarL", Vector3(1.3, 2.1, 0.26), Vector3(-3.45, 1.82, -3.12), concrete_wall)
-	_box("NorthPillarR", Vector3(1.3, 2.1, 0.26), Vector3(3.45, 1.82, -3.12), concrete_wall)
-
-	# Graphite panoramic window frame + mullions + reinforced glass collider (X: -2.8..+2.8)
-	_box("WindowFrameTop", Vector3(5.6, 0.08, 0.16), Vector3(0.0, 2.80, -3.04), frame_dark)
-	_box("WindowFrameBot", Vector3(5.6, 0.08, 0.18), Vector3(0.0, 0.80, -3.04), frame_dark)
-	for mx: float in [-2.76, -0.92, 0.92, 2.76]:
-		_box("WindowMullion_%d" % int(mx * 10), Vector3(0.08, 2.02, 0.14),
-				Vector3(mx, 1.80, -3.04), frame_dark)
-	var glass_sb := StaticBody3D.new()
-	glass_sb.name = "WindowGlassCollider"
-	glass_sb.position = Vector3(0.0, 1.80, -3.04)
-	glass_sb.collision_layer = 1
-	var gcs := CollisionShape3D.new()
-	var gbs := BoxShape3D.new()
-	gbs.size = Vector3(5.5, 2.0, 0.06)
-	gcs.shape = gbs
-	glass_sb.add_child(gcs)
-	var gmi := MeshInstance3D.new()
-	var gbm := BoxMesh.new()
-	gbm.size = Vector3(5.5, 2.0, 0.03)
-	gmi.mesh = gbm
-	var glass_mat := StandardMaterial3D.new()
-	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass_mat.albedo_color = Color(0.55, 0.82, 0.95, 0.14)
-	glass_mat.roughness = 0.12
-	gmi.material_override = glass_mat
-	glass_sb.add_child(gmi)
-	loft_root.add_child(glass_sb)
-
-	if DisplayServer.get_name() != "headless":
-		var sun_fill := OmniLight3D.new()
-		sun_fill.position = Vector3(0.0, 2.7, -0.5)
-		sun_fill.light_color = Color(0.84, 0.92, 1.0)
-		sun_fill.light_energy = 1.65
-		sun_fill.omni_range = 10.5
-		loft_root.add_child(sun_fill)
-
-		var warm_lamp := OmniLight3D.new()
-		warm_lamp.position = Vector3(-3.1, 1.5, -1.6)
-		warm_lamp.light_color = Color(1.0, 0.78, 0.45)
-		warm_lamp.light_energy = 1.25
-		warm_lamp.omni_range = 5.5
-		loft_root.add_child(warm_lamp)
-
-
-func _build_zone_blockouts() -> void:
-	var wood := Color(0.36, 0.24, 0.16)
-	var graphite := Color(0.18, 0.20, 0.24)
-	var charcoal := Color(0.22, 0.23, 0.27)
-	var cyan := Color(0.16, 0.88, 0.98)
-	var amber := Color(0.95, 0.60, 0.14)
-
-	# 1. WORKSTATION (North-West Corner: desk, curved monitor, vertical screen, chair)
-	_box("WorkDeskTop", Vector3(0.82, 0.06, 1.85), Vector3(-3.45, 0.75, -1.55), wood)
-	_box("WorkDeskLegs", Vector3(0.75, 0.72, 1.75), Vector3(-3.45, 0.36, -1.55), graphite, 0.0, false)
-	_box("WorkMainScreen", Vector3(0.06, 0.44, 0.88), Vector3(-3.68, 1.12, -1.35), cyan, 1.4)
-	_box("WorkVertScreen", Vector3(0.06, 0.56, 0.34), Vector3(-3.62, 1.16, -2.02), amber, 1.2)
-	_box("WorkChairSeat", Vector3(0.54, 0.52, 0.54), Vector3(-2.65, 0.26, -1.55), graphite)
-
-	# 2. SLEEPING AREA (South-West Corner: 1.05x2.05 bedframe, charcoal blanket, pillow, nightstand)
-	_box("BedFrame", Vector3(1.08, 0.32, 2.08), Vector3(-3.36, 0.16, 1.82), graphite)
-	_box("BedBlanket", Vector3(1.02, 0.18, 1.98), Vector3(-3.36, 0.40, 1.82), charcoal)
-	_box("BedPillow", Vector3(0.64, 0.14, 0.40), Vector3(-3.36, 0.52, 2.55), Color(0.82, 0.82, 0.85))
-	_box("Nightstand", Vector3(0.48, 0.50, 0.48), Vector3(-2.48, 0.25, 2.68), wood)
-	_box("AlarmClock", Vector3(0.16, 0.08, 0.08), Vector3(-2.48, 0.54, 2.68), cyan, 1.8)
-
-	# 3. COURIER CORNER (North-East Corner: wall shelf, parcel stack, repair kit, approved backpack)
-	_box("CourierShelf", Vector3(0.48, 1.45, 1.25), Vector3(3.68, 0.72, -1.55), graphite)
-	_box("CourierParcels", Vector3(0.42, 0.42, 0.52), Vector3(3.62, 1.66, -1.80), wood)
-	_box("CourierRepairBox", Vector3(0.32, 0.22, 0.42), Vector3(3.62, 0.90, -1.22), amber)
-	var pack := COURIER_PACK_SCENE.instantiate() as Node3D
-	pack.name = "CourierPackDisplay"
-	pack.position = Vector3(3.58, 1.25, -2.25)
-	pack.rotation_degrees.y = -90.0
-	loft_root.add_child(pack)
-	CelLib.apply_sculta_cel(pack, Color.WHITE, 1.8)
-
-	# 4. COMPACT KITCHENETTE (South-East Wall: counter, mini fridge, sink/cooktop, upper cabinets)
-	_box("KitchenCounter", Vector3(0.66, 0.88, 1.85), Vector3(3.58, 0.44, 1.35), graphite)
-	_box("MiniFridge", Vector3(0.66, 1.05, 0.66), Vector3(3.58, 0.525, 0.05),
-			Color(0.76, 0.79, 0.84))
-	_box("KitchenCooktop", Vector3(0.48, 0.04, 0.56), Vector3(3.56, 0.90, 1.68),
-			Color(0.10, 0.11, 0.14))
-	_box("CoffeeMaker", Vector3(0.24, 0.34, 0.24), Vector3(3.56, 1.05, 0.78), charcoal)
-	_box("UpperCabinet1", Vector3(0.38, 0.62, 0.78), Vector3(3.75, 2.05, 1.05), wood)
-	_box("UpperCabinet2", Vector3(0.38, 0.62, 0.78), Vector3(3.75, 2.05, 1.92), wood)
-
-	# 5. ENTRANCE DOOR & ACCESS PANEL (South Center-East: X = +0.4, Z = +2.94)
-	_box("EntranceDoor", Vector3(1.12, 2.25, 0.12), Vector3(0.40, 1.125, 2.94), graphite)
-	_box("AccessKeypad", Vector3(0.18, 0.26, 0.06), Vector3(1.12, 1.35, 2.97), cyan, 1.8)
-	_box("ShoeRack", Vector3(0.85, 0.24, 0.34), Vector3(-0.68, 0.12, 2.75), wood)
-
-	_interactables = [
-		{"id": "window", "pos": Vector3(0.0, 0.5, -2.3), "prompt": "[G / X] Observe Helios Skyline"},
-		{"id": "workstation", "pos": Vector3(-2.7, 0.5, -1.55),
-				"prompt": "[G / X] Use Workstation [Echo Dash]"},
-		{"id": "courier", "pos": Vector3(2.9, 0.5, -1.75), "prompt": "[G / X] Inspect Courier Backpack"},
-		{"id": "bed", "pos": Vector3(-2.5, 0.5, 1.65), "prompt": "[G / X] Rest in Bed"},
-		{"id": "kitchen", "pos": Vector3(2.8, 0.5, 1.20), "prompt": "[G / X] Use Kitchenette / Coffee"},
-		{"id": "exit", "pos": Vector3(0.40, 0.5, 2.55), "prompt": "[G / X] Step Outside to Helios City"},
-	]
-
-
-func _build_panoramic_skyline_vista() -> void:
-	# Non-colliding 3-layer city vista visible exclusively through North panoramic window (Z < -3)
-	var vista := Node3D.new()
-	vista.name = "HeliosPanoramicVista"
-	loft_root.add_child(vista)
-
-	var fg := Color(0.28, 0.30, 0.36)
-	var mg := Color(0.20, 0.24, 0.34)
-	var bg := Color(0.14, 0.18, 0.30)
-	var neon_c := Color(0.16, 0.88, 0.98)
-
-	# Foreground nearby rooftop & HVAC (Z = -9..-16)
-	_box("VistaFgRoof", Vector3(16.0, 6.0, 8.0), Vector3(1.5, -3.6, -11.0), fg, 0.0, false)
-	_box("VistaFgHVAC", Vector3(2.4, 1.4, 2.2), Vector3(-2.2, 0.1, -10.5),
-			Color(0.46, 0.48, 0.52), 0.0, false)
-
-	# Midground residential towers & elevated transit bridge (Z = -32..-55)
-	_box("VistaMgTowerL", Vector3(11.0, 26.0, 10.0), Vector3(-12.0, 6.0, -34.0), mg, 0.0, false)
-	_box("VistaMgTowerR", Vector3(12.0, 32.0, 11.0), Vector3(14.0, 8.0, -40.0), mg, 0.0, false)
-	_box("VistaMgBridge", Vector3(36.0, 1.2, 2.4), Vector3(0.0, 4.5, -38.0), fg, 0.0, false)
-	_box("VistaMgRail", Vector3(36.0, 0.35, 0.4), Vector3(0.0, 5.2, -37.2), neon_c, 2.0, false)
-
-	# Background Helios Corporate Spire + Horizon Halo Ring (Z = -95)
-	_box("VistaBgSpire", Vector3(14.0, 64.0, 14.0), Vector3(2.0, 18.0, -96.0), bg, 0.0, false)
-	var halo := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 9.0
-	torus.outer_radius = 11.2
-	halo.mesh = torus
-	halo.position = Vector3(2.0, 46.0, -96.0)
-	halo.rotation_degrees = Vector3(14.0, 0.0, -10.0)
-	loft_root.add_child(halo)
-	CelLib.apply_sculta_cel(halo, neon_c, 2.4)
+func _add_collider(node_name: String, sz: Vector3, pos: Vector3) -> StaticBody3D:
+	var sb := StaticBody3D.new()
+	sb.name = node_name
+	sb.position = pos
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = sz
+	cs.shape = bs
+	sb.add_child(cs)
+	loft_geometry.add_child(sb)
+	return sb

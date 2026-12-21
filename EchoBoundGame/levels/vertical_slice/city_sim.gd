@@ -83,7 +83,7 @@ func _check_phase_e_portal(player: Player, hud: Node) -> void:
 			break
 	if near:
 		if hud and hud.has_method("show_interact_prompt"):
-			hud.show_interact_prompt("[G / X] Enter Sector-07 Research Facility (Phase E)")
+			hud.show_interact_prompt("[G / X] Enter Sector-07 Research Facility")
 		if Input.is_action_just_pressed("pk_interact"):
 			_entering_phase_e = true
 			var gm := get_node_or_null("/root/GameManager")

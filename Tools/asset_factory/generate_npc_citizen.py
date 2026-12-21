@@ -284,10 +284,10 @@ def _bake_actions(arm_obj: bpy.types.Object) -> None:
             {
                 "Chest": (sway, 0.0, 0.0),
                 "Head": (-sway, hy, 0.0),
-                "UpperArm.L": (2.0, 0.0, 5.0),
-                "UpperArm.R": (2.0, 0.0, -5.0),
-                "ForeArm.L": (-10.0, 0.0, 0.0),
-                "ForeArm.R": (-10.0, 0.0, 0.0),
+                "UpperArm.L": (0.0, 0.0, 0.0),
+                "UpperArm.R": (0.0, 0.0, 0.0),
+                "ForeArm.L": (-8.0, 0.0, 0.0),
+                "ForeArm.R": (-8.0, 0.0, 0.0),
             },
             loc_hips=(0.0, 0.0, 0.008 * math.sin((f / 48.0) * math.tau)),
         )
@@ -387,12 +387,12 @@ def build_npc_citizen() -> None:
     bpy.context.view_layer.objects.active = k_arm
     bpy.ops.object.mode_set(mode="POSE")
     for pname, tvec in [
-        ("LeftArm", Vector((0.24, -0.02, -0.97))),
-        ("LeftForeArm", Vector((0.09, -0.05, -0.99))),
-        ("LeftHand", Vector((0.04, -0.04, -1.0))),
-        ("RightArm", Vector((-0.24, -0.02, -0.97))),
-        ("RightForeArm", Vector((-0.09, -0.05, -0.99))),
-        ("RightHand", Vector((-0.04, -0.04, -1.0))),
+        ("LeftArm", Vector((0.26, -0.05, -0.96))),
+        ("LeftForeArm", Vector((0.12, -0.09, -0.985))),
+        ("LeftHand", Vector((0.06, -0.08, -0.995))),
+        ("RightArm", Vector((-0.26, -0.05, -0.96))),
+        ("RightForeArm", Vector((-0.12, -0.09, -0.985))),
+        ("RightHand", Vector((-0.06, -0.08, -0.995))),
         ("LeftUpLeg", Vector((0.0, 0.0, -1.0))),
         ("LeftLeg", Vector((0.0, 0.0, -1.0))),
         ("RightUpLeg", Vector((0.0, 0.0, -1.0))),
@@ -415,17 +415,13 @@ def build_npc_citizen() -> None:
     bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
-    # Reshape silhouette so Citizens are sleek & distinct from Kai:
-    # 1. Flatten protagonist hip courier satchel bulge (x < -0.172, 0.78 <= z <= 1.09)
-    # 2. Lift front forehead bangs (+0.024z) & gently crop top hair spikes
+    # Reshape hair silhouette so Citizens are sleek & distinct from Kai
     min_z = min(v.co.z for v in c_mesh.data.vertices)
     ys = [v.co.y for v in c_mesh.data.vertices]
     mid_y = 0.5 * (min(ys) + max(ys))
     for v in c_mesh.data.vertices:
         v.co.y -= mid_y
         v.co.z -= min_z
-        if v.co.x < -0.168 and 0.76 <= v.co.z <= 1.12 and v.co.y < 0.14:
-            v.co.x = -0.162 - (abs(v.co.x) - 0.168) * 0.15
         if 1.590 < v.co.z < 1.670 and v.co.y < -0.090 and abs(v.co.x) < 0.070:
             tw = max(0.0, 1.0 - abs(v.co.x) / 0.070)
             v.co.z += 0.024 * tw
@@ -461,7 +457,15 @@ def build_npc_citizen() -> None:
     ]:
         c_mesh.data.materials.append(m)
 
-    l_hand_z = joints["LeftHand"][0].z
+    hand_vg_ids = {
+        vg.index for vg in c_mesh.vertex_groups if "Hand" in vg.name
+    }
+    hand_verts: set[int] = set()
+    for v in c_mesh.data.vertices:
+        w_hand = sum(g.weight for g in v.groups if g.group in hand_vg_ids)
+        if w_hand > 0.35:
+            hand_verts.add(v.index)
+
     bm = bmesh.new()
     bm.from_mesh(c_mesh.data)
     uv_lay = bm.loops.layers.uv.verify()
@@ -469,21 +473,21 @@ def build_npc_citizen() -> None:
         cent = f.calc_center_median()
         cx, cy, cz = cent.x, cent.y, cent.z
         ax = abs(cx)
-        # Hair crown / back / bangs above face rect
         in_uv_face = False
         for lp in f.loops:
             uv = lp[uv_lay].uv
             if 0.035 <= uv.x <= 0.485 and 0.745 <= uv.y <= 0.985:
                 in_uv_face = True
                 break
+        is_hand = sum(1 for v in f.verts if v.index in hand_verts) >= 2
         if cz < 0.155:
             f.material_index = 4  # Shoes
         elif cz > 1.600 and (not in_uv_face) and (cz > 1.655 or cy >= 0.008 or ax >= 0.070):
             f.material_index = 3  # Hair
-        elif in_uv_face or (1.49 <= cz <= 1.66 and ax < 0.056 and cy < 0.015):
+        elif in_uv_face or (1.50 <= cz <= 1.66 and ax < 0.050 and cy < 0.012):
             f.material_index = 0  # SkinFace (Face, Neck)
-        elif cz <= l_hand_z + 0.055 and ax > 0.18 and cz >= 0.65:
-            f.material_index = 0  # SkinFace (Hands)
+        elif is_hand:
+            f.material_index = 0  # SkinFace (Hands via exact bone weight!)
         elif cz >= 0.975:
             f.material_index = 1  # Jacket (Torso + Sleeves)
         else:

@@ -138,7 +138,7 @@ func _complete_step() -> void:
 		_finished = true
 		_marker.visible = false
 		if _city.has_method("say"):
-			_city.call("say", "DELIVERY COMPLETE // Rooftop route cleared.", 4.0)
+			_city.call("say", "Delivery complete. Rooftop route cleared.", 4.0)
 		_save_progress(CHECKPOINTS.back())
 	else:
 		var checkpoint: Vector3 = CHECKPOINTS[_step]
@@ -148,7 +148,7 @@ func _complete_step() -> void:
 		if _city.has_method("say"):
 			_city.call(
 				"say",
-				"CHECKPOINT %d / %d // %s" % [_step, CHECKPOINTS.size(), OBJECTIVES[_step]],
+				"Checkpoint %d of %d — %s" % [_step, CHECKPOINTS.size(), OBJECTIVES[_step]],
 				2.8
 			)
 		_refresh_marker()

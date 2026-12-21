@@ -68,7 +68,7 @@ func _ready() -> void:
 		scene_path = get_tree().current_scene.scene_file_path
 	if scene_path.ends_with("VerticalSliceLevel.tscn"):
 		show_lore_card(
-			"CENTRAL CORE / COURIER TUTORIAL",
+			"CENTRAL CORE — COURIER RUN",
 			"Collect the glowing parcel marker, follow the rooftop route, and deliver at the plaza. "
 			+ "Middle Mouse grapples to solid structures; Space releases your swing.",
 			9.0,
@@ -211,22 +211,21 @@ func _populate_controls_sheet() -> void:
 			"Mouse / Right Stick    : Free 360 Camera",
 			"Space / %s          : Jump / Vault / Mantle" % btn_j,
 			"C / %s             : Power Slide (Sprint+Slide)" % btn_s,
-			"F / Air %s      : Air Dash (Arcade mode only)" % btn_d,
+			"F / Air %s      : Air Dash" % btn_d,
 			"Middle Mouse / D-Pad Right : Grapple Hook / Release",
 			"Q,E / %s,%s          : Side Step / Wall Leap" % [sh_l, sh_r],
-			"V / %s                 : Focus Slow-Mo (Arcade mode only)" % tr_l,
-			"G / Ground %s      : Interact (Kai's Den)" % btn_d,
-			"1-5 / %s,D-Pad       : Emotes (Wave..Dance)" % btn_e,
+			"V / %s                 : Focus Slow-Motion" % tr_l,
+			"G / Ground %s      : Interact" % btn_d,
+			"1-5 / %s,D-Pad       : Expressions (Wave..Dance)" % btn_e,
 			"T / D-Pad Up           : Advance Day/Night (+2.5h)",
-			"Z / X                  : Flow Sprint / Crouch",
-			"Flow moves auto-trigger from jumps, wall rebounds, impacts, and recovery",
+			"Z / X                  : Sprint / Crouch",
+			"Chain leaps, wall rebounds, and vaults smoothly to maintain momentum",
 			"H / %s    : Toggle Controls Sheet" % menu_b,
 			"B / D-Pad Left         : Echo Pulse Radar Wave",
 		])
 	if combos_label:
 		var pj: String = "Space/%s" % btn_j
 		var ps_b: String = "C/%s" % btn_s
-		var pd: String = "F/%s" % btn_d
 		combos_label.text = "\n".join([
 			"COMBINATIONAL CONTROLS & HEALTH",
 			"--------------------------------",
@@ -237,13 +236,8 @@ func _populate_controls_sheet() -> void:
 			"Tall Wall + %s      : Wall Climb -> Top Mantle" % pj,
 			"Climb + %s          : Wall Leap Back" % pj,
 			"Sprint + Wall + %s  : Directional Wall Rebound" % pj,
-			"Realistic traversal: no double jump, air dash, or slow motion",
-			"Air + %s             : Coyote-time jump only" % pj,
-			"Air control: steer with momentum; no second jump",
-			"F / %s (+ L/R)      : Air dash is disabled in realistic mode" % pd,
-			"Climb at ledge: W / Space Pull-Up, A/D Shimmy, idle Hang",
 			"Wall + no movement    : Wall Slide; move to Wall Run",
-			"Existing narrow beams : Balance Walk; jump under handholds to swing",
+			"Narrow beams          : Balance Walk; jump under handholds to swing",
 			"Grapple             : Hook solid city surfaces; release with Space",
 			"Vehicle contact       : Street car stops; Kai takes damage and stumbles",
 			"Drop > 10 m/s        : Light impact damage",
@@ -259,7 +253,7 @@ func show_delivery_status(
 		return
 	delivery_pill.visible = true
 	if completed:
-		delivery_label.text = "DELIVERY COMPLETE // ROOFTOP ROUTE CLEARED"
+		delivery_label.text = "DELIVERY COMPLETE — ROUTE CLEARED"
 		delivery_label.modulate = Color(0.4, 1.0, 0.72)
 	else:
 		delivery_label.text = "DELIVERY %d/%d  •  %s\nWAYPOINT %.0f m" % [
@@ -345,11 +339,11 @@ func _process(delta: float) -> void:
 		if not cycle_nodes.is_empty() and cycle_nodes[0].has_method("get_clock_text"):
 			clock_label.text = "%s | T: TIME" % cycle_nodes[0].get_clock_text()
 		elif in_lab:
-			clock_label.text = "SECTOR-07 LAB | G: LOGS"
+			clock_label.text = "SECTOR-07 LAB | G: INSPECT"
 		elif in_apt:
 			clock_label.text = "KAI'S LOFT | B: ECHO PULSE"
 		else:
-			clock_label.text = "TEST COURSE | H: HELP"
+			clock_label.text = "TRAINING ROOFTOP | H: HELP"
 
 	if debug_panel and debug_panel.visible and debug_telemetry_label:
 		_update_debug_panel(state_name, horiz_speed)
