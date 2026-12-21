@@ -1,0 +1,107 @@
+[gd_scene format=3 uid="uid://dialogue_box_f"]
+
+[ext_resource type="Script" path="res://ui/dialogue_box.gd" id="1_dlg"]
+[ext_resource type="FontFile" path="res://assets/fonts/Chillax-Bold.otf" id="2_chillax"]
+[ext_resource type="FontFile" path="res://assets/fonts/Satoshi-Medium.otf" id="3_satoshi"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_comic_dlg"]
+bg_color = Color(0.96, 0.97, 0.99, 0.97)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.02, 0.02, 0.04, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 14
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 14
+shadow_color = Color(0.01, 0.01, 0.03, 1)
+shadow_size = 1
+shadow_offset = Vector2(7, 7)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_speaker"]
+content_margin_left = 14.0
+content_margin_top = 4.0
+content_margin_right = 14.0
+content_margin_bottom = 4.0
+bg_color = Color(1, 0.86, 0.14, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.02, 0.02, 0.04, 1)
+skew = Vector2(-0.14, 0)
+shadow_color = Color(0.01, 0.01, 0.03, 1)
+shadow_size = 1
+shadow_offset = Vector2(3, 3)
+
+[node name="DialogueBox" type="CanvasLayer"]
+layer = 20
+script = ExtResource("1_dlg")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ComicPanel" type="PanelContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -430.0
+offset_top = -280.0
+offset_right = 430.0
+offset_bottom = -34.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_comic_dlg")
+
+[node name="Margin" type="MarginContainer" parent="Root/ComicPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="Root/ComicPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SpeakerBadge" type="PanelContainer" parent="Root/ComicPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_speaker")
+
+[node name="SpeakerLabel" type="Label" parent="Root/ComicPanel/Margin/VBox/SpeakerBadge"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.03, 0.03, 0.06, 1)
+theme_override_fonts/font = ExtResource("2_chillax")
+theme_override_font_sizes/font_size = 16
+text = "MIRA CHEN"
+
+[node name="BodyLabel" type="Label" parent="Root/ComicPanel/Margin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.05, 0.06, 0.1, 1)
+theme_override_fonts/font = ExtResource("3_satoshi")
+theme_override_font_sizes/font_size = 18
+text = "Dialogue body text"
+autowrap_mode = 3
+
+[node name="ChoicesBox" type="VBoxContainer" parent="Root/ComicPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NextHint" type="Label" parent="Root/ComicPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.2, 0.25, 0.36, 0.9)
+theme_override_font_sizes/font_size = 12
+text = "[SPACE / ENTER / CLICK] Continue"
+horizontal_alignment = 2

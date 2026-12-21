@@ -1,0 +1,44 @@
+[gd_scene format=3 uid="uid://kai_apartment_f"]
+
+[ext_resource type="Script" path="res://levels/apartment/kai_apartment.gd" id="1_apt"]
+[ext_resource type="PackedScene" uid="uid://ct8uij8uqm4j" path="res://entities/player/Player.tscn" id="2_player"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_apt"]
+sky_top_color = Color(0.14, 0.2, 0.5, 1)
+sky_horizon_color = Color(0.98, 0.52, 0.28, 1)
+ground_bottom_color = Color(0.08, 0.08, 0.14, 1)
+ground_horizon_color = Color(0.84, 0.44, 0.26, 1)
+
+[sub_resource type="Sky" id="Sky_apt"]
+sky_material = SubResource("ProceduralSkyMaterial_apt")
+
+[sub_resource type="Environment" id="Environment_apt"]
+background_mode = 2
+sky = SubResource("Sky_apt")
+ambient_light_source = 3
+ambient_light_color = Color(0.56, 0.52, 0.72, 1)
+ambient_light_sky_contribution = 0.55
+ambient_light_energy = 0.95
+tonemap_mode = 3
+tonemap_white = 4.0
+glow_enabled = true
+glow_intensity = 0.35
+glow_bloom = 0.03
+glow_hdr_threshold = 1.6
+
+[node name="KaiApartment" type="Node3D"]
+script = ExtResource("1_apt")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_apt")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.76, 0.35, -0.54, 0, 0.84, 0.54, 0.65, -0.41, 0.64, 0, 10, 0)
+light_color = Color(1, 0.82, 0.62, 1)
+light_energy = 2.2
+shadow_enabled = true
+
+[node name="LoftGeometry" type="Node3D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 5.2)

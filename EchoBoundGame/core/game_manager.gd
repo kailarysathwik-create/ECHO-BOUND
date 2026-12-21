@@ -12,6 +12,7 @@ const VERTICAL_SLICE_SCENE: String = "res://levels/vertical_slice/VerticalSliceL
 const OPENING_CINEMATIC_SCENE: String = "res://levels/cinematics/OpeningCinematic.tscn"
 const INCIDENT_CINEMATIC_SCENE: String = "res://levels/cinematics/IncidentCinematic.tscn"
 const RESEARCH_FACILITY_SCENE: String = "res://levels/facility/ResearchFacility.tscn"
+const KAI_APARTMENT_SCENE: String = "res://levels/apartment/KaiApartment.tscn"
 const MOVEMENT_COURSE_SCENE: String = "res://levels/movement_gym/MovementTestCourse.tscn"
 
 var current_state: GameState = GameState.PLAYING

@@ -29,6 +29,11 @@ config/features=PackedStringArray("4.6", "Forward Plus")
 
 EventBus="*res://core/event_bus.gd"
 GameManager="*res://core/game_manager.gd"
+SoundManager="*res://core/sound_manager.gd"
+
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
 
 [display]
 

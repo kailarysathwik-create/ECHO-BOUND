@@ -44,17 +44,20 @@ const TOON: String = (
 	"shader_type spatial; render_mode specular_disabled;"
 	+ " void fragment(){ALBEDO=COLOR.rgb;"
 	+ " float nv=clamp(dot(NORMAL,VIEW),0.0,0.999);"
-	+ " float rim=pow(max(1.0-nv,0.0001),3.8)*0.30;"
-	+ " EMISSION=vec3(0.22,0.90,1.0)*rim;}"
+	+ " float rim=step(0.68,1.0-nv)*0.34;"
+	+ " EMISSION=vec3(0.18,0.90,1.0)*rim;}"
 	+ " void light(){float n=dot(NORMAL,LIGHT);"
-	+ " float b=n>0.62?1.08:(n>0.06?0.74:0.32);"
-	+ " vec3 sh=n>0.06?vec3(1.0):vec3(0.68,0.64,0.88);"
-	+ " DIFFUSE_LIGHT+=LIGHT_COLOR*b*sh*ATTENUATION/PI;}"
+	+ " float b1=step(0.04,n); float b2=step(0.64,n);"
+	+ " vec2 g=fract(FRAGCOORD.xy/5.0)-vec2(0.5);"
+	+ " float dots=step(length(g),0.34)*(1.0-b1);"
+	+ " vec3 sh=mix(vec3(0.46,0.42,0.72),vec3(0.20,0.18,0.34),dots*0.85);"
+	+ " vec3 lit=mix(sh,mix(vec3(0.90,0.92,0.98),vec3(1.16),b2),b1);"
+	+ " DIFFUSE_LIGHT+=LIGHT_COLOR*lit*ATTENUATION/PI;}"
 )
 const OUTLINE: String = (
 	"shader_type spatial; render_mode unshaded, cull_front;"
-	+ " void vertex(){VERTEX+=NORMAL*0.012;}"
-	+ " void fragment(){ALBEDO=vec3(0.02,0.02,0.06);}"
+	+ " void vertex(){VERTEX+=NORMAL*0.016;}"
+	+ " void fragment(){ALBEDO=vec3(0.015,0.012,0.028);}"
 )
 const TRICK_CLIPS: PackedStringArray = ["antigrav_flip", "corkscrew", "corkscrew_left"]
 const VAULT_CLIPS: PackedStringArray = ["vault", "side_vault_right", "side_vault_left"]
@@ -135,6 +138,7 @@ var _emote_cycle_idx: int = 0
 var _health: Node
 var _vfx: Node = ParkourVfxScript.new()
 var _reload_timer: float = 0.0
+var _echo_cd: float = 0.0
 var _cam_sphere: SphereShape3D
 var _cam_cur_dist: float = 5.5
 var _recover_phase: int = 0
@@ -305,7 +309,10 @@ func _physics_process(delta: float) -> void:
 	if jump:
 		jump_buf_t = 0.12
 	timer -= delta
+	_echo_cd = maxf(0.0, _echo_cd - delta)
 	_vehicle_hit_cd = maxf(0.0, _vehicle_hit_cd - delta)
+	if InputMap.has_action("pk_echo") and Input.is_action_just_pressed("pk_echo"):
+		trigger_echo_pulse()
 	wall_cd -= delta
 	climb_cd -= delta
 	coyote_t = maxf(0.0, coyote_t - delta)
@@ -363,6 +370,10 @@ func _physics_process(delta: float) -> void:
 	if not state in [S.VAULT, S.MANTLE]:
 		var impact: float = -velocity.y
 		move_and_slide()
+		if state == S.GROUND and is_on_floor() and flat.length() > 1.8:
+			var sm := get_node_or_null("/root/SoundManager")
+			if sm and sm.has_method("play_step"):
+				sm.call("play_step", sprinting)
 		if state == S.AIR and is_on_floor():
 			_land(impact)
 		elif state == S.CLIMB and is_on_floor() and velocity.y < -0.5:
@@ -1216,10 +1227,68 @@ func _start_emote(idx: int) -> void:
 	_register_combo(clip.to_upper().replace("_", " "))
 
 
+func trigger_echo_pulse() -> void:
+	if _echo_cd > 0.0 or is_reloading:
+		return
+	_echo_cd = 2.6
+	if _vfx and _vfx.has_method("spawn_echo_sonar"):
+		_vfx.call("spawn_echo_sonar", global_position)
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm and sm.has_method("play_sfx"):
+		sm.call("play_sfx", "echo", -4.0)
+	_register_combo("ECHO SENSE")
+	var beacons: int = 0
+	for n: Node in get_tree().get_nodes_in_group(&"interactable"):
+		if n is Node3D and global_position.distance_to((n as Node3D).global_position) < 55.0:
+			beacons += 1
+	var hud := get_node_or_null("PlayerHUD")
+	if hud and hud.has_method("show_alert"):
+		var txt := "ECHO PULSE ACTIVE — %d NEARBY SIGNALS DETECTED" % beacons
+		hud.show_alert(txt, false, 2.0)
+
+
 func _register_combo(title: String) -> void:
 	combo_count += 1
 	combo_label = title
 	combo_timer = 4.0
+	var sm := get_node_or_null("/root/SoundManager")
+	var hud := get_node_or_null("PlayerHUD")
+	var word: String = ""
+	var col := Color(1.0, 0.86, 0.14)
+	if "GRAPPLE" in title:
+		word = "THWIP!"
+		col = Color(0.24, 0.94, 1.0)
+		if sm:
+			sm.call("play_sfx", "grapple", -4.0)
+	elif "VAULT" in title:
+		word = "VAULT!"
+		if sm:
+			sm.call("play_sfx", "vault", -5.0)
+	elif "SLIDE" in title:
+		word = "SWOOSH!"
+		col = Color(0.24, 0.92, 1.0)
+		if sm:
+			sm.call("play_sfx", "slide", -5.0)
+	elif "WALL" in title or "FLIP" in title or "LEAP" in title:
+		word = "ZIP!"
+		col = Color(0.24, 0.92, 1.0)
+		if sm:
+			sm.call("play_sfx", "jump", -5.0)
+	elif "IMPACT" in title or "STRIKE" in title or "TRAFFIC" in title:
+		word = "BAM!"
+		col = Color(1.0, 0.34, 0.28)
+		if sm:
+			sm.call("play_sfx", "hit", -3.0)
+	elif "ECHO" in title:
+		word = "ECHO!"
+		col = Color(0.28, 0.96, 1.0)
+	elif "BEACON" in title or "DODGE" in title:
+		word = "BOOM!"
+		col = Color(1.0, 0.88, 0.22)
+		if sm:
+			sm.call("play_sfx", "beacon", -4.0)
+	if not word.is_empty() and hud and hud.has_method("spawn_comic_callout"):
+		hud.spawn_comic_callout(word, col)
 
 
 func _poll_keyboard_look(delta: float) -> void:

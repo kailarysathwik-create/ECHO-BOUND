@@ -12,6 +12,7 @@ const CelLib := preload("res://materials/cel_material_library.gd")
 const NPC_CITIZEN_SCENE := preload("res://assets/characters/npc_citizen.glb")
 const COURIER_PACK_SCENE := preload("res://assets/characters/courier_pack.glb")
 const SEDAN_SCENE := preload("res://assets/vehicles/cyber_sedan.glb")
+const DIALOGUE_BOX_SCENE := preload("res://ui/DialogueBox.tscn")
 const CITY_DISPLAY_FONT := preload("res://assets/fonts/Chillax-Bold.otf")
 # [name, x, z, w, d, height, family, open sides (0:+z 1:-z 2:+x 3:-x)]
 const BUILDINGS := [
@@ -27,13 +28,15 @@ const BUILDINGS := [
 # ---------- materials (14 shared + ambient) ----------
 const TOON := (
 	"shader_type spatial; render_mode specular_disabled;"
-	+ " uniform vec4 c:source_color; void fragment(){ALBEDO=c.rgb; EMISSION=c.rgb*0.22;}"
+	+ " uniform vec4 c:source_color; void fragment(){ALBEDO=c.rgb; EMISSION=c.rgb*0.18;}"
 	+ " void light(){float nl=dot(NORMAL,LIGHT);"
-	+ " float b1=smoothstep(-0.08,0.02,nl); float b2=smoothstep(0.42,0.52,nl);"
-	+ " vec3 sh=mix(vec3(0.42,0.40,0.56),vec3(0.76,0.76,0.85),b1);"
-	+ " vec3 lit=mix(sh,vec3(1.06,1.03,0.98),b2)*ATTENUATION;"
-	+ " float rim=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.2)*smoothstep(0.1,0.5,nl);"
-	+ " DIFFUSE_LIGHT+=ALBEDO*LIGHT_COLOR*lit+vec3(0.16,0.24,0.32)*rim*LIGHT_COLOR;}"
+	+ " float b1=step(-0.02,nl); float b2=step(0.48,nl);"
+	+ " vec2 g=fract(FRAGCOORD.xy/5.5)-vec2(0.5);"
+	+ " float dots=step(length(g),0.33)*(1.0-b1);"
+	+ " vec3 ink_sh=mix(vec3(0.36,0.34,0.52),vec3(0.18,0.16,0.28),dots*0.85);"
+	+ " vec3 lit=mix(ink_sh,mix(vec3(0.84,0.85,0.92),vec3(1.10,1.06,0.98),b2),b1)*ATTENUATION;"
+	+ " float rim=step(0.65,1.0-clamp(dot(NORMAL,VIEW),0.0,1.0))*b1*0.26;"
+	+ " DIFFUSE_LIGHT+=ALBEDO*LIGHT_COLOR*lit+vec3(0.18,0.78,0.98)*rim*LIGHT_COLOR;}"
 )
 const GLASS := (
 	"shader_type spatial; render_mode specular_disabled; varying vec3 wp;"
@@ -695,6 +698,43 @@ func _interactables() -> void:
 		rail.material_override = mat("steel")
 		rail.position = Vector3(11.6 + 1.7, 10.75, -4 + s * 1.3)
 		add_child(rail)
+	var dlg_ui := DIALOGUE_BOX_SCENE.instantiate() as CanvasLayer
+	add_child(dlg_ui)
+	var ally := Interact.DialogueNPC.new()
+	ally.name = "CourierAllyInformant"
+	ally.position = Vector3(2.5, 0.0, 10.5)
+	ally.reach = 3.0
+	ally.dialogue_ui = dlg_ui
+	ally.tree = {
+		"root": {
+			"speaker": "Jin [Skyline Scout]",
+			"color": Color(1.0, 0.86, 0.14),
+			"text": "Yo Kai! Watch the Maglev corridor — train warnings flash before arrival. "
+			+ "Press [B] anytime for an Echo Pulse scan.",
+			"choices": [
+				{
+					"label": "Where is the Sector-07 Research Gate?",
+					"next": "gate",
+					"combo": "INTEL: SECTOR-07",
+				},
+				{
+					"label": "Catch you on the rooftops!",
+					"next": "",
+				},
+			],
+		},
+		"gate": {
+			"speaker": "Jin [Skyline Scout]",
+			"color": Color(0.24, 0.92, 1.0),
+			"text": "Check the glowing magenta Sector-07 gate right on Central Plaza at (12.5, 8.5), "
+			+ "or head back inside Kai's Loft on Spawn Roof!",
+			"next": "",
+		},
+	}
+	add_child(ally)
+	var ally_rig := _person_node(0, "wave")
+	ally_rig.rotation.y = PI
+	ally.add_child(ally_rig)
 
 
 # ---------- ambient life ----------

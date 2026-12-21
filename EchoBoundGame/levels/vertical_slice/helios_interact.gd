@@ -124,3 +124,13 @@ class EchoTrace:
 		tw.tween_property(ring, "scale", Vector3(5, 5, 5), 1.2)
 		tw.tween_property(ring, "position:y", 2.5, 1.2)
 		tw.chain().tween_callback(ring.queue_free)
+
+
+class DialogueNPC:
+	extends Base
+	var dialogue_ui: CanvasLayer
+	var tree: Dictionary = {}
+
+	func use(_game) -> void:
+		if dialogue_ui and not tree.is_empty():
+			dialogue_ui.call("start_dialogue", tree, "root")

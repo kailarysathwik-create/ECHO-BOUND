@@ -11,6 +11,10 @@
   - Upgraded `player.gd` camera sweep obstruction (`_trace_camera` SphereShape3D + raycast + `near = 0.08`), city containment (`HeliosCitySim`), smart car braking / light impact (`-9/-10 HP`), Maglev Express dodge banner & `-55 HP` impact, and `1.6s` `ReloadOverlay` death screen.
 - **PHASE E — Research Facility and Incident Cinematic:**
   - Created `IncidentCinematic.tscn` (`incident_cinematic.gd`) featuring Sculta `echo_core.glb` containment breach & `facility_bot.glb` sentinels chaining cleanly into playable `ResearchFacility.tscn` (`research_facility.gd`) with wall-run panels, laser hazards, 3 encrypted logs, core shard pickup, and city return lift.
+- **Ultimate Spider-Man Comic Style + PHASE F & PHASE G Completed:**
+  - **Comic-Book Ink & Ben-Day Halftone Style:** Upgraded `cel_shaded.gdshader`, `cel_outline_pass.tres`, `player.gd`, and `helios_core_city.gd` with thick dark ink silhouettes (`0.0055..0.016`), screen-space Ben-Day halftone dots inside shadows, comic-ink HUD drop shadows, and dynamic angled onomatopoeia popups (`"THWIP!"`, `"VAULT!"`, `"ZIP!"`, `"SWOOSH!"`, `"BAM!"`, `"ECHO!"`, `"BOOM!"`).
+  - **PHASE F — Kai's Apartment, Echo Powers & Dialogue:** Created playable `KaiApartment.tscn` (`kai_apartment.gd`), branching comic `DialogueBox.tscn` (`dialogue_box.gd`) for Mira Chen & Plaza Ally Jin, and `[B] / [D-Pad Left]` Echo Pulse radar wave (`trigger_echo_pulse()`).
+  - **PHASE G — Procedural Audio, Lighting & Optimization:** Added `default_bus_layout.tres` + zero-external-asset `SoundManager` autoload (`core/sound_manager.gd`) synthesizing pooled WAV footsteps, jumps, slides, grapple thwip, Echo sonar, alerts, UI blips, cyber synth loop, and speed-reactive wind bed; tightened bloom and verified split `test_phases_efg.gd` + full QA suite.
 - **Bug Fixes & Player Feel Upgrades:**
   - **Vulkan Shader / Glow Patch Fix:** Guarded `pow()` (`max(..., 0.0001)`) and `normalize()` (`length > 0.0001`) + HDR clamping across `cel_shaded.gdshader`, `cel_outline.gdshader`, and `cel_water.gdshader`; tightened bloom threshold (`1.65`, `glow_bloom = 0.03`), sun shadow distance (`120.0`), and solar panel pedestal mounts (`+0.9m`).
   - **Sprint Double-Jump Fix:** Fixed `_step_air` `elif climb_cd` branch swallowing `jump`/`dodge` while holding `WASD + Shift`, added `0.16s` Coyote Time + `0.12s` Jump Buffer, and reset `flips = 0` on vault/mantle/wall transitions.
@@ -34,8 +38,8 @@
   - Implemented multi-beat dawn opening sequence (`opening_cinematic.gd`) over Helios City & Halo Spire -> tracking Kai stepping out of Kai's Den -> visor Echo signal pulse ring -> `EventBus` letterbox subtitles -> seamless transition into `VerticalSliceLevel.tscn` (skippable cleanly with `Space / Esc / Enter / A`).
 
 ## Current Work
-- **Completed PHASE A, B, C, D, & E**, plus **Sculta 3D Asset Pipeline**, sculpted cel-shaded low-poly NPCs, specialized `D:\fonts\` typography, building-safe camera collision, city perimeter containment, braking traffic & Maglev Train dodge alerts, and HP zero reload overlay.
-- **Ready Next:** **PHASE F — Apartment, Echo mechanics and dialogue** (when approved).
+- **ALL PHASES COMPLETE (PHASES A, B, C, D, E, F, G)** styled in cohesive *Ultimate Spider-Man* cel-shaded comic aesthetic and validated via automated QA & Vulkan GPU inspection.
+- **Ready Next:** Optional content expansion or release packaging export preset.
 
 ## Blockers
 - None.

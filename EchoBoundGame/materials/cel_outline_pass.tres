@@ -5,7 +5,7 @@
 [resource]
 render_priority = 0
 shader = ExtResource("1_outline")
-shader_parameter/outline_color = Color(0.03, 0.03, 0.07, 1)
-shader_parameter/outline_width = 0.004
-shader_parameter/distance_scale = 0.001
-shader_parameter/max_width = 0.036
+shader_parameter/outline_color = Color(0.015, 0.012, 0.025, 1)
+shader_parameter/outline_width = 0.0055
+shader_parameter/distance_scale = 0.0014
+shader_parameter/max_width = 0.048

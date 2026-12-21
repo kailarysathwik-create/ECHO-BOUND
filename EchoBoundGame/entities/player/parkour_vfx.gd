@@ -187,7 +187,7 @@ static func ensure_inputs() -> void:
 		"left": KEY_A, "right": KEY_D, "fwd": KEY_W, "back": KEY_S,
 		"jump": KEY_SPACE, "slide": KEY_C, "dash": KEY_SHIFT, "air_dash": KEY_F,
 		"dodge_l": KEY_Q, "dodge_r": KEY_E, "lock": KEY_TAB, "slowmo": KEY_V,
-		"controls": KEY_H, "time_skip": KEY_T, "interact": KEY_G,
+		"controls": KEY_H, "time_skip": KEY_T, "interact": KEY_G, "echo": KEY_B,
 		"emote_1": KEY_1, "emote_2": KEY_2, "emote_3": KEY_3, "emote_4": KEY_4, "emote_5": KEY_5,
 	}
 	for k: String in keys:
@@ -222,7 +222,7 @@ static func ensure_inputs() -> void:
 		"pk_dodge_l": JOY_BUTTON_LEFT_SHOULDER, "pk_dodge_r": JOY_BUTTON_RIGHT_SHOULDER,
 		"pk_lock": JOY_BUTTON_RIGHT_STICK, "pk_controls": JOY_BUTTON_BACK,
 		"pk_time_skip": JOY_BUTTON_DPAD_UP, "respawn": JOY_BUTTON_DPAD_DOWN,
-		"pk_interact": JOY_BUTTON_X, "ui_cancel": JOY_BUTTON_START,
+		"pk_interact": JOY_BUTTON_X, "pk_echo": JOY_BUTTON_DPAD_LEFT, "ui_cancel": JOY_BUTTON_START,
 	}
 	for act: String in joy_btns:
 		if not InputMap.has_action(act):
@@ -249,6 +249,30 @@ static func ensure_inputs() -> void:
 			jm.axis = t_ax
 			jm.axis_value = 1.0
 			InputMap.action_add_event(t_act, jm)
+
+
+func spawn_echo_sonar(origin: Vector3) -> void:
+	if DisplayServer.get_name() == "headless" or not _player or not _ring_mesh:
+		return
+	var host := _player.get_parent()
+	if not host:
+		return
+	var wave := MeshInstance3D.new()
+	wave.mesh = _ring_mesh
+	wave.top_level = true
+	wave.position = origin + Vector3.UP * 0.85
+	wave.scale = Vector3(0.4, 0.25, 0.4)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.18, 0.96, 1.0, 0.92)
+	wave.material_override = mat
+	host.add_child(wave)
+	var tw := wave.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(wave, "scale", Vector3(26.0, 0.4, 26.0), 0.72).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.72)
+	tw.chain().tween_callback(wave.queue_free)
 
 
 static func make_shader(code: String) -> ShaderMaterial:

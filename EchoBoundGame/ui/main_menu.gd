@@ -6,6 +6,7 @@ const VERTICAL_SLICE_SCENE := "res://levels/vertical_slice/VerticalSliceLevel.ts
 const MOVEMENT_COURSE_SCENE := "res://levels/movement_gym/MovementTestCourse.tscn"
 const OPENING_CINEMATIC_SCENE := "res://levels/cinematics/OpeningCinematic.tscn"
 const INCIDENT_CINEMATIC_SCENE := "res://levels/cinematics/IncidentCinematic.tscn"
+const KAI_APARTMENT_SCENE := "res://levels/apartment/KaiApartment.tscn"
 const MenuGlyphScript := preload("res://ui/menu_glyph.gd")
 const FONT_CHILLAX_BOLD := preload("res://assets/fonts/Chillax-Bold.otf")
 const FONT_CABINET := preload("res://assets/fonts/CabinetGrotesk-Extrabold.otf")
@@ -26,6 +27,7 @@ var _glyphs: Dictionary = {}
 @onready var btn_vertical_slice: Button = $LoadGamePanel/Margin/VBox/BtnVerticalSlice
 @onready var btn_opening: Button = $LoadGamePanel/Margin/VBox/BtnOpeningCinematic
 @onready var btn_phase_e: Button = $LoadGamePanel/Margin/VBox/BtnPhaseEFacility
+@onready var btn_phase_f: Button = $LoadGamePanel/Margin/VBox/BtnPhaseFApartment
 @onready var btn_course: Button = $LoadGamePanel/Margin/VBox/BtnMovementCourse
 @onready var btn_load_back: Button = $LoadGamePanel/Margin/VBox/BtnLoadBack
 
@@ -83,6 +85,8 @@ func _ready() -> void:
 	btn_opening.pressed.connect(_on_new_game)
 	if btn_phase_e:
 		btn_phase_e.pressed.connect(_on_phase_e_facility)
+	if btn_phase_f:
+		btn_phase_f.pressed.connect(_on_phase_f_apartment)
 	btn_course.pressed.connect(_on_movement_course)
 	for btn: Button in _nav_buttons:
 		btn.add_theme_font_override("font", FONT_CHILLAX_BOLD)
@@ -266,11 +270,10 @@ func _show_extras_tab(tab_name: String) -> void:
 		"credits":
 			extras_body.text = (
 				"ECHOBOUND — VERTICAL SLICE (v0.4.0)\n\n"
-				+ "• Engine: Godot 4.6.3 Forward+ / Jolt Physics\n"
-				+ "• Assets & Rigging: Blender 5.1.2 + Sculta Cel Pipeline\n"
-				+ "• AI Navigation: LimboAI City Behavior Trees + NavMesh\n"
-				+ "• Phases Complete: A (Cel), B (Helios), C (Rooftops), "
-				+ "D (Opening), E (Sector-07 Research Lab)"
+				+ "• Stylized Direction: Ultimate Spider-Man Comic Cel + Halftone + Ink Outlines\n"
+				+ "• Procedural Audio Engine: Pooled SFX, Grapple Thwip, Echo Sonar & Wind Bed\n"
+				+ "• Phases Complete: A (Cel), B (Helios), C (Rooftops), D (Opening), "
+				+ "E (Sector-07 Lab), F (Kai's Loft & Dialogue), G (Audio, Lighting & QA)"
 			)
 
 
@@ -306,10 +309,23 @@ func _on_movement_course() -> void:
 
 
 func _on_phase_e_facility() -> void:
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm:
+		sm.call("play_ui", "ui", -5.0)
 	var gm := get_node_or_null("/root/GameManager")
 	if gm:
 		gm.current_state = gm.GameState.CUTSCENE
 	get_tree().change_scene_to_file(INCIDENT_CINEMATIC_SCENE)
+
+
+func _on_phase_f_apartment() -> void:
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm:
+		sm.call("play_ui", "ui", -5.0)
+	var gm := get_node_or_null("/root/GameManager")
+	if gm:
+		gm.current_state = gm.GameState.PLAYING
+	get_tree().change_scene_to_file(KAI_APARTMENT_SCENE)
 
 
 func _on_quit() -> void:

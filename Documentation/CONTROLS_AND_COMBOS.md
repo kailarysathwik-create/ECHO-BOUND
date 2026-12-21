@@ -17,6 +17,8 @@ Press **`H`** (Keyboard) or **`Back/Share/Touchpad`** (Xbox / PS4 / PS5 Controll
 | Focus Slow-Motion (`Front Cam`) | `V` | `LT` | `L2` |
 | Strafe Lock-On | `Tab` | `R3` | `R3` |
 | Emotes (`Wave..Dance`) | `1 - 5` | `Y` (cycle), `D-Pad L/R` | `Triangle` (cycle), `D-Pad L/R` |
+| **Echo Pulse Radar Wave (`"ECHO!"`)** | `B` | `D-Pad Left` | `D-Pad Left` |
+| **Grapple Hook (`"THWIP!"`)** | `Middle Mouse` | `D-Pad Right` | `D-Pad Right` |
 | Advance Day/Night Time (`+2.5h`) | `T` | `D-Pad Up` | `D-Pad Up` |
 | Controls Sheet / Respawn / Pause | `H` / `R` / `Esc` | `View` / `D-Pad Down` / `Menu` | `Share/Touchpad` / `D-Pad Down` / `Options` |
 

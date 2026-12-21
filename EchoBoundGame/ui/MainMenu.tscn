@@ -313,6 +313,14 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
 theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
 text = "PHASE E — SECTOR-07 INCIDENT & RESEARCH LAB"
 
+[node name="BtnPhaseFApartment" type="Button" parent="LoadGamePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "PHASE F — KAI'S LOFT APARTMENT & DIALOGUE"
+
 [node name="BtnMovementCourse" type="Button" parent="LoadGamePanel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2

@@ -7,6 +7,8 @@ var _minimap_frame_counter: int = 0
 var _player: Player
 var _lore_timer: float = 0.0
 var _alert_timer: float = 0.0
+var _comic_layer: Control
+var _comic_cd: float = 0.0
 
 @onready var settings_btn: Button = $SettingsBtn
 @onready var controls_btn: Button = $ControlsBtn
@@ -49,6 +51,11 @@ func _ready() -> void:
 		controls_btn.pressed.connect(_toggle_controls_sheet)
 	_populate_controls_sheet()
 	_player = get_parent() as Player
+	_comic_layer = Control.new()
+	_comic_layer.name = "ComicCalloutLayer"
+	_comic_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_comic_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_comic_layer)
 
 	if minimap_viewport:
 		minimap_viewport.msaa_3d = Viewport.MSAA_DISABLED
@@ -91,6 +98,61 @@ func show_alert(msg: String, urgent: bool = true, duration: float = 0.6) -> void
 		alert_label.modulate = Color(1.0, 0.34, 0.28) if urgent else Color(1.0, 0.82, 0.28)
 		alert_banner.visible = true
 		_alert_timer = maxf(_alert_timer, duration)
+	if urgent:
+		var sm := get_node_or_null("/root/SoundManager")
+		if sm and sm.has_method("play_sfx"):
+			sm.call("play_sfx", "alert", -6.0)
+
+
+func spawn_comic_callout(word: String, bg_tint: Color = Color(1.0, 0.86, 0.14)) -> void:
+	if not _comic_layer or DisplayServer.get_name() == "headless" or _comic_cd > 0.0:
+		return
+	_comic_cd = 0.22
+	var box := PanelContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new()
+	st.bg_color = bg_tint
+	st.border_width_left = 3
+	st.border_width_top = 3
+	st.border_width_right = 3
+	st.border_width_bottom = 3
+	st.border_color = Color(0.02, 0.02, 0.04, 1.0)
+	st.shadow_color = Color(0.01, 0.01, 0.03, 0.98)
+	st.shadow_size = 1
+	st.shadow_offset = Vector2(5, 5)
+	st.content_margin_left = 12.0
+	st.content_margin_right = 12.0
+	st.content_margin_top = 4.0
+	st.content_margin_bottom = 4.0
+	st.skew = Vector2(-0.18, 0.0)
+	box.add_theme_stylebox_override("panel", st)
+
+	var lbl := Label.new()
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.text = word
+	lbl.add_theme_color_override("font_color", Color(0.03, 0.03, 0.06, 1.0))
+	lbl.add_theme_color_override("font_outline_color", Color(1.0, 1.0, 1.0, 1.0))
+	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.add_theme_font_size_override("font_size", 22)
+	var font_res := load("res://assets/fonts/CabinetGrotesk-Extrabold.otf") as Font
+	if font_res:
+		lbl.add_theme_font_override("font", font_res)
+	box.add_child(lbl)
+
+	var vp_sz: Vector2 = get_viewport().get_visible_rect().size
+	var cx: float = clampf(vp_sz.x * randf_range(0.32, 0.64), 240.0, vp_sz.x - 220.0)
+	var cy: float = clampf(vp_sz.y * randf_range(0.24, 0.42), 140.0, vp_sz.y - 200.0)
+	box.position = Vector2(cx, cy)
+	box.rotation_degrees = randf_range(-10.0, 10.0)
+	box.scale = Vector2(0.35, 0.35)
+	_comic_layer.add_child(box)
+
+	var tw := box.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(box, "scale", Vector2(1.08, 1.08), 0.14).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(box, "position:y", cy - 28.0, 0.68)
+	tw.chain().tween_property(box, "modulate:a", 0.0, 0.18)
+	tw.chain().tween_callback(box.queue_free)
 
 
 func hide_alert() -> void:
@@ -159,6 +221,7 @@ func _populate_controls_sheet() -> void:
 			"Z / X                  : Flow Sprint / Crouch",
 			"Flow moves auto-trigger from jumps, wall rebounds, impacts, and recovery",
 			"H / %s    : Toggle Controls Sheet" % menu_b,
+			"B / D-Pad Left         : Echo Pulse Radar Wave",
 		])
 	if combos_label:
 		var pj: String = "Space/%s" % btn_j
@@ -211,6 +274,7 @@ func _toggle_controls_sheet() -> void:
 
 
 func _process(delta: float) -> void:
+	_comic_cd = maxf(0.0, _comic_cd - delta)
 	if _lore_timer > 0.0:
 		_lore_timer -= delta
 		if _lore_timer <= 0.0 and lore_card:
@@ -274,10 +338,16 @@ func _process(delta: float) -> void:
 			sc_path.ends_with("ResearchFacility.tscn")
 			or get_tree().root.find_child("EchoCoreReactor", true, false) != null
 		)
+		var in_apt: bool = (
+			sc_path.ends_with("KaiApartment.tscn")
+			or get_tree().root.find_child("MiraChenNPC", true, false) != null
+		)
 		if not cycle_nodes.is_empty() and cycle_nodes[0].has_method("get_clock_text"):
 			clock_label.text = "%s | T: TIME" % cycle_nodes[0].get_clock_text()
 		elif in_lab:
 			clock_label.text = "SECTOR-07 LAB | G: LOGS"
+		elif in_apt:
+			clock_label.text = "KAI'S LOFT | B: ECHO PULSE"
 		else:
 			clock_label.text = "TEST COURSE | H: HELP"
 

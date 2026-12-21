@@ -16,6 +16,8 @@ const CORKBOARD_NOTES: Array[String] = [
 ]
 
 var _stations: Array[Dictionary] = []
+var _loft_door_pos := Vector3(3.8, 0.8, 0.0)
+var _near_loft_door: bool = false
 var _active_idx: int = -1
 var _intel_idx: int = 0
 var _clue_idx: int = 0
@@ -218,6 +220,8 @@ func _process(delta: float) -> void:
 			best_idx = si
 
 	_active_idx = best_idx
+	var door_dist: float = player.global_position.distance_to(to_global(_loft_door_pos))
+	_near_loft_door = _active_idx < 0 and door_dist < 2.2
 	if _active_marker:
 		_active_marker.visible = _active_idx >= 0
 		if _active_idx >= 0:
@@ -227,11 +231,17 @@ func _process(delta: float) -> void:
 	if hud:
 		if _active_idx >= 0:
 			hud.show_interact_prompt(str(_stations[_active_idx]["prompt"]))
+		elif _near_loft_door:
+			hud.show_interact_prompt("[G / X] Enter Kai's Loft Interior (Phase F)")
 		elif hud.has_method("hide_interact_prompt"):
 			hud.hide_interact_prompt()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _near_loft_door and event.is_action_pressed("pk_interact"):
+		get_tree().call_deferred("change_scene_to_file", "res://levels/apartment/KaiApartment.tscn")
+		get_viewport().set_input_as_handled()
+		return
 	if _active_idx < 0:
 		return
 	var triggered: bool = event.is_action_pressed("pk_interact")
@@ -280,3 +290,5 @@ func _trigger_station(sid: String) -> void:
 					player._vfx.spawn_ring(player.global_position + Vector3.UP * 0.2, Color(0.25, 0.96, 0.92))
 			if hud:
 				hud.show_lore_card("ECHO GEAR WORKBENCH", "Visor resonance synced & runner pack tuned.", 3.8)
+		"apartment":
+			get_tree().call_deferred("change_scene_to_file", "res://levels/apartment/KaiApartment.tscn")

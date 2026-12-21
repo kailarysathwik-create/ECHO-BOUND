@@ -61,24 +61,27 @@ void fragment() {
 
 void light() {
 	float ndotl = dot(NORMAL, LIGHT);
-	float atten = smoothstep(0.28, 0.74, clamp(ATTENUATION, 0.0, 1.0));
+	float atten = smoothstep(0.32, 0.56, clamp(ATTENUATION, 0.0, 1.0));
+	float soft = max(band_softness * 0.45, 0.012);
 
-	float ndotl_band = smoothstep(
-		shadow_threshold - band_softness, shadow_threshold + band_softness, ndotl
-	);
+	float ndotl_band = smoothstep(shadow_threshold - soft, shadow_threshold + soft, ndotl);
 	float mid_band = min(ndotl_band, atten);
-	float hi_band = smoothstep(
-		highlight_threshold - band_softness, highlight_threshold + band_softness, ndotl
-	) * atten;
+	float hi_band = smoothstep(highlight_threshold - soft, highlight_threshold + soft, ndotl) * atten;
 
-	vec3 toon_ramp = mix(shadow_tint.rgb, vec3(1.0), mid_band);
-	toon_ramp = mix(toon_ramp, vec3(1.12), hi_band * 0.25);
-	DIFFUSE_LIGHT += clamp(ALBEDO * LIGHT_COLOR * toon_ramp * 0.34, vec3(0.0), vec3(2.5));
+	// Ultimate Spider-Man comic Ben-Day halftone dots inside shadowed regions
+	vec2 ht_grid = fract(FRAGCOORD.xy / 5.5) - vec2(0.5);
+	float ht_dot = step(length(ht_grid), 0.34);
+	float sh_mask = clamp(1.0 - mid_band, 0.0, 1.0);
+	vec3 comic_sh = mix(shadow_tint.rgb, shadow_tint.rgb * 0.48, ht_dot * sh_mask * 0.85);
+
+	vec3 toon_ramp = mix(comic_sh, vec3(1.04), mid_band);
+	toon_ramp = mix(toon_ramp, vec3(1.18), hi_band * 0.28);
+	DIFFUSE_LIGHT += clamp(ALBEDO * LIGHT_COLOR * toon_ramp * 0.36, vec3(0.0), vec3(2.6));
 
 	vec3 sum_v = LIGHT + VIEW;
 	float sum_len = length(sum_v);
 	vec3 half_vec = (sum_len > 0.0005) ? (sum_v / sum_len) : NORMAL;
 	float ndoth = max(dot(NORMAL, half_vec), 0.0);
-	float spec = smoothstep(0.92, 0.95, ndoth) * specular_strength * mid_band;
+	float spec = smoothstep(0.91, 0.93, ndoth) * specular_strength * mid_band;
 	SPECULAR_LIGHT += clamp(LIGHT_COLOR * spec, vec3(0.0), vec3(1.5));
 }

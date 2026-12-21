@@ -49,10 +49,10 @@ func _blue_hour_environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 0.9
 	env.glow_enabled = true
-	env.glow_intensity = 0.8
-	env.glow_strength = 1.25
-	env.glow_bloom = 0.12
-	env.glow_hdr_threshold = 0.9
+	env.glow_intensity = 0.42
+	env.glow_strength = 1.05
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.55
 	env.fog_enabled = true
 	env.fog_light_color = Color("596b94")
 	env.fog_density = 0.0028

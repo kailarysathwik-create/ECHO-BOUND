@@ -951,59 +951,8 @@ func _test_level_and_perf_optimizations() -> void:
 
 	level.queue_free()
 	await physics_frame
-	await _test_fonts_sculta_and_phase_e()
-
-
-func _test_fonts_sculta_and_phase_e() -> void:
-	for fpath: String in [
-		"res://ui/echobound_theme.tres",
-		"res://assets/fonts/Chillax-Bold.otf",
-		"res://assets/fonts/Satoshi-Medium.otf",
-		"res://assets/fonts/CabinetGrotesk-Extrabold.otf",
-		"res://assets/characters/npc_citizen.glb",
-		"res://assets/characters/courier_pack.glb",
-		"res://assets/characters/facility_bot.glb",
-		"res://assets/vehicles/cyber_sedan.glb",
-		"res://assets/vehicles/maglev_train.glb",
-		"res://assets/city/street_lamp.glb",
-		"res://assets/city/cyber_kiosk.glb",
-		"res://assets/city/rooftop_turbine.glb",
-		"res://assets/city/perimeter_pylon.glb",
-		"res://assets/facility/echo_core.glb",
-	]:
-		_assert(ResourceLoader.exists(fpath), "Missing font/Sculta asset: %s" % fpath)
-
-	var inc_scene := load("res://levels/cinematics/IncidentCinematic.tscn") as PackedScene
-	_assert(inc_scene != null, "IncidentCinematic.tscn failed to load")
-	if inc_scene:
-		var inc := inc_scene.instantiate()
-		root.add_child(inc)
-		await physics_frame
-		await process_frame
-		_assert(
-			inc.get_node_or_null("ChamberRoot/IncidentEchoCore") != null,
-			"IncidentCinematic missing IncidentEchoCore"
-		)
-		inc.queue_free()
-		await physics_frame
-
-	var fac_scene := load("res://levels/facility/ResearchFacility.tscn") as PackedScene
-	_assert(fac_scene != null, "ResearchFacility.tscn failed to load")
-	if fac_scene:
-		var fac := fac_scene.instantiate()
-		root.add_child(fac)
-		for _f in 12:
-			await physics_frame
-		var fac_player := fac.get_node_or_null("Player") as Player
-		_assert(fac_player != null and fac_player.is_on_floor(), "ResearchFacility Player not grounded")
-		_assert(
-			fac.get_node_or_null("LabGeometry/EchoCoreReactor") != null
-			and fac.get_node_or_null("LabGeometry/FacilitySentinel_0") != null
-			and fac.get_node_or_null("LabGeometry/ExitPad") != null,
-			"ResearchFacility missing EchoCoreReactor, Sentinels, or ExitPad"
-		)
-		fac.queue_free()
-		await physics_frame
+	var efg := load("res://test/test_phases_efg.gd")
+	await efg.run_all(self, root)
 
 
 func _count_csg_nodes(node: Node) -> int:
