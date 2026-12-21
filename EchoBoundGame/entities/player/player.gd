@@ -86,7 +86,7 @@ const STATE_NAMES: PackedStringArray = [
 ]
 
 @export var spawn_test_course: bool = true
-@export var realistic_traversal: bool = true
+@export var realistic_traversal: bool = false
 @export var walk_speed: float = 4.6
 @export var run_speed: float = 9.0
 @export var jump_force: float = 6.6
@@ -368,7 +368,7 @@ func _physics_process(delta: float) -> void:
 			combo_label = ""
 	if Input.is_action_just_pressed("pk_lock"):
 		strafing = not strafing
-	if Input.is_action_just_pressed("pk_slowmo") and not realistic_traversal:
+	if Input.is_action_just_pressed("pk_slowmo") and not realistic_traversal and field_g >= 0.6:
 		if manual_slowmo:
 			manual_slowmo = false
 		elif not _focus or float(_focus.get("current_focus")) > 8.0:
@@ -704,7 +704,7 @@ func _step_air(
 		)
 	if field_g < 0.6 and state == S.AIR and current != "zerog_pulse" and current != "zerog_drift":
 		_play("zerog_drift", 0.14)
-	elif realistic_traversal and state == S.AIR and velocity.y < -10.0 and current != fall_clip:
+	elif state == S.AIR and velocity.y < -10.0 and not LAND_AT.has(current) and current != fall_clip:
 		_play(fall_clip, 0.12)
 
 

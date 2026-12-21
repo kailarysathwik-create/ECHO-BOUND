@@ -106,8 +106,10 @@ func _test_runner_rig_and_animations() -> void:
 
 	var player: Player = player_scene.instantiate() as Player
 	_assert(player != null, "Player instantiation failed")
-	_assert(player.realistic_traversal, "Player should default to realistic traversal")
-	player.realistic_traversal = false
+	_assert(
+		not player.realistic_traversal,
+		"Player should default to full traversal with double jump, air dash, and flips"
+	)
 	host.add_child(player)
 
 	await physics_frame
@@ -182,7 +184,37 @@ func _test_runner_rig_and_animations() -> void:
 				"LAND_AT out of bounds for clip: " + clip_key
 			)
 
-	# Verify the attached controller's default realistic profile and new impact sequence.
+	# Verify default stylized traversal allows double jump, air dash, and ground side flip
+	player.state = Player.S.AIR
+	player.coyote_t = 0.0
+	player.flips = 0
+	player.velocity = Vector3(0.0, 2.0, -7.0)
+	player._step_air(0.016, Vector3.FORWARD, Vector3(0.0, 0.0, -7.0), true, Vector3.RIGHT, 0.0, 0)
+	_assert(
+		player.flips == 1 and player.velocity.y >= player.jump_force - 0.1,
+		"Default traversal failed to trigger double jump flip"
+	)
+	player.global_position = Vector3(0.0, 5.0, 0.0)
+	player.state = Player.S.AIR
+	player.can_dash = true
+	player.flips = 1
+	player.velocity = Vector3(0.0, 2.0, -7.0)
+	Input.action_press("pk_air_dash")
+	await physics_frame
+	await physics_frame
+	_assert(player.state == Player.S.DASH, "Default traversal failed to trigger air dash")
+	Input.action_release("pk_air_dash")
+	player.global_position = Vector3.ZERO
+	await physics_frame
+	player.state = Player.S.GROUND
+	player.velocity = Vector3.ZERO
+	player._step_ground(0.016, Vector3.ZERO, Vector3.ZERO, false, Vector3.RIGHT, 1, "")
+	_assert(
+		player.state == Player.S.AIR and player.current == "side_flip_right",
+		"Default traversal failed to trigger ground side flip on dodge right"
+	)
+
+	# Verify optional realistic profile and heavy impact recovery sequence.
 	player.realistic_traversal = true
 	player.state = Player.S.AIR
 	player.coyote_t = 0.0
@@ -200,6 +232,7 @@ func _test_runner_rig_and_animations() -> void:
 	player._step_air(0.016, Vector3.ZERO, Vector3.ZERO, false, Vector3.RIGHT, 0.0, 0)
 	Input.action_release("pk_air_dash")
 	_assert(player.state != Player.S.DASH, "Realistic traversal allowed a mid-air dash input")
+	player.slow_t = 0.0
 	player._slowmo(0.4, 0.3)
 	_assert(player.slow_t == 0.0, "Realistic traversal should not enter slow motion")
 	player._health.take_damage(60.0)
