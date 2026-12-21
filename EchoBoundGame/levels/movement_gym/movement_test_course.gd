@@ -22,6 +22,7 @@ func _ready() -> void:
 	_build_station_wall_run_canyon()
 	_build_station_climb_tower()
 	_build_station_skydrop_rings()
+	_build_station_echo_and_flow()
 	_build_course_exit_hint()
 
 
@@ -356,7 +357,7 @@ func _build_station_climb_tower() -> void:
 		Vector3(2.1, 2.0, -48.6), Color(0.42, 0.44, 0.52), root, 0.0, true
 	)
 	_add_label(
-		"7. VERTICAL WALL CLIMB (W+SPACE -> TOP MANTLE OR SPACE LEAP BACK)",
+		"7. LEDGE MANTLE & WALL REBOUND (SPACE NEAR LEDGE)",
 		Vector3(0.0, 6.4, -55.2),
 		Color(0.4, 0.96, 0.92)
 	)
@@ -406,4 +407,90 @@ func _build_station_skydrop_rings() -> void:
 		"8. SKY-DROP TRICKS (SPACE / Q / E / S+SPACE FLIPS | F DASH -> ROLL LAND)",
 		Vector3(20.5, 12.8, -60.0),
 		Color(1.0, 0.84, 0.38)
+	)
+
+
+func _build_station_echo_and_flow() -> void:
+	var root := Node3D.new()
+	root.name = "Station9_EchoAndFlow"
+	add_child(root)
+
+	# Narrow balance beam ("beam" group) & elevated swing bar ("flow_bar" group)
+	var beam := _add_block(
+		"BalanceBeam", Vector3(0.38, 0.25, 10.0),
+		Vector3(44.0, 1.15, -14.0), Color(0.95, 0.72, 0.28), root, 0.25
+	)
+	var beam_body := beam.get_node_or_null("StaticBody3D")
+	if not beam_body:
+		for ch in beam.get_children():
+			if ch is StaticBody3D:
+				ch.add_to_group(&"beam")
+	else:
+		beam_body.add_to_group(&"beam")
+	_add_block(
+		"BeamPadStart", Vector3(3.0, 1.0, 3.0),
+		Vector3(44.0, 0.5, -7.5), Color(0.46, 0.52, 0.62), root
+	)
+	_add_block(
+		"BeamPadEnd", Vector3(3.0, 1.0, 3.0),
+		Vector3(44.0, 0.5, -20.5), Color(0.46, 0.52, 0.62), root
+	)
+	var bar := _add_block(
+		"SwingBar", Vector3(3.2, 0.16, 0.16),
+		Vector3(44.0, 3.2, -26.0), Color(0.18, 0.90, 1.0), root, 1.4
+	)
+	for ch in bar.get_children():
+		if ch is StaticBody3D:
+			ch.add_to_group(&"flow_bar")
+
+	# Echo Layer Bridge ("echo" group) — hold Left Ctrl to solidify
+	_add_block(
+		"EchoStartPad", Vector3(5.0, 2.4, 5.0),
+		Vector3(44.0, 1.2, -35.0), Color(0.40, 0.44, 0.56), root
+	)
+	_add_block(
+		"EchoEndPad", Vector3(5.0, 2.4, 5.0),
+		Vector3(44.0, 1.2, -55.0), Color(0.40, 0.44, 0.56), root
+	)
+	var echo_bridge := _add_block(
+		"EchoLayerBridge", Vector3(3.2, 0.35, 14.0),
+		Vector3(44.0, 2.22, -45.0), Color(0.22, 0.96, 0.90), root, 0.8
+	)
+	echo_bridge.add_to_group(&"echo")
+	for ch in echo_bridge.get_children():
+		if ch is StaticBody3D:
+			ch.collision_layer = 2
+			ch.collision_mask = 0
+			ch.add_to_group(&"echo")
+
+	# Antigravity Low-G Field ("antigrav" group) — V fires Zero-G Echo Pulse
+	_add_block(
+		"LowGPadEnd", Vector3(6.0, 2.4, 6.0),
+		Vector3(44.0, 1.2, -77.0), Color(0.24, 0.58, 0.96), root, 0.3
+	)
+	var field := Area3D.new()
+	field.name = "AntigravField"
+	field.position = Vector3(44.0, 6.5, -66.0)
+	field.add_to_group(&"antigrav")
+	field.set_meta("g", 0.25)
+	var fcs := CollisionShape3D.new()
+	var fbs := BoxShape3D.new()
+	fbs.size = Vector3(9.0, 12.0, 18.0)
+	fcs.shape = fbs
+	field.add_child(fcs)
+	var vis := MeshInstance3D.new()
+	var vm := BoxMesh.new()
+	vm.size = fbs.size
+	var vmat := StandardMaterial3D.new()
+	vmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	vmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	vmat.albedo_color = Color(0.28, 0.68, 1.0, 0.08)
+	vm.material = vmat
+	vis.mesh = vm
+	field.add_child(vis)
+	root.add_child(field)
+	_add_label(
+		"9. BALANCE BEAM / SWING BAR / ECHO BRIDGE (HOLD CTRL) / LOW-G (V PULSE)",
+		Vector3(44.0, 4.6, -35.0),
+		Color(0.26, 0.98, 0.92)
 	)

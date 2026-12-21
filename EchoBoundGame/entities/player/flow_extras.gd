@@ -5,7 +5,7 @@ const FLOW_SCENE: PackedScene = preload("res://entities/player/flow_moves.glb")
 const LOOP_CLIPS: PackedStringArray = [
 	"sprint", "crouch_walk", "crouch_idle", "balance_walk", "ledge_hang",
 	"ledge_shimmy_right", "ledge_shimmy_left", "bar_swing", "wall_slide",
-	"lie_dazed", "fall",
+	"lie_dazed", "fall", "zerog_drift",
 ]
 const FLOW_INPUTS: Dictionary = {
 	"flow_sprint": KEY_Z,
@@ -338,7 +338,11 @@ func _load_animations() -> void:
 			push_warning("Could not add Flow animation: %s" % clip_name)
 
 	instance.free()
-	_loaded = _player.anim.has_animation("sprint") and _player.anim.has_animation("front_handspring")
+	_loaded = (
+		_player.anim.has_animation("sprint")
+		and _player.anim.has_animation("front_handspring")
+		and _player.anim.has_animation("echo_attune")
+	)
 	_player.set("current", "")
 	_player.call("_play", "idle", 0.0)
 	if not _loaded:

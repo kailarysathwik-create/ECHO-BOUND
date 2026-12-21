@@ -57,6 +57,9 @@ var saved_time_hours: float = 6.5
 var saved_beacons: PackedInt32Array = PackedInt32Array()
 var saved_mission_id: String = ""
 var saved_mission_step: int = 0
+var saved_credits: int = 180
+var saved_deliveries: int = 0
+var saved_health: float = 100.0
 var pending_restore_save: bool = false
 var mouse_sensitivity_scale: float = 1.0
 var base_fov: float = 75.0
@@ -220,7 +223,20 @@ func save_progress(
 	cfg.set_value("progress", "mission_id", saved_mission_id)
 	cfg.set_value("progress", "mission_step", saved_mission_step)
 	cfg.set_value("progress", "campaign_stage", int(saved_campaign_stage))
+	cfg.set_value("progress", "credits", saved_credits)
+	cfg.set_value("progress", "deliveries", saved_deliveries)
+	cfg.set_value("progress", "health", saved_health)
 	cfg.save(SAVE_PATH)
+
+
+func record_delivery_completion(credits_reward: int) -> void:
+	saved_credits += maxi(0, credits_reward)
+	saved_deliveries += 1
+	if has_active_save:
+		save_progress(
+			saved_scene, saved_player_pos, saved_time_hours,
+			saved_beacons, saved_mission_id, saved_mission_step,
+		)
 
 
 func _load_save_metadata() -> void:
@@ -236,6 +252,9 @@ func _load_save_metadata() -> void:
 	saved_time_hours = float(cfg.get_value("progress", "hour", 6.5))
 	saved_mission_id = str(cfg.get_value("progress", "mission_id", ""))
 	saved_mission_step = int(cfg.get_value("progress", "mission_step", 0))
+	saved_credits = int(cfg.get_value("progress", "credits", 180))
+	saved_deliveries = int(cfg.get_value("progress", "deliveries", 0))
+	saved_health = clampf(float(cfg.get_value("progress", "health", 100.0)), 1.0, 100.0)
 	var stage_number: int = int(cfg.get_value("progress", "campaign_stage", 0))
 	saved_campaign_stage = (
 		stage_number as CampaignStage
@@ -257,6 +276,9 @@ func clear_progress() -> void:
 	saved_beacons.clear()
 	saved_mission_id = ""
 	saved_mission_step = 0
+	saved_credits = 180
+	saved_deliveries = 0
+	saved_health = 100.0
 	campaign_stage = CampaignStage.NONE
 	saved_campaign_stage = CampaignStage.NONE
 	free_roam_only = false

@@ -14,13 +14,14 @@ const CelLib := preload("res://materials/cel_material_library.gd")
 const ParkourVfxScript := preload("res://entities/player/parkour_vfx.gd")
 const InertialSmootherScript := preload("res://entities/player/inertial_smoother.gd")
 const FlowExtrasScript := preload("res://entities/player/flow_extras.gd")
+const EchoTraversalScript := preload("res://entities/player/echo_traversal.gd")
 const FocusManagerScript := preload("res://core/focus_manager.gd")
 const LOOPS: PackedStringArray = [
 	"idle", "idle_relaxed", "run", "wall_run", "wall_run_left",
 	"wall_climb", "antigrav_float", "run_back", "strafe_left", "strafe_right",
 	"sprint", "crouch_walk", "crouch_idle", "balance_walk", "ledge_hang",
 	"ledge_shimmy_right", "ledge_shimmy_left", "bar_swing", "wall_slide",
-	"fall", "lie_dazed",
+	"fall", "lie_dazed", "zerog_drift",
 ]
 const LAND_AT: Dictionary = {
 	"jump": 0.84, "jump_left": 0.84, "antigrav_flip": 0.96, "corkscrew": 1.0,
@@ -62,11 +63,13 @@ const TOON: String = (
 )
 const OUTLINE: String = (
 	"shader_type spatial; render_mode unshaded, cull_front;"
+	+ " uniform vec3 col = vec3(0.015, 0.012, 0.028);"
+	+ " uniform float w_bias = 0.0;"
 	+ " void vertex(){vec4 vp=MODELVIEW_MATRIX*vec4(VERTEX,1.0);"
 	+ " vec3 rn=(MODELVIEW_NORMAL_MATRIX*NORMAL).xyz;"
 	+ " float nl=length(rn); vec3 vn=(nl>0.0001)?(rn/nl):vec3(0.0,0.0,1.0);"
-	+ " vp.xyz+=vn*min(0.0020+length(vp.xyz)*0.0009,0.012); POSITION=PROJECTION_MATRIX*vp;}"
-	+ " void fragment(){ALBEDO=vec3(0.015,0.012,0.028);}"
+	+ " vp.xyz+=vn*min(0.0020+w_bias+length(vp.xyz)*0.0009,0.018); POSITION=PROJECTION_MATRIX*vp;}"
+	+ " void fragment(){ALBEDO=col;}"
 )
 const TRICK_CLIPS: PackedStringArray = ["antigrav_flip", "corkscrew", "corkscrew_left"]
 const VAULT_CLIPS: PackedStringArray = ["vault", "side_vault_right", "side_vault_left"]
@@ -138,7 +141,15 @@ var is_reloading: bool = false
 var interior_camera_mode: bool = false
 var smooth: SkeletonModifier3D
 var _flow_extras: Node
+var _echo_traversal: Node
 var _focus: Node
+var grav_scale: float = 1.0
+var air_ctrl: float = 1.0
+var fall_clip: String = "fall"
+var outline_mat: ShaderMaterial
+var echo_attuned: bool = false
+var resonance: float = 100.0
+var field_g: float = 1.0
 var _vehicle_hit_cd: float = 0.0
 
 var _spawn_position: Vector3 = Vector3.ZERO
@@ -166,6 +177,10 @@ func _ready() -> void:
 	_flow_extras.name = "FlowExtras"
 	add_child(_flow_extras)
 	_flow_extras.call("setup", self)
+	_echo_traversal = EchoTraversalScript.new()
+	_echo_traversal.name = "EchoTraversal"
+	add_child(_echo_traversal)
+	_echo_traversal.call("setup", self)
 	ParkourVfxScript.setup_camera(self, cam)
 	cam.near = 0.08
 	_cam_sphere = SphereShape3D.new()
@@ -201,6 +216,8 @@ func _exit_tree() -> void:
 func respawn() -> void:
 	if _flow_extras and _flow_extras.has_method("cancel_traversal"):
 		_flow_extras.call("cancel_traversal")
+	if _echo_traversal and _echo_traversal.has_method("reset_state"):
+		_echo_traversal.call("reset_state")
 	Engine.time_scale = 1.0
 	bt_intensity = 0.0
 	manual_slowmo = false
@@ -232,9 +249,12 @@ func respawn() -> void:
 	if hud and hud.has_method("hide_reload"):
 		hud.hide_reload()
 	if _health:
-		_health.is_dead = false
-		_health.current_health = _health.max_health
-		_health.health_changed.emit(_health.current_health, _health.max_health)
+		if _health.has_method("heal_full"):
+			_health.heal_full()
+		else:
+			_health.is_dead = false
+			_health.current_health = _health.max_health
+			_health.health_changed.emit(_health.current_health, _health.max_health)
 	facing = Vector3.FORWARD
 	col.disabled = false
 	_height(1.8)
@@ -502,6 +522,7 @@ func _step_state(
 			if timer <= 0.0:
 				if _recover_phase == 0 and anim.has_animation("lie_dazed"):
 					_recover_phase = 1
+					_height(0.85)
 					_play("lie_dazed", 0.08)
 					timer = clampf(anim.get_animation("lie_dazed").length * 0.35, 0.7, 1.2)
 				elif _recover_phase == 0:
@@ -518,6 +539,7 @@ func _step_state(
 					timer = clampf(anim.get_animation(recover_clip).length, 0.45, 1.6)
 				else:
 					_recover_phase = 0
+					_height(1.8)
 					state = S.GROUND
 					velocity = Vector3.ZERO
 					_play("idle", 0.08)
@@ -609,12 +631,12 @@ func _step_air(
 ) -> void:
 	var target_spd: float = run_speed if sprinting else walk_speed
 	if wish != Vector3.ZERO:
-		var air_rate: float = 40.0 if flat.length() > target_spd else 14.0
+		var air_rate: float = (40.0 if flat.length() > target_spd else 14.0) * air_ctrl
 		flat = flat.move_toward(wish * target_spd, air_rate * delta)
 	velocity.x = flat.x
 	velocity.z = flat.z
 
-	velocity.y -= gravity * delta
+	velocity.y -= gravity * grav_scale * delta
 
 	var n: Vector3 = _wall()
 	var dash_pressed: bool = not realistic_traversal and (
@@ -680,8 +702,10 @@ func _step_air(
 		anim.speed_scale = clampf(
 			(catch_t - 0.06 - anim.current_animation_position) / 0.2, 0.0, 1.0
 		)
-	if realistic_traversal and state == S.AIR and velocity.y < -10.0 and current != "fall":
-		_play("fall", 0.12)
+	if field_g < 0.6 and state == S.AIR and current != "zerog_pulse" and current != "zerog_drift":
+		_play("zerog_drift", 0.14)
+	elif realistic_traversal and state == S.AIR and velocity.y < -10.0 and current != fall_clip:
+		_play(fall_clip, 0.12)
 
 
 func _step_wall(
@@ -1327,7 +1351,8 @@ func _setup_character() -> void:
 	if use_hero and KAI_ALBEDO_TEX:
 		toon.set_shader_parameter("albedo_tex", KAI_ALBEDO_TEX)
 		toon.set_shader_parameter("use_albedo_tex", true)
-	toon.next_pass = ParkourVfxScript.make_shader(OUTLINE)
+	outline_mat = ParkourVfxScript.make_shader(OUTLINE)
+	toon.next_pass = outline_mat
 	var named_runner: bool = false
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		if mi is MeshInstance3D:

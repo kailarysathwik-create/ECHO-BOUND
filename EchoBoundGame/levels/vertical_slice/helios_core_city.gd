@@ -312,11 +312,13 @@ func _build_rooftop_climb_tower() -> void:
 
 func _build_preserved_city_systems() -> void:
 	_build_ocean()
+	var cel_arch: ShaderMaterial = CelLib.architecture()
+	var cel_parkour: ShaderMaterial = CelLib.parkour_surface()
 	CityFurnitureScript.populate(
-		self, _get_box_mesh, mat("concrete_white"), _night_lamps, _plaza_lights, _flying_cars
+		self, _get_box_mesh, cel_arch, _night_lamps, _plaza_lights, _flying_cars
 	)
 	CityFurnitureScript.build_boundaries_and_transit(
-		self, _get_box_mesh, mat("concrete_white"), _night_lamps, _flying_cars
+		self, _get_box_mesh, cel_arch, _night_lamps, _flying_cars
 	)
 	_build_rooftop_climb_tower()
 	var buildings := Node3D.new()
@@ -326,11 +328,11 @@ func _build_preserved_city_systems() -> void:
 	# Placed directly on the main Helios ground plaza (y = 0.0), facing Central Core spawn
 	safehouse.position = Vector3(-4.0, 0.0, -34.0)
 	buildings.add_child(safehouse)
-	safehouse.build(_get_box_mesh, mat("concrete_white"), _night_lamps)
-	HeliosDistrictsScript.build_all(self, _get_box_mesh, mat("concrete_white"))
+	safehouse.build(_get_box_mesh, cel_arch, _night_lamps)
+	HeliosDistrictsScript.build_all(self, _get_box_mesh, cel_arch)
 	var phase_c := PhaseCScript.new()
 	add_child(phase_c)
-	phase_c.build(_get_box_mesh, mat("yellow"), mat("concrete_white"))
+	phase_c.build(_get_box_mesh, cel_parkour, cel_arch)
 	_build_sector07_plaza_gate()
 	_ensure_city_surface_collision_layers()
 
@@ -358,8 +360,12 @@ func _ensure_city_surface_collision_layers() -> void:
 func _tag_solid_descendants(node: Node) -> void:
 	if node is StaticBody3D:
 		var body := node as StaticBody3D
-		body.collision_layer |= 1
-		body.add_to_group(&"climbable_surface")
+		if body.is_in_group(&"echo"):
+			body.collision_layer = 2
+			body.collision_mask = 0
+		else:
+			body.collision_layer |= 1
+			body.add_to_group(&"climbable_surface")
 		var active_shape := false
 		for shape_node: Node in body.find_children("*", "CollisionShape3D", true, false):
 			var collision := shape_node as CollisionShape3D
@@ -785,6 +791,11 @@ func _walkers() -> void:
 		[Vector3(-10.5, 0.0, -28.0), Vector3(-10.5, 0.0, 28.0)],
 		[Vector3(13.2, 0.0, -10.0), Vector3(13.2, 0.0, 28.0)],
 		[Vector3(-31.0, 0.0, 10.0), Vector3(31.0, 0.0, 10.0)],
+		# Outer districts: Residential West walk, Corporate plaza promenade, Harbor pier apron
+		[Vector3(-46.0, 0.0, -30.0), Vector3(-46.0, 0.0, 32.0)],
+		[Vector3(68.0, 0.0, -36.0), Vector3(88.0, 0.0, -58.0)],
+		[Vector3(-24.0, 0.0, 88.0), Vector3(48.0, 0.0, 88.0)],
+		[Vector3(-12.0, 0.0, 146.0), Vector3(44.0, 0.0, 146.0)],
 	]
 	var i := 0
 	for l in loops:
@@ -974,7 +985,7 @@ func _ready() -> void:
 			root.get_node_or_null("Sun") as DirectionalLight3D,
 			root.get_node_or_null("FillLight") as DirectionalLight3D,
 			root.get_node_or_null("WorldEnvironment") as WorldEnvironment,
-			null,
+			CelLib.architecture(),
 		)
 	)
 	var city_lights: Array[OmniLight3D] = city_style.call("get_screen_lights")
@@ -993,7 +1004,7 @@ func _ready() -> void:
 	flash.color = Color(0, 0, 0, 0)
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(flash)
-	hud_top.position = Vector2(20, 120)
+	hud_top.position = Vector2(20, 168)
 	hud_top.add_theme_font_override("font", CITY_DISPLAY_FONT)
 	hud_top.add_theme_font_size_override("font_size", 15)
 	hud_top.add_theme_constant_override("outline_size", 5)
@@ -1020,6 +1031,12 @@ func _ready() -> void:
 		delivery.name = "CentralCoreDelivery"
 		add_child(delivery)
 		delivery.setup(player, self)
+	else:
+		var roam_delivery := DeliveryScript.new()
+		roam_delivery.name = "FreeRoamContracts"
+		roam_delivery.set("free_roam_contracts", true)
+		add_child(roam_delivery)
+		roam_delivery.setup(player, self)
 	var city_sim := CitySimScript.new()
 	city_sim.name = "HeliosCitySim"
 	add_child(city_sim)
@@ -1031,6 +1048,13 @@ func _ready() -> void:
 		day_night.call("_apply_cycle", true)
 		if gm.saved_player_pos.y > -10.0:
 			player.call_deferred("set_respawn_position", gm.saved_player_pos)
+		if player._health and gm.saved_health > 1.0:
+			player._health.current_health = clampf(
+				gm.saved_health, 1.0, float(player._health.max_health)
+			)
+			player._health.health_changed.emit(
+				player._health.current_health, player._health.max_health
+			)
 
 
 func _process(delta: float) -> void:

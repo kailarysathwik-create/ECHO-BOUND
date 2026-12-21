@@ -28,6 +28,8 @@ var _comic_cd: float = 0.0
 @onready var stamina_bar: ProgressBar = $StaminaBar
 @onready var focus_bar: ProgressBar = $FocusBar
 @onready var focus_label: Label = $FocusLabel
+@onready var res_bar: ProgressBar = $ResonanceBar
+@onready var res_label: Label = $ResonanceLabel
 @onready var gait_label: Label = $GaitLabel
 @onready var state_label: Label = $StateLabel
 @onready var debug_panel: PanelContainer = $MovementDebugPanel
@@ -224,6 +226,7 @@ func _populate_controls_sheet() -> void:
 			"Chain leaps, wall rebounds, and vaults smoothly to maintain momentum",
 			"H / %s    : Toggle Controls Sheet" % menu_b,
 			"B / D-Pad Left         : Echo Pulse Radar Wave",
+			"Left Ctrl (hold)       : Attune Echo Layer (solidify bridges)",
 		])
 	if combos_label:
 		var pj: String = "Space/%s" % btn_j
@@ -236,15 +239,17 @@ func _populate_controls_sheet() -> void:
 			"Sprint + %s             : Power Slide (0.95m gaps)" % ps_b,
 			"%s near Ledge (1-2.5m): Ledge Grab & Mantle" % pj,
 			"Air + Side Wall         : Horizontal Wall Run -> Wall Jump",
-			"V                       : Focus Slow-Mo (uses Focus Bar)",
+			"V                       : Focus Slow-Mo / Zero-G Echo Pulse",
+			"Left Ctrl + Bridge      : Cross Translucent Echo Paths",
+			"Low-G + Space / C       : Aim Zero-G Pulse Up / Down",
 			"Sprint + Wall + %s  : Directional Wall Rebound" % pj,
-			"Wall + no movement    : Wall Slide; move to Wall Run",
-			"Narrow beams          : Balance Walk; jump under handholds to swing",
-			"Grapple             : Hook solid city surfaces; release with Space",
-			"Vehicle contact       : Street car stops; Kai takes damage and stumbles",
-			"Drop > 10 m/s        : Light impact damage",
-			"Drop > 17 m/s        : Fall damage; >24 locks control for recovery",
-			"Drop > 36 m/s        : Fatal impact / respawn",
+			"Wall + no movement      : Wall Slide; move to Wall Run",
+			"Narrow beams            : Balance Walk; jump under bars to swing",
+			"Grapple                 : Hook solid city surfaces; Space releases",
+			"Vehicle contact         : Street car stops; Kai takes damage",
+			"Drop > 10 m/s           : Light impact damage",
+			"Drop > 17 m/s           : Fall damage; >24 locks for recovery",
+			"Drop > 36 m/s           : Fatal impact / respawn",
 		])
 
 
@@ -311,6 +316,22 @@ func _process(delta: float) -> void:
 					Color(0.32, 1.0, 1.0) if pct_f >= 0.9 else Color(0.16, 0.86, 0.98)
 				)
 				focus_label.text = "FOCUS %d" % int(round(target_f))
+	if res_bar:
+		var res_val: float = float(_player.get("resonance"))
+		res_bar.max_value = 100.0
+		res_bar.value = lerpf(res_bar.value, res_val, 1.0 - exp(-10.0 * delta))
+		if res_label:
+			var attuned: bool = bool(_player.get("echo_attuned"))
+			var low_g: bool = float(_player.get("field_g")) < 0.85
+			if attuned:
+				res_label.text = "ECHO ON"
+				res_label.modulate = Color(0.24, 1.0, 0.90)
+			elif low_g:
+				res_label.text = "LOW-G"
+				res_label.modulate = Color(0.72, 0.86, 1.0)
+			else:
+				res_label.text = "ECHO %d" % int(round(res_val))
+				res_label.modulate = Color(0.46, 0.78, 1.0)
 	if gait_label:
 		gait_label.text = "SPRINT" if _player.sprinting else "WALK"
 

@@ -424,8 +424,8 @@ static func build_boundaries_and_transit(
 		)
 		night_lamps.append(beacon)
 	var arch_z: Array = [
-		["SectorGate_North", Vector3(0.0, 0.0, -32.0), Color(0.12, 0.90, 1.0)],
-		["SectorGate_Harbor", Vector3(0.0, 0.0, 108.0), Color(0.95, 0.52, 0.16)],
+		["SectorGate_North", Vector3(0.0, 0.0, -46.0), Color(0.12, 0.90, 1.0)],
+		["SectorGate_Harbor", Vector3(0.0, 0.0, 92.0), Color(0.95, 0.52, 0.16)],
 	]
 	for g: Array in arch_z:
 		var gp: Vector3 = g[1]

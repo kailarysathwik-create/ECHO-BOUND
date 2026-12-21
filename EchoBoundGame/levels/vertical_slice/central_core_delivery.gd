@@ -1,5 +1,6 @@
 extends Node3D
-## Short rooftop delivery route with physical checkpoints and saved mission progress.
+## Courier Delivery loop across Helios City:
+## Act II runs the Central Core route; Free Roam cycles 3 district contracts with credits.
 
 const GAME_SCENE: String = "res://levels/vertical_slice/VerticalSliceLevel.tscn"
 const MISSION_ID: String = "central_core_delivery"
@@ -17,9 +18,67 @@ const CHECKPOINTS: Array[Vector3] = [
 ]
 const REACH_RADII: Array[float] = [3.2, 2.8, 3.4, 3.6]
 
+const CONTRACTS: Array = [
+	{
+		"title": "CENTRAL CORE EXPRESS",
+		"reward": 120,
+		"par": 45.0,
+		"objectives": [
+			"PICK UP DISPATCH PARCEL",
+			"TAKE THE CENTRAL RAMP",
+			"CROSS BUILDING A ROOF",
+			"DROP AT CENTRAL PLAZA",
+		],
+		"points": [
+			Vector3(10.0, 0.1, -26.0),
+			Vector3(-4.0, 3.6, -20.0),
+			Vector3(-20.0, 7.1, -20.0),
+			Vector3(0.0, 0.1, 5.0),
+		],
+	},
+	{
+		"title": "RESIDENTIAL SKYLINE RUN",
+		"reward": 180,
+		"par": 65.0,
+		"objectives": [
+			"COLLECT FROM KAI'S LOFT PATIO",
+			"CLIMB RESIDENTIAL RAMP",
+			"CROSS WEST SKYWALK",
+			"DROP AT SOUTH HARBOR GATE",
+		],
+		"points": [
+			Vector3(2.2, 0.1, -34.0),
+			Vector3(-50.5, 12.1, -38.5),
+			Vector3(-58.0, 14.5, -3.0),
+			Vector3(0.0, 0.1, 88.0),
+		],
+	},
+	{
+		"title": "HARBOR & TOWERS HAUL",
+		"reward": 240,
+		"par": 85.0,
+		"objectives": [
+			"PICK UP DOCK CARGO",
+			"ASCEND HARBOR WAREHOUSE",
+			"HEAD TO CORPORATE PODIUM",
+			"DELIVER AT TOWER DECK",
+		],
+		"points": [
+			Vector3(-6.0, 0.1, 96.0),
+			Vector3(18.0, 12.1, 118.0),
+			Vector3(78.0, 2.2, -48.0),
+			Vector3(62.0, 28.2, -48.0),
+		],
+	},
+]
+
+@export var free_roam_contracts: bool = false
+
 var _player: CharacterBody3D
 var _city: Node3D
 var _step: int = 0
+var _contract_idx: int = 0
+var _contract_time: float = 0.0
 var _marker: Node3D
 var _ring: MeshInstance3D
 var _label: Label3D
@@ -29,12 +88,31 @@ var _finished: bool = false
 var _transition_queued: bool = false
 
 
+func _cur_objectives() -> Array:
+	if free_roam_contracts:
+		return CONTRACTS[_contract_idx % CONTRACTS.size()]["objectives"]
+	return Array(OBJECTIVES)
+
+
+func _cur_points() -> Array:
+	if free_roam_contracts:
+		return CONTRACTS[_contract_idx % CONTRACTS.size()]["points"]
+	return CHECKPOINTS
+
+
+func _cur_radius(idx: int) -> float:
+	if free_roam_contracts:
+		return 3.8
+	return REACH_RADII[clampi(idx, 0, REACH_RADII.size() - 1)]
+
+
 func setup(player: CharacterBody3D, city: Node3D) -> void:
 	_player = player
 	_city = city
 	var game_manager: Node = get_node_or_null("/root/GameManager")
 	if (
-		game_manager and bool(game_manager.get("has_active_save"))
+		not free_roam_contracts
+		and game_manager and bool(game_manager.get("has_active_save"))
 		and not bool(game_manager.get("chapter_session"))
 		and str(game_manager.get("saved_scene")) == GAME_SCENE
 		and (
@@ -54,14 +132,18 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(_player):
 		return
 	_elapsed += delta
-	if _marker and not _finished:
-		_marker.position = CHECKPOINTS[_step] + Vector3.UP * (0.45 + sin(_elapsed * 2.2) * 0.12)
+	if not _finished:
+		_contract_time += delta
+	var pts: Array = _cur_points()
+	if _marker and not _finished and _step < pts.size():
+		var target: Vector3 = pts[_step] as Vector3
+		_marker.position = target + Vector3.UP * (0.45 + sin(_elapsed * 2.2) * 0.12)
 		_marker.rotation.y = _elapsed * 0.65
-		var distance: float = _player.global_position.distance_to(CHECKPOINTS[_step])
+		var distance: float = _player.global_position.distance_to(target)
 		_update_hud(distance)
-		if distance <= REACH_RADII[_step]:
+		if distance <= _cur_radius(_step):
 			_complete_step()
-	elif _finished:
+	elif _finished and not free_roam_contracts:
 		_update_hud(0.0)
 		_queue_story_transition()
 
@@ -75,7 +157,7 @@ func _create_waypoint() -> void:
 	var beam_mesh := CylinderMesh.new()
 	beam_mesh.top_radius = 0.045
 	beam_mesh.bottom_radius = 0.12
-	beam_mesh.height = 3.0
+	beam_mesh.height = 3.2
 	beam_mesh.radial_segments = 8
 	beacon.mesh = beam_mesh
 	var beam_material := StandardMaterial3D.new()
@@ -86,7 +168,7 @@ func _create_waypoint() -> void:
 	beam_material.emission = Color(0.04, 0.65, 1.0)
 	beam_material.emission_energy_multiplier = 2.0
 	beacon.material_override = beam_material
-	beacon.position.y = 1.3
+	beacon.position.y = 1.4
 	_marker.add_child(beacon)
 	_ring = MeshInstance3D.new()
 	var ring_mesh := TorusMesh.new()
@@ -112,7 +194,7 @@ func _create_waypoint() -> void:
 	_label.modulate = Color(0.74, 0.96, 1.0)
 	_label.outline_size = 8
 	_label.outline_modulate = Color(0.06, 0.08, 0.15)
-	_label.position.y = 2.15
+	_label.position.y = 2.25
 	_marker.add_child(_label)
 	_refresh_marker()
 
@@ -139,36 +221,62 @@ func _create_ping() -> void:
 
 
 func _complete_step() -> void:
-	if _finished or _step >= CHECKPOINTS.size():
+	var pts: Array = _cur_points()
+	var objs: Array = _cur_objectives()
+	if _finished or _step >= pts.size():
 		return
 	_step += 1
 	if _ping and DisplayServer.get_name() != "headless":
 		_ping.play()
-	if _step >= CHECKPOINTS.size():
+	if _step >= pts.size():
+		var gm := get_node_or_null("/root/GameManager")
+		var reward: int = 120
+		if free_roam_contracts:
+			var contract: Dictionary = CONTRACTS[_contract_idx % CONTRACTS.size()]
+			reward = int(contract["reward"])
+			if _contract_time <= float(contract["par"]):
+				reward += 60
+		if gm and gm.has_method("record_delivery_completion"):
+			gm.call("record_delivery_completion", reward)
+		if free_roam_contracts:
+			var c_title: String = str(CONTRACTS[_contract_idx % CONTRACTS.size()]["title"])
+			_contract_idx = (_contract_idx + 1) % CONTRACTS.size()
+			_step = 0
+			_contract_time = 0.0
+			if _city and _city.has_method("say"):
+				var next_t: String = str(CONTRACTS[_contract_idx]["title"])
+				_city.call(
+					"say",
+					"%s complete (+%d Cr). Next contract: %s" % [c_title, reward, next_t],
+					4.5
+				)
+			_refresh_marker()
+			_update_hud()
+			return
 		_finished = true
 		_marker.visible = false
-		var gm := get_node_or_null("/root/GameManager")
 		var continue_story: bool = gm != null and gm.is_campaign_stage(gm.CampaignStage.CITY)
-		if _city.has_method("say"):
-			var message: String = "Delivery complete. Rooftop route cleared."
+		if _city and _city.has_method("say"):
+			var message: String = "Delivery complete (+%d Cr). Rooftop route cleared." % reward
 			if continue_story:
-				message = "Delivery complete. An urgent signal is coming from Sector-07."
+				message = "Delivery complete (+%d Cr). An urgent signal is coming from Sector-07." % reward
 			_city.call("say", message, 4.0)
-		_save_progress(CHECKPOINTS.back())
+		_save_progress(pts.back() as Vector3)
 		if continue_story:
 			_queue_story_transition()
 	else:
 		_player.set("_spawn_position", _player.global_position + Vector3.UP * 0.2)
 		if _city:
 			_city.set("spawn", _player.global_position + Vector3.UP * 0.2)
-		if _city.has_method("say"):
+		if _city and _city.has_method("say"):
 			_city.call(
 				"say",
-				"Checkpoint %d of %d — %s" % [_step, CHECKPOINTS.size(), OBJECTIVES[_step]],
+				"Checkpoint %d of %d — %s" % [_step, pts.size(), str(objs[_step])],
 				2.8
 			)
 		_refresh_marker()
-		_save_progress(_player.global_position + Vector3.UP * 0.2)
+		if not free_roam_contracts:
+			_save_progress(_player.global_position + Vector3.UP * 0.2)
 	_update_hud()
 
 
@@ -195,6 +303,8 @@ func _save_progress(position: Vector3) -> void:
 	var cycle: Node = _city.get("day_night") as Node
 	if cycle:
 		time_hours = float(cycle.get("time_hours"))
+	if _player and _player._health:
+		game_manager.set("saved_health", float(_player._health.current_health))
 	(
 		game_manager
 		. call(
@@ -212,10 +322,13 @@ func _save_progress(position: Vector3) -> void:
 func _refresh_marker() -> void:
 	if not _marker or _finished:
 		return
-	var objective: String = OBJECTIVES[_step]
+	var pts: Array = _cur_points()
+	var objs: Array = _cur_objectives()
+	if _step >= pts.size():
+		return
 	if _label:
-		_label.text = objective
-	_marker.position = CHECKPOINTS[_step] + Vector3.UP * 0.45
+		_label.text = str(objs[_step])
+	_marker.position = (pts[_step] as Vector3) + Vector3.UP * 0.45
 	_marker.visible = true
 
 
@@ -223,6 +336,8 @@ func _update_hud(distance: float = 0.0) -> void:
 	var hud: Node = get_tree().get_first_node_in_group(&"player_hud")
 	if not hud or not hud.has_method("show_delivery_status"):
 		return
-	var count: int = CHECKPOINTS.size()
-	var objective: String = "ROUTE COMPLETE" if _finished else OBJECTIVES[_step]
+	var pts: Array = _cur_points()
+	var objs: Array = _cur_objectives()
+	var count: int = pts.size()
+	var objective: String = "ROUTE COMPLETE" if _finished else str(objs[mini(_step, count - 1)])
 	hud.call("show_delivery_status", objective, mini(_step + 1, count), count, distance, _finished)

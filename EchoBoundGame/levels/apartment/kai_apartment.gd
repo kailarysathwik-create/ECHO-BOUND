@@ -426,10 +426,17 @@ func _open_workstation() -> void:
 		var lcard := hud.get_node_or_null("LoreCard") as CanvasItem
 		if lcard:
 			lcard.visible = false
+	var gm := get_node_or_null("/root/GameManager")
 	var gs := get_node_or_null("/root/GameState")
 	var stats := {
-		"deliveries": int(gs.get("deliveries_completed")) if gs else 0,
-		"credits": int(gs.get("credits")) if gs else 180,
+		"deliveries": (
+			int(gm.get("saved_deliveries")) if gm
+			else (int(gs.get("deliveries_completed")) if gs else 0)
+		),
+		"credits": (
+			int(gm.get("saved_credits")) if gm
+			else (int(gs.get("credits")) if gs else 180)
+		),
 		"echoes": int(gs.get("echoes_collected")) if gs else 0,
 		"time_label": str(_env_controller.call("get_time_label")),
 	}

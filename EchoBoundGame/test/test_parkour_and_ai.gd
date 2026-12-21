@@ -142,13 +142,14 @@ func _test_runner_rig_and_animations() -> void:
 		"front_handspring", "butterfly_twist", "kip_up", "stumble_recover",
 		"skid_turn_left", "skid_turn_right", "land_soft", "hard_land", "heavy_land",
 		"lie_dazed", "get_up_slow", "hurt_light", "hurt_light_left", "hurt_light_right", "fall",
+		"echo_attune", "zerog_drift", "zerog_pulse",
 	]
 	if player.anim:
 		for anim_name: String in expected_anims:
 			_assert(player.anim.has_animation(anim_name), "Missing clip: " + anim_name)
 		_assert(
-			player.anim.get_animation_list().size() == 72,
-			"Expected 72 animations across the parkour and updated Flow sets"
+			player.anim.get_animation_list().size() == 75,
+			"Expected 75 animations across the parkour and updated Flow/Echo sets"
 		)
 		for loop_name: String in player.LOOPS:
 			var a: Animation = player.anim.get_animation(loop_name)
@@ -356,6 +357,22 @@ func _test_runner_rig_and_animations() -> void:
 			"select_jump_clip", Vector3(8, 0, 0), (player.facing + facing_right).normalized(), facing_right
 		) == "butterfly_twist",
 		"A fast diagonal jump did not select butterfly_twist automatically"
+	)
+
+	_assert(player.get_node_or_null("EchoTraversal") != null, "Player missing EchoTraversal node")
+	Input.action_press("pk_echo_layer")
+	await physics_frame
+	await physics_frame
+	_assert(
+		bool(player.get("echo_attuned")) and (player.collision_mask & 2) != 0,
+		"Holding Left Ctrl (pk_echo_layer) did not attune Kai to Echo layer 2"
+	)
+	Input.action_release("pk_echo_layer")
+	await physics_frame
+	await physics_frame
+	_assert(
+		not bool(player.get("echo_attuned")) and player.collision_mask == 1,
+		"Releasing pk_echo_layer outside Echo geometry did not return to real layer 1"
 	)
 
 	var auto_bar := _make_static_box(Vector3(3.0, 0.2, 0.2), Vector3.ZERO)
@@ -704,6 +721,12 @@ func _test_level_and_perf_optimizations() -> void:
 			gym.get_node_or_null("Station8_SkyDropAndBulletTime/SkyDropDeck") != null,
 			"MovementTestCourse missing Station8 SkyDropDeck"
 		)
+		_assert(
+			gym.get_node_or_null("Station9_EchoAndFlow/EchoLayerBridge") != null
+			and gym.get_node_or_null("Station9_EchoAndFlow/AntigravField") != null
+			and gym.get_node_or_null("Station9_EchoAndFlow/BalanceBeam") != null,
+			"MovementTestCourse missing Station9 Echo/Antigrav/Balance fixtures"
+		)
 		gym.queue_free()
 		await physics_frame
 
@@ -774,10 +797,14 @@ func _test_level_and_perf_optimizations() -> void:
 					has_active_shape
 				]
 			)
+			var is_echo_layer: bool = (
+				body.is_in_group(&"echo") and (body.collision_layer & 2) != 0
+			)
+			var is_real_solid: bool = (
+				(body.collision_layer & 1) != 0 and body.is_in_group(&"climbable_surface")
+			)
 			_assert(
-				(body.collision_layer & 1) != 0
-				and body.is_in_group(&"climbable_surface")
-				and has_active_shape,
+				(is_real_solid or is_echo_layer) and has_active_shape,
 				collision_summary
 			)
 		_assert(_count_csg_nodes(city) == 0, "CityGenerator should not spawn runtime CSGShape3D nodes")
@@ -811,6 +838,24 @@ func _test_level_and_perf_optimizations() -> void:
 			city.get_node_or_null("CityBoundaries/BayIsland1") != null,
 			"Environment missing BayIsland1 coastal landmark"
 		)
+		var north_gate := city.get_node_or_null("CityBoundaries/SectorGate_North_Top") as Node3D
+		_assert(
+			north_gate != null and north_gate.position.z < -42.0,
+			"SectorGate_North must sit north of Kai's Den roof so its beam never clips the loft"
+		)
+		for dist_path: String in [
+			"HeliosOuterDistricts/ResidentialHeights/ResBalanceBeam",
+			"HeliosOuterDistricts/ResidentialHeights/ResAccessRamp",
+			"HeliosOuterDistricts/CorporateTowers/CorpAntigravAtrium",
+			"HeliosOuterDistricts/CorporateTowers/CorpEchoSkyway",
+			"HeliosOuterDistricts/IndustrialHarbor/HarborCraneBeam",
+			"HeliosOuterDistricts/IndustrialHarbor/HarborEchoBridge",
+			"HeliosOuterDistricts/DistrictConnections/WestEchoBridge",
+		]:
+			_assert(
+				city.get_node_or_null(dist_path) != null,
+				"Expanded Helios district missing %s" % dist_path
+			)
 		var safehouse: Node = city.get_node_or_null("Buildings/Safehouse")
 		_assert(safehouse != null, "CityGenerator missing interactive Kai's Den Safehouse")
 		if safehouse:
