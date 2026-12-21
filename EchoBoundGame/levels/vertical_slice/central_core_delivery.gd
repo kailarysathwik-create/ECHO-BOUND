@@ -23,6 +23,7 @@ const CONTRACTS: Array = [
 		"title": "CENTRAL CORE EXPRESS",
 		"reward": 120,
 		"par": 45.0,
+		"fragile": false,
 		"objectives": [
 			"PICK UP DISPATCH PARCEL",
 			"TAKE THE CENTRAL RAMP",
@@ -40,6 +41,7 @@ const CONTRACTS: Array = [
 		"title": "RESIDENTIAL SKYLINE RUN",
 		"reward": 180,
 		"par": 65.0,
+		"fragile": false,
 		"objectives": [
 			"COLLECT FROM KAI'S LOFT PATIO",
 			"CLIMB RESIDENTIAL RAMP",
@@ -57,6 +59,7 @@ const CONTRACTS: Array = [
 		"title": "HARBOR & TOWERS HAUL",
 		"reward": 240,
 		"par": 85.0,
+		"fragile": false,
 		"objectives": [
 			"PICK UP DOCK CARGO",
 			"ASCEND HARBOR WAREHOUSE",
@@ -70,7 +73,27 @@ const CONTRACTS: Array = [
 			Vector3(62.0, 28.2, -48.0),
 		],
 	},
+	{
+		"title": "FRAGILE RELAY — SPIRE EDGE",
+		"reward": 320,
+		"par": 75.0,
+		"fragile": true,
+		"objectives": [
+			"PICK UP FRAGILE RELAY CASE",
+			"CROSS WEST ECHO BRIDGE",
+			"THREAD CORPORATE ATRIUM",
+			"DELIVER INTACT TO SKYWAY",
+		],
+		"points": [
+			Vector3(10.0, 0.1, -26.0),
+			Vector3(-40.5, 11.4, 0.0),
+			Vector3(78.0, 2.2, -48.0),
+			Vector3(79.0, 28.5, -34.0),
+		],
+	},
 ]
+
+const DispatchUIScript := preload("res://ui/courier_dispatch_ui.gd")
 
 @export var free_roam_contracts: bool = false
 
@@ -79,6 +102,8 @@ var _city: Node3D
 var _step: int = 0
 var _contract_idx: int = 0
 var _contract_time: float = 0.0
+var _cargo_integrity: float = 100.0
+var _dispatch_ui: CanvasLayer
 var _marker: Node3D
 var _ring: MeshInstance3D
 var _label: Label3D
@@ -125,7 +150,48 @@ func setup(player: CharacterBody3D, city: Node3D) -> void:
 		_finished = _step >= CHECKPOINTS.size()
 	_create_waypoint()
 	_create_ping()
+	if free_roam_contracts:
+		_dispatch_ui = DispatchUIScript.new()
+		_dispatch_ui.name = "CourierDispatchUI"
+		add_child(_dispatch_ui)
+		_dispatch_ui.connect("contract_selected", select_contract)
+		_dispatch_ui.connect("closed", _on_dispatch_closed)
 	_update_hud()
+
+
+func open_dispatch_board() -> void:
+	if not _dispatch_ui:
+		return
+	if _player:
+		_player.set_physics_process(false)
+	_dispatch_ui.call("open_board", CONTRACTS, _contract_idx)
+
+
+func _on_dispatch_closed() -> void:
+	if is_instance_valid(_player):
+		_player.set_physics_process(true)
+
+
+func select_contract(index: int) -> void:
+	_contract_idx = clampi(index, 0, CONTRACTS.size() - 1)
+	_step = 0
+	_contract_time = 0.0
+	_cargo_integrity = 100.0
+	_finished = false
+	_refresh_marker()
+	_update_hud()
+	if _city and _city.has_method("say"):
+		_city.call("say", "Active Contract: %s" % str(CONTRACTS[_contract_idx]["title"]), 3.5)
+
+
+func apply_cargo_shock(amount: float) -> void:
+	if not free_roam_contracts or _finished:
+		return
+	if not bool(CONTRACTS[_contract_idx % CONTRACTS.size()].get("fragile", false)):
+		return
+	_cargo_integrity = maxf(0.0, _cargo_integrity - amount * 1.4)
+	if _city and _city.has_method("say"):
+		_city.call("say", "Fragile cargo jolted — Integrity %d%%" % int(round(_cargo_integrity)), 2.2)
 
 
 func _process(delta: float) -> void:
@@ -231,18 +297,25 @@ func _complete_step() -> void:
 	if _step >= pts.size():
 		var gm := get_node_or_null("/root/GameManager")
 		var reward: int = 120
+		var c_title: String = "CENTRAL CORE EXPRESS"
 		if free_roam_contracts:
 			var contract: Dictionary = CONTRACTS[_contract_idx % CONTRACTS.size()]
+			c_title = str(contract["title"])
 			reward = int(contract["reward"])
 			if _contract_time <= float(contract["par"]):
 				reward += 60
+			if bool(contract.get("fragile", false)) and _cargo_integrity >= 80.0:
+				reward += 80
 		if gm and gm.has_method("record_delivery_completion"):
-			gm.call("record_delivery_completion", reward)
+			gm.call("record_delivery_completion", reward, c_title, _contract_time)
+		var sm := get_node_or_null("/root/SoundManager")
+		if sm and sm.has_method("play_sfx"):
+			sm.call("play_sfx", "delivery_complete", -4.0)
 		if free_roam_contracts:
-			var c_title: String = str(CONTRACTS[_contract_idx % CONTRACTS.size()]["title"])
 			_contract_idx = (_contract_idx + 1) % CONTRACTS.size()
 			_step = 0
 			_contract_time = 0.0
+			_cargo_integrity = 100.0
 			if _city and _city.has_method("say"):
 				var next_t: String = str(CONTRACTS[_contract_idx]["title"])
 				_city.call(
@@ -340,4 +413,9 @@ func _update_hud(distance: float = 0.0) -> void:
 	var objs: Array = _cur_objectives()
 	var count: int = pts.size()
 	var objective: String = "ROUTE COMPLETE" if _finished else str(objs[mini(_step, count - 1)])
-	hud.call("show_delivery_status", objective, mini(_step + 1, count), count, distance, _finished)
+	var cargo_pct: float = -1.0
+	if free_roam_contracts and bool(CONTRACTS[_contract_idx % CONTRACTS.size()].get("fragile", false)):
+		cargo_pct = _cargo_integrity
+	hud.call(
+		"show_delivery_status", objective, mini(_step + 1, count), count, distance, _finished, cargo_pct
+	)

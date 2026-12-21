@@ -7,6 +7,7 @@ const CityStyleScript := preload("res://levels/vertical_slice/helios_core_style.
 const CityFurnitureScript := preload("res://levels/vertical_slice/city_furniture.gd")
 const KaiDenScript := preload("res://levels/vertical_slice/kai_den.gd")
 const HeliosDistrictsScript := preload("res://levels/vertical_slice/helios_districts.gd")
+const HeliosTrafficScript := preload("res://levels/vertical_slice/helios_traffic.gd")
 const PhaseCScript := preload("res://levels/vertical_slice/rooftop_course.gd")
 const CitySimScript := preload("res://levels/vertical_slice/city_sim.gd")
 const CelLib := preload("res://materials/cel_material_library.gd")
@@ -330,6 +331,9 @@ func _build_preserved_city_systems() -> void:
 	buildings.add_child(safehouse)
 	safehouse.build(_get_box_mesh, cel_arch, _night_lamps)
 	HeliosDistrictsScript.build_all(self, _get_box_mesh, cel_arch)
+	var traffic_sys := HeliosTrafficScript.new()
+	add_child(traffic_sys)
+	traffic_sys.build(_get_box_mesh, cel_arch)
 	var phase_c := PhaseCScript.new()
 	add_child(phase_c)
 	phase_c.build(_get_box_mesh, cel_parkour, cel_arch)
@@ -744,6 +748,54 @@ func _interactables() -> void:
 	var ally_rig := _person_node(0, "wave")
 	ally_rig.rotation.y = 0.25
 	ally.add_child(ally_rig)
+	_add_dispatch_terminals_and_npcs(dlg_ui)
+
+
+func _add_dispatch_terminals_and_npcs(dlg_ui: CanvasLayer) -> void:
+	for dp: Vector3 in [
+		Vector3(3.2, 0.0, -28.0), Vector3(-46.0, 0.0, -20.0), Vector3(0.0, 0.0, 96.0)
+	]:
+		var board := Interact.Terminal.new()
+		board.name = "DispatchTerminal_%.0f" % dp.z
+		board.reach = 2.8
+		board.position = dp
+		board.lines = [
+			"Courier Dispatch active — pick routes in Free Roam or finish Central Core first."
+		]
+		board.set_meta("dispatch_board", true)
+		add_child(board)
+		_asset("terminal", Vector3.ZERO, 0.0, board)
+		_solid(dp + Vector3(0.0, 0.8, 0.0), Vector3(0.8, 1.6, 0.6))
+	var foreman := Interact.DialogueNPC.new()
+	foreman.name = "HarborForemanNPC"
+	foreman.position = Vector3(-18.0, 0.0, 98.0)
+	foreman.reach = 3.0
+	foreman.dialogue_ui = dlg_ui
+	foreman.tree = {
+		"root": {
+			"speaker": "Darius [Harbor Lead]",
+			"color": Color(0.96, 0.56, 0.18),
+			"text": "Watch those security scanners on the east pier. Dash through or take the high crane beam.",
+			"next": "",
+		}
+	}
+	add_child(foreman)
+	foreman.add_child(_person_node(2, "idle"))
+	var res_npc := Interact.DialogueNPC.new()
+	res_npc.name = "ResidentialScoutNPC"
+	res_npc.position = Vector3(-48.0, 0.0, -14.0)
+	res_npc.reach = 3.0
+	res_npc.dialogue_ui = dlg_ui
+	res_npc.tree = {
+		"root": {
+			"speaker": "Tessa [Heights Runner]",
+			"color": Color(0.24, 0.94, 1.0),
+			"text": "Hold Left Ctrl when you hit the west Echo bridge — it locks solid right over traffic.",
+			"next": "",
+		}
+	}
+	add_child(res_npc)
+	res_npc.add_child(_person_node(3, "wave"))
 
 
 # ---------- ambient life ----------
@@ -994,6 +1046,13 @@ func _ready() -> void:
 	_walkers()
 	_vehicles()
 	_ensure_city_surface_collision_layers()
+	# Free temporary source kit trees so no unused meshes/materials leak at exit
+	if kit:
+		kit.free()
+		kit = null
+	if people_kit:
+		people_kit.free()
+		people_kit = null
 	player = get_parent().get_node_or_null("Player") as CharacterBody3D
 	if player == null:
 		# Cinematic scenes (e.g. OpeningCinematic) run city traffic & ambience without a Player
@@ -1165,6 +1224,11 @@ func _process(delta: float) -> void:
 		prompt.visible = true
 		prompt.global_position = best.global_position + Vector3(0, best.prompt_y, 0)
 		if Input.is_action_just_pressed("pk_interact"):
+			if best.has_meta("dispatch_board"):
+				var board_node := get_node_or_null("FreeRoamContracts")
+				if board_node and board_node.has_method("open_dispatch_board"):
+					board_node.call("open_dispatch_board")
+					return
 			best.use(self)
 		return
 

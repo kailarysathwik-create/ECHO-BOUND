@@ -258,7 +258,12 @@ func _populate_controls_sheet() -> void:
 
 
 func show_delivery_status(
-	objective: String, step: int, total: int, distance: float, completed: bool
+	objective: String,
+	step: int,
+	total: int,
+	distance: float,
+	completed: bool,
+	cargo_pct: float = -1.0,
 ) -> void:
 	if not delivery_pill or not delivery_label:
 		return
@@ -267,8 +272,9 @@ func show_delivery_status(
 		delivery_label.text = "DELIVERY COMPLETE — ROUTE CLEARED"
 		delivery_label.modulate = Color(0.4, 1.0, 0.72)
 	else:
-		delivery_label.text = "DELIVERY %d/%d  •  %s\nWAYPOINT %.0f m" % [
-			step, total, objective, distance
+		var cargo_tag: String = ("  •  CARGO %d%%" % int(round(cargo_pct))) if cargo_pct >= 0.0 else ""
+		delivery_label.text = "DELIVERY %d/%d  •  %s\nWAYPOINT %.0f m%s" % [
+			step, total, objective, distance, cargo_tag
 		]
 		delivery_label.modulate = Color(0.45, 0.92, 1.0)
 

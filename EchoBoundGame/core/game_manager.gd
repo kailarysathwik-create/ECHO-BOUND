@@ -9,6 +9,7 @@ enum CampaignStage { NONE, DEN, TRAINING, OPENING, CITY, INCIDENT, FACILITY, EPI
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SAVE_PATH: String = "user://save.cfg"
+const SLOT_COUNT: int = 3
 const VERTICAL_SLICE_SCENE: String = "res://levels/vertical_slice/VerticalSliceLevel.tscn"
 const OPENING_CINEMATIC_SCENE: String = "res://levels/cinematics/OpeningCinematic.tscn"
 const INCIDENT_CINEMATIC_SCENE: String = "res://levels/cinematics/IncidentCinematic.tscn"
@@ -60,6 +61,9 @@ var saved_mission_step: int = 0
 var saved_credits: int = 180
 var saved_deliveries: int = 0
 var saved_health: float = 100.0
+var saved_best_times: Dictionary = {}
+var saved_unlocked_gear: PackedStringArray = PackedStringArray()
+var active_slot: int = 0
 var pending_restore_save: bool = false
 var mouse_sensitivity_scale: float = 1.0
 var base_fov: float = 75.0
@@ -188,6 +192,54 @@ func get_campaign_title(stage: CampaignStage) -> String:
 	return str(CAMPAIGN_TITLES.get(stage, "Helios City"))
 
 
+func _slot_path(slot_idx: int) -> String:
+	var clamped: int = clampi(slot_idx, 0, SLOT_COUNT - 1)
+	return SAVE_PATH if clamped == 0 else ("user://save_slot_%d.cfg" % clamped)
+
+
+func set_active_slot(slot_idx: int) -> void:
+	active_slot = clampi(slot_idx, 0, SLOT_COUNT - 1)
+	_load_save_metadata()
+
+
+func get_slot_summary(slot_idx: int) -> Dictionary:
+	var cfg := ConfigFile.new()
+	if cfg.load(_slot_path(slot_idx)) != OK:
+		return {"empty": true, "slot": slot_idx, "stage": "Empty", "deliveries": 0, "credits": 180}
+	var st_num: int = int(cfg.get_value("progress", "campaign_stage", 0))
+	var st_enum: CampaignStage = (
+		st_num as CampaignStage if CAMPAIGN_SCENES.has(st_num) else CampaignStage.NONE
+	)
+	return {
+		"empty": false,
+		"slot": slot_idx,
+		"stage": get_campaign_title(st_enum),
+		"deliveries": int(cfg.get_value("progress", "deliveries", 0)),
+		"credits": int(cfg.get_value("progress", "credits", 180)),
+	}
+
+
+func get_courier_rank() -> String:
+	if saved_deliveries >= 10:
+		return "HELIOS LEGEND"
+	if saved_deliveries >= 6:
+		return "ECHO STRIDER"
+	if saved_deliveries >= 3:
+		return "SKYLINE COURIER"
+	return "ROOKIE RUNNER"
+
+
+func _refresh_gear_unlocks() -> void:
+	var unlocked: Array[String] = ["Standard Courier Rig"]
+	if saved_deliveries >= 1:
+		unlocked.append("Echo Stabilizer Gloves")
+	if saved_deliveries >= 3:
+		unlocked.append("Maglev Dampener Boots")
+	if saved_deliveries >= 6:
+		unlocked.append("Resonance Overclock Pack")
+	saved_unlocked_gear = PackedStringArray(unlocked)
+
+
 func save_progress(
 	scene_path: String,
 	player_pos: Vector3,
@@ -226,12 +278,22 @@ func save_progress(
 	cfg.set_value("progress", "credits", saved_credits)
 	cfg.set_value("progress", "deliveries", saved_deliveries)
 	cfg.set_value("progress", "health", saved_health)
-	cfg.save(SAVE_PATH)
+	cfg.set_value("progress", "best_times", saved_best_times)
+	_refresh_gear_unlocks()
+	cfg.set_value("progress", "gear", Array(saved_unlocked_gear))
+	cfg.save(_slot_path(active_slot))
 
 
-func record_delivery_completion(credits_reward: int) -> void:
+func record_delivery_completion(
+	credits_reward: int, contract_title: String = "", elapsed_sec: float = 0.0
+) -> void:
 	saved_credits += maxi(0, credits_reward)
 	saved_deliveries += 1
+	if not contract_title.is_empty() and elapsed_sec > 0.1:
+		var prev_best: float = float(saved_best_times.get(contract_title, 0.0))
+		if prev_best <= 0.01 or elapsed_sec < prev_best:
+			saved_best_times[contract_title] = elapsed_sec
+	_refresh_gear_unlocks()
 	if has_active_save:
 		save_progress(
 			saved_scene, saved_player_pos, saved_time_hours,
@@ -241,9 +303,14 @@ func record_delivery_completion(credits_reward: int) -> void:
 
 func _load_save_metadata() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
+	if cfg.load(_slot_path(active_slot)) != OK:
 		has_active_save = false
 		saved_campaign_stage = CampaignStage.NONE
+		saved_credits = 180
+		saved_deliveries = 0
+		saved_health = 100.0
+		saved_best_times = {}
+		_refresh_gear_unlocks()
 		return
 	saved_scene = str(cfg.get_value("progress", "scene", VERTICAL_SLICE_SCENE))
 	saved_player_pos = cfg.get_value(
@@ -255,6 +322,9 @@ func _load_save_metadata() -> void:
 	saved_credits = int(cfg.get_value("progress", "credits", 180))
 	saved_deliveries = int(cfg.get_value("progress", "deliveries", 0))
 	saved_health = clampf(float(cfg.get_value("progress", "health", 100.0)), 1.0, 100.0)
+	var bt_raw: Variant = cfg.get_value("progress", "best_times", {})
+	saved_best_times = bt_raw as Dictionary if bt_raw is Dictionary else {}
+	_refresh_gear_unlocks()
 	var stage_number: int = int(cfg.get_value("progress", "campaign_stage", 0))
 	saved_campaign_stage = (
 		stage_number as CampaignStage
@@ -279,13 +349,16 @@ func clear_progress() -> void:
 	saved_credits = 180
 	saved_deliveries = 0
 	saved_health = 100.0
+	saved_best_times = {}
+	_refresh_gear_unlocks()
 	campaign_stage = CampaignStage.NONE
 	saved_campaign_stage = CampaignStage.NONE
 	free_roam_only = false
 	chapter_session = false
 	var dir := DirAccess.open("user://")
-	if dir and dir.file_exists("save.cfg"):
-		dir.remove("save.cfg")
+	var fname: String = _slot_path(active_slot).get_file()
+	if dir and dir.file_exists(fname):
+		dir.remove(fname)
 
 
 func start_new_game_opening() -> void:

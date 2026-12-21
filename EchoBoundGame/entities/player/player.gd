@@ -964,6 +964,11 @@ func apply_impact_damage(dmg: float, knock_vel: Vector3, combo_tag: String) -> v
 		velocity += knock_vel
 	if not combo_tag.is_empty():
 		_register_combo(combo_tag)
+	var parent_n := get_parent()
+	if parent_n:
+		var contracts := parent_n.find_child("FreeRoamContracts", true, false)
+		if contracts and contracts.has_method("apply_cargo_shock"):
+			contracts.call("apply_cargo_shock", dmg)
 	if _health.is_dead:
 		trigger_death_reload()
 

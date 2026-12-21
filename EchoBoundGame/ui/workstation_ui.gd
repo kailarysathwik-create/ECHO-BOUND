@@ -123,7 +123,6 @@ func _refresh_view() -> void:
 
 func _render_dashboard() -> void:
 	_content_title.text = "COURIER DISPATCH OVERVIEW"
-	var streak_note: String = "Active — Ready for rooftop run"
 	var alert_line: String = "City Transit: Maglev Express operating on standard intervals."
 	if _story_state == 1:
 		alert_line = (
@@ -135,11 +134,23 @@ func _render_dashboard() -> void:
 			"[color=#7eeeff]Lena Hart: Encrypted beacon sync established. "
 			+ "Sub-level archives unlocked.[/color]"
 		)
+	var gm := get_node_or_null("/root/GameManager")
+	var rank_str: String = (
+		str(gm.call("get_courier_rank"))
+		if gm and gm.has_method("get_courier_rank")
+		else "ROOKIE RUNNER"
+	)
+	var gear_str: String = "Standard Courier Rig"
+	if gm and gm.get("saved_unlocked_gear") is PackedStringArray:
+		var g_arr: PackedStringArray = gm.get("saved_unlocked_gear")
+		if not g_arr.is_empty():
+			gear_str = ", ".join(g_arr)
 	var lines: PackedStringArray = [
-		"[b]Operator:[/b] Kai Vance   |   [b]Residence:[/b] Residential Heights, Loft 4B",
+		"[b]Operator:[/b] Kai Vance   |   [b]Rank:[/b] %s" % rank_str,
+		"[b]Residence:[/b] Residential Heights, Loft 4B",
 		"[b]Completed Drops:[/b] %d   |   [b]Credits:[/b] %d Cr   |   [b]Echo Traces:[/b] %d"
 		% [_deliveries_count, _credits_amount, _echo_count],
-		"[b]Gear Status:[/b] %s" % streak_note,
+		"[b]Unlocked Gear:[/b] %s" % gear_str,
 		"",
 		"[b]PRIORITY DISPATCH QUEUE[/b]",
 		"• Midtown Relay Capsule — High Priority — Drop Zone: Corporate Towers",

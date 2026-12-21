@@ -113,8 +113,15 @@ func _build_streams() -> void:
 	_streams["alert"] = _synth_chord(0.28, [680.0, 910.0], 0.34, false)
 	_streams["ui"] = _synth_sweep(0.06, 720.0, 960.0, 0.26, 0.04, false)
 	_streams["dialogue"] = _synth_sweep(0.05, 520.0, 640.0, 0.20, 0.03, false)
+	_streams["delivery_complete"] = _synth_chord(
+		0.65, [523.25, 659.25, 783.99, 1046.5, 1318.5], 0.38, false
+	)
+	_streams["contract_open"] = _synth_chord(0.22, [392.0, 587.33, 783.99], 0.28, false)
+	_streams["wall_kick"] = _synth_sweep(0.14, 240.0, 540.0, 0.35, 0.28, false)
+	_streams["ledge_grab"] = _synth_sweep(0.10, 140.0, 260.0, 0.32, 0.45, false)
+	_streams["shock_alert"] = _synth_chord(0.32, [310.0, 440.0, 622.25], 0.34, false)
 	_streams["wind_loop"] = _synth_wind_loop(2.0)
-	_streams["music_loop"] = _synth_music_loop(4.0)
+	_streams["music_loop"] = _synth_music_loop(8.0)
 
 
 func _make_wav(pcm: PackedByteArray, looped: bool) -> AudioStreamWAV:
@@ -191,16 +198,21 @@ func _synth_music_loop(dur: float) -> AudioStreamWAV:
 	var count: int = int(dur * SAMPLE_RATE)
 	var data := PackedByteArray()
 	data.resize(count * 2)
-	var notes: Array[float] = [65.41, 65.41, 77.78, 87.31] # C2, C2, Eb2, F2 cyber motif
+	# Warm C minor / Ab / F / G skyline progression with subtle arpeggio & filtered pad
+	var roots: Array[float] = [65.41, 51.91, 43.65, 49.00]
+	var fifths: Array[float] = [196.0, 155.56, 130.81, 146.83]
 	for i in count:
 		var sec: float = float(i) / float(SAMPLE_RATE)
+		var bar_f: float = sec / maxf(dur * 0.25, 0.001)
+		var step_i: int = int(floor(bar_f)) % roots.size()
 		var beat_f: float = fposmod(sec * 2.0, 1.0)
-		var step_i: int = int(floor(sec * 2.0)) % notes.size()
-		var bass_f: float = notes[step_i]
-		var arp_f: float = bass_f * (4.0 if int(floor(sec * 4.0)) % 2 == 0 else 6.0)
-		var bass: float = sin(TAU * bass_f * sec) * (0.45 + 0.55 * (1.0 - beat_f))
-		var arp: float = sin(TAU * arp_f * sec) * 0.22 * exp(-beat_f * 4.0)
-		var pad: float = sin(TAU * 130.81 * sec) * 0.14
-		var s16: int = clampi(int((bass + arp + pad) * 0.24 * 32767.0), -32767, 32767)
+		var bass_f: float = roots[step_i]
+		var arp_mult: float = 4.0 if int(floor(sec * 4.0)) % 2 == 0 else 6.0
+		var bass: float = sin(TAU * bass_f * sec) * (0.42 + 0.42 * (1.0 - beat_f))
+		var pad: float = (
+			sin(TAU * (bass_f * 2.0) * sec) * 0.14 + sin(TAU * fifths[step_i] * sec) * 0.10
+		)
+		var arp: float = sin(TAU * (bass_f * arp_mult) * sec) * 0.16 * exp(-beat_f * 5.0)
+		var s16: int = clampi(int((bass + pad + arp) * 0.24 * 32767.0), -32767, 32767)
 		data.encode_s16(i * 2, s16)
 	return _make_wav(data, true)

@@ -916,15 +916,30 @@ func _test_level_and_perf_optimizations() -> void:
 		for dist_path: String in [
 			"HeliosOuterDistricts/ResidentialHeights/ResBalanceBeam",
 			"HeliosOuterDistricts/ResidentialHeights/ResAccessRamp",
+			"HeliosOuterDistricts/ResidentialHeights/ResPenthouse_0",
+			"HeliosOuterDistricts/ResidentialHeights/ResAwning_0",
 			"HeliosOuterDistricts/CorporateTowers/CorpAntigravAtrium",
 			"HeliosOuterDistricts/CorporateTowers/CorpEchoSkyway",
+			"HeliosOuterDistricts/CorporateTowers/CorpSetback_0",
 			"HeliosOuterDistricts/IndustrialHarbor/HarborCraneBeam",
 			"HeliosOuterDistricts/IndustrialHarbor/HarborEchoBridge",
+			"HeliosOuterDistricts/IndustrialHarbor/HarborBarge",
 			"HeliosOuterDistricts/DistrictConnections/WestEchoBridge",
+			"HeliosTrafficAndHazards/AerialShuttle_0",
+			"HeliosTrafficAndHazards/DeliveryDrone_0",
+			"HeliosTrafficAndHazards/SecurityScanner_0",
+			"HarborForemanNPC",
+			"ResidentialScoutNPC",
 		]:
 			_assert(
 				city.get_node_or_null(dist_path) != null,
 				"Expanded Helios district missing %s" % dist_path
+			)
+		var gm_node: Node = city.get_node_or_null("/root/GameManager")
+		if gm_node:
+			_assert(
+				gm_node.has_method("get_courier_rank") and gm_node.has_method("get_slot_summary"),
+				"GameManager missing multi-slot save or courier rank APIs"
 			)
 		var safehouse: Node = city.get_node_or_null("Buildings/Safehouse")
 		_assert(safehouse != null, "CityGenerator missing interactive Kai's Den Safehouse")

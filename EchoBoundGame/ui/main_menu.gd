@@ -12,6 +12,7 @@ const FONT_CHILLAX_BOLD := preload("res://assets/fonts/Chillax-Bold.otf")
 const FONT_CABINET := preload("res://assets/fonts/CabinetGrotesk-Extrabold.otf")
 
 var _nav_buttons: Array[Button] = []
+var _slot_buttons: Array[Button] = []
 var _glyphs: Dictionary = {}
 
 @onready var menu_box: VBoxContainer = $VBoxContainer
@@ -110,6 +111,7 @@ func _ready() -> void:
 	debug_check.toggled.connect(func(_b: bool) -> void: _push_settings())
 
 	_load_from_manager()
+	_setup_slot_selector()
 	_refresh_save_summary()
 	if DisplayServer.get_name() != "headless":
 		btn_continue.call_deferred("grab_focus")
@@ -168,19 +170,56 @@ func _close_all_drawers(focus_menu: bool = true) -> void:
 		btn_continue.call_deferred("grab_focus")
 
 
+func _setup_slot_selector() -> void:
+	var vbox := load_panel.get_node_or_null("Margin/VBox") as VBoxContainer
+	if not vbox:
+		return
+	var row := HBoxContainer.new()
+	row.name = "SaveSlotRow"
+	row.add_theme_constant_override("separation", 8)
+	vbox.add_child(row)
+	vbox.move_child(row, 2)
+	var gm := get_node_or_null("/root/GameManager")
+	for si in 3:
+		var btn := Button.new()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0.0, 34.0)
+		var slot_id: int = si
+		btn.pressed.connect(func() -> void:
+			if gm and gm.has_method("set_active_slot"):
+				gm.call("set_active_slot", slot_id)
+			_refresh_save_summary()
+		)
+		row.add_child(btn)
+		_slot_buttons.append(btn)
+
+
 func _refresh_save_summary() -> void:
 	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_method("get_slot_summary"):
+		var cur_slot: int = int(gm.get("active_slot"))
+		for si in _slot_buttons.size():
+			var info: Dictionary = gm.call("get_slot_summary", si)
+			var tag: String = "* " if si == cur_slot else ""
+			var d_cnt: int = int(info["deliveries"])
+			var st: String = "Empty" if bool(info.get("empty", true)) else "%d del." % d_cnt
+			_slot_buttons[si].text = "%sSlot %d (%s)" % [tag, si + 1, st]
 	if gm and gm.has_save_data():
 		var hr: float = float(gm.saved_time_hours)
 		var hh: int = int(floor(hr)) % 24
 		var mm: int = int(floor((hr - floor(hr)) * 60.0)) % 60
 		var bc: int = gm.saved_beacons.size()
 		var chapter: String = gm.get_campaign_title(gm.saved_campaign_stage)
-		save_summary_label.text = "CHECKPOINT: %s  |  %02d:%02d" % [chapter, hh, mm]
+		var rank_s: String = (
+			str(gm.call("get_courier_rank")) if gm.has_method("get_courier_rank") else "RUNNER"
+		)
+		save_summary_label.text = "SLOT %d: %s  |  %02d:%02d  |  %s" % [
+			int(gm.get("active_slot")) + 1, chapter, hh, mm, rank_s
+		]
 		if gm.saved_scene == VERTICAL_SLICE_SCENE:
-			save_summary_label.text += "  |  Beacons %d / 6" % bc
+			save_summary_label.text += "  |  Beacons %d/6" % bc
 	else:
-		save_summary_label.text = "No saved checkpoint yet — choose any chapter or New Game."
+		save_summary_label.text = "Empty save slot — choose any chapter or New Game."
 
 
 func _load_from_manager() -> void:
