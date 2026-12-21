@@ -487,51 +487,29 @@ func _test_parkour_physics_and_probes() -> void:
 		await physics_frame
 	_assert(player.global_position.y > 1.85, "Mantle did not climb onto 2.0m ledge")
 	_assert(not player.col.disabled, "Collider stayed disabled after mantle")
-	player.state = Player.S.CLIMB
-	player.global_position = Vector3(16.0, 0.0, -2.9)
-	player.facing = Vector3.FORWARD
-	var ledge_pullup: bool = player._try_mantle()
-	_assert(
-		ledge_pullup and player.current == "ledge_pullup",
-		"Climb mantle did not play ledge_pullup"
-	)
-	player.col.disabled = false
-
-	player.state = Player.S.CLIMB
-	# Keep the player outside the wall so the climb ray can contact its face.
-	player.global_position = Vector3(-13.8, 6.5, -5.0)
-	player.climb_n = Vector3.RIGHT
-	player.facing = Vector3.LEFT
-	player.timer = 1.0
-	player._step_climb(0.016, Vector3.ZERO, false)
-	_assert(player.current == "ledge_hang", "A stationary ledge climb should play ledge_hang")
-	player.state = Player.S.CLIMB
-	player._step_climb(0.016, Vector3.FORWARD, false)
-	_assert(
-		player.current == "ledge_shimmy_right",
-		"Right ledge input should play ledge_shimmy_right"
-	)
-	player.state = Player.S.CLIMB
-	player._step_climb(0.016, Vector3.BACK, false)
-	_assert(
-		player.current == "ledge_shimmy_left",
-		"Left ledge input should play ledge_shimmy_left"
-	)
-
 	player.state = Player.S.GROUND
 	player.global_position = Vector3(-16.0, 0.0, -3.8)
 	player.facing = Vector3.FORWARD
 	var climbed: bool = player._try_climb(Vector3.FORWARD, true)
 	_assert(
-		climbed and player.state == Player.S.CLIMB and player.current == "wall_climb",
-		"_try_climb failed on 8m tall wall"
+		not climbed and player.state != Player.S.CLIMB,
+		"Vertical wall climb must remain disabled on 8m tall wall"
 	)
-	player._step_climb(0.016, Vector3.ZERO, true)
+	player.state = Player.S.CLIMB
+	player._step_climb(0.016, Vector3.ZERO, false)
 	_assert(
-		player.current == "wall_leap_back" and player.state == Player.S.AIR,
-		"Climb jump should trigger wall_leap_back"
+		player.state == Player.S.AIR,
+		"_step_climb should cleanly drop to S.AIR while vertical wall climb is removed"
 	)
-	_assert(player.slow_t > 0.1, "wall_leap_back should trigger slow-motion")
+	var fm_unit: Node = player.get_node_or_null("FocusManager")
+	_assert(fm_unit != null, "Player missing FocusManager during Phase 1 checks")
+	if fm_unit:
+		var before_f: float = float(fm_unit.get("current_focus"))
+		player._register_combo("VAULT")
+		_assert(
+			float(fm_unit.get("current_focus")) > before_f,
+			"FocusManager failed to reward VAULT"
+		)
 
 	player.state = Player.S.GROUND
 	player._start_emote(3)
@@ -757,13 +735,13 @@ func _test_level_and_perf_optimizations() -> void:
 			await physics_frame
 		_assert(level_player.is_on_floor(), "Player fell through the generated city road")
 
-		level_player.global_position = Vector3(-18.0, 16.0, 20.0)
+		level_player.global_position = Vector3(-4.0, 5.8, -34.0)
 		level_player.velocity = Vector3.ZERO
 		level_player.state = Player.S.AIR
 		for _roof_frame in 48:
 			await physics_frame
 		_assert(
-			level_player.is_on_floor() and level_player.global_position.y > 14.0,
+			level_player.is_on_floor() and level_player.global_position.y > 4.0,
 			"Player fell through the Safehouse roof collision"
 		)
 
@@ -860,14 +838,27 @@ func _test_level_and_perf_optimizations() -> void:
 					"Vehicle impact did not damage the player and play a directional hurt clip"
 				)
 			if safehouse:
-				level_player.global_position = Vector3(-22.75, 10.05, 20.0)
+				_assert(
+					absf(safehouse.global_position.y) <= 0.1,
+					"Kai's Den Safehouse must sit on main Helios ground (y=0)"
+				)
+				level_player.global_position = safehouse.global_position + Vector3(-4.75, 0.05, 0.0)
 				level_player.facing = Vector3.RIGHT
 				level_player.state = Player.S.GROUND
 				var climbed_wall: bool = level_player._try_climb(Vector3.RIGHT, true)
 				_assert(
-					climbed_wall and level_player.state == Player.S.CLIMB,
-					"Safehouse building wall is not climbable"
+					not climbed_wall and level_player.state != Player.S.CLIMB,
+					"Vertical wall climb must remain disabled"
 				)
+				var fm: Node = level_player.get_node_or_null("FocusManager")
+				_assert(fm != null, "Player missing FocusManager component")
+				if fm:
+					var f_before: float = float(fm.get("current_focus"))
+					level_player._register_combo("VAULT")
+					_assert(
+						float(fm.get("current_focus")) > f_before,
+						"FocusManager did not gain Focus on VAULT combo"
+					)
 		var phase_c: Node = city.get_node_or_null("PhaseCRooftopCourse")
 		_assert(phase_c != null, "CityGenerator missing PhaseCRooftopCourse")
 		if phase_c:

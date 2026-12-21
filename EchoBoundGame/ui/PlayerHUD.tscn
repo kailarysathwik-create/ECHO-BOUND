@@ -36,6 +36,10 @@ skew = Vector2(0.18, 0)
 bg_color = Color(0.16, 0.86, 1, 1)
 skew = Vector2(0.18, 0)
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_focus_fg"]
+bg_color = Color(0.08, 0.94, 0.98, 1)
+skew = Vector2(0.18, 0)
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn"]
 content_margin_left = 10.0
 content_margin_top = 4.0
@@ -82,7 +86,7 @@ script = ExtResource("2_hud_script")
 offset_left = 16.0
 offset_top = 14.0
 offset_right = 342.0
-offset_bottom = 114.0
+offset_bottom = 136.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_card")
 
@@ -128,11 +132,32 @@ theme_override_colors/font_color = Color(0.32, 0.92, 1, 1)
 theme_override_font_sizes/font_size = 12
 text = "WALK"
 
+[node name="FocusBar" type="ProgressBar" parent="."]
+offset_left = 30.0
+offset_top = 74.0
+offset_right = 270.0
+offset_bottom = 86.0
+mouse_filter = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_focus_fg")
+value = 35.0
+show_percentage = false
+
+[node name="FocusLabel" type="Label" parent="."]
+offset_left = 278.0
+offset_top = 70.0
+offset_right = 336.0
+offset_bottom = 90.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.16, 0.96, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "FOCUS"
+
 [node name="StateLabel" type="Label" parent="."]
 offset_left = 30.0
-offset_top = 78.0
+offset_top = 98.0
 offset_right = 336.0
-offset_bottom = 104.0
+offset_bottom = 124.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.88, 0.95, 1, 0.96)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)

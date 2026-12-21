@@ -340,11 +340,12 @@ static func _build_street_traffic(
 	city: Node3D,
 	traffic_list: Array[Dictionary],
 ) -> void:
+	# Aligned strictly onto outer asphalt avenues (x/z = +/-58..66), clear of Central Core buildings
 	var lanes: Array = [
-		["CruiserX_0", Vector3(-60.0, 0.02, 3.8), "x", 16.0, Color(0.18, 0.82, 0.96), 0.0],
-		["CruiserX_1", Vector3(45.0, 0.02, -3.8), "x", -17.0, Color(0.95, 0.42, 0.22), 180.0],
-		["CruiserZ_0", Vector3(3.8, 0.02, -70.0), "z", 18.0, Color(0.92, 0.78, 0.28), -90.0],
-		["CruiserZ_1", Vector3(-3.8, 0.02, 80.0), "z", -16.0, Color(0.28, 0.92, 0.62), 90.0],
+		["CruiserX_0", Vector3(-60.0, 0.02, 58.0), "x", 16.0, Color(0.18, 0.82, 0.96), 0.0],
+		["CruiserX_1", Vector3(45.0, 0.02, -58.0), "x", -17.0, Color(0.95, 0.42, 0.22), 180.0],
+		["CruiserZ_0", Vector3(58.0, 0.02, -70.0), "z", 18.0, Color(0.92, 0.78, 0.28), -90.0],
+		["CruiserZ_1", Vector3(-58.0, 0.02, 80.0), "z", -16.0, Color(0.28, 0.92, 0.62), 90.0],
 	]
 	for entry: Array in lanes:
 		var car := _spawn_sculta_prop(

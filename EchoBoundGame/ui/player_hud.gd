@@ -26,6 +26,8 @@ var _comic_cd: float = 0.0
 @onready var health_bar: ProgressBar = $HealthBar
 @onready var hp_text_label: Label = $HpTextLabel
 @onready var stamina_bar: ProgressBar = $StaminaBar
+@onready var focus_bar: ProgressBar = $FocusBar
+@onready var focus_label: Label = $FocusLabel
 @onready var gait_label: Label = $GaitLabel
 @onready var state_label: Label = $StateLabel
 @onready var debug_panel: PanelContainer = $MovementDebugPanel
@@ -232,9 +234,9 @@ func _populate_controls_sheet() -> void:
 			"Shift / %s + Move    : Full Sprint + Speed Lines" % tr_r,
 			"Sprint + %s (Low Wall): Auto Hurdle / Side Vault" % pj,
 			"Sprint + %s             : Power Slide (0.95m gaps)" % ps_b,
-			"%s near Ledge (1-2.5m): Rooftop Mantle" % pj,
-			"Tall Wall + %s      : Wall Climb -> Top Mantle" % pj,
-			"Climb + %s          : Wall Leap Back" % pj,
+			"%s near Ledge (1-2.5m): Ledge Grab & Mantle" % pj,
+			"Air + Side Wall         : Horizontal Wall Run -> Wall Jump",
+			"V                       : Focus Slow-Mo (uses Focus Bar)",
 			"Sprint + Wall + %s  : Directional Wall Rebound" % pj,
 			"Wall + no movement    : Wall Slide; move to Wall Run",
 			"Narrow beams          : Balance Walk; jump under handholds to swing",
@@ -297,6 +299,18 @@ func _process(delta: float) -> void:
 	if stamina_bar:
 		stamina_bar.max_value = 100.0
 		stamina_bar.value = 100.0 if _player.can_dash else 30.0
+	if focus_bar:
+		var fm: Node = _player.get_node_or_null("FocusManager")
+		if fm:
+			focus_bar.max_value = float(fm.get("max_focus"))
+			var target_f: float = float(fm.get("current_focus"))
+			focus_bar.value = lerpf(focus_bar.value, target_f, 1.0 - exp(-10.0 * delta))
+			if focus_label:
+				var pct_f: float = target_f / maxf(focus_bar.max_value, 1.0)
+				focus_label.modulate = (
+					Color(0.32, 1.0, 1.0) if pct_f >= 0.9 else Color(0.16, 0.86, 0.98)
+				)
+				focus_label.text = "FOCUS %d" % int(round(target_f))
 	if gait_label:
 		gait_label.text = "SPRINT" if _player.sprinting else "WALK"
 

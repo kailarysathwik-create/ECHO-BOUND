@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://opening_cinematic_d"]
 
 [ext_resource type="Script" path="res://levels/cinematics/opening_cinematic.gd" id="1_cin"]
-[ext_resource type="Script" uid="uid://c28cw0fy6vcl3" path="res://levels/vertical_slice/city_generator.gd" id="2_citygen"]
+[ext_resource type="Script" path="res://levels/vertical_slice/helios_core_city.gd" id="2_citygen"]
 [ext_resource type="FontFile" path="res://assets/fonts/Chillax-Bold.otf" id="3_chillax"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_cin"]

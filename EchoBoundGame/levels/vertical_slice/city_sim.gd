@@ -129,12 +129,25 @@ func _step_street_car(
 		var lat: float = absf(rel.z) if axis == "x" else absf(rel.x)
 		if fwd > 0.8 and fwd < car_brake_dist and lat < 1.85:
 			target_spd = 0.0
+	if target_spd != 0.0:
+		for other: Dictionary in _vehicles:
+			var o_node := other.get("node") as Node3D
+			if not o_node or o_node == node or str(other.get("kind", "")) != "car":
+				continue
+			if str(other.get("axis", "")) != axis:
+				continue
+			var o_rel: Vector3 = o_node.global_position - node.global_position
+			var o_fwd: float = (o_rel.x * dir_s) if axis == "x" else (o_rel.z * dir_s)
+			var o_lat: float = absf(o_rel.z) if axis == "x" else absf(o_rel.x)
+			if o_fwd > 1.2 and o_fwd < 9.5 and o_lat < 2.2:
+				target_spd = 0.0
+				break
 
 	var prev_spd: float = float(entry.get("cur_speed", base_spd))
 	var cur_spd: float = lerpf(prev_spd, target_spd, 1.0 - exp(-9.0 * delta))
 	entry["cur_speed"] = cur_spd
 	if stop_t <= 0.0:
-		_advance_looped(node, axis, cur_spd, delta, -70.0, 148.0)
+		_advance_looped(node, axis, cur_spd, delta, -104.0, 104.0)
 
 	if player and is_instance_valid(player) and _car_hit_cd <= 0.0 and not player.is_reloading:
 		var rel2: Vector3 = player.global_position - node.global_position

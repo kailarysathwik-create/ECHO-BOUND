@@ -6,6 +6,7 @@ const DayNightScript := preload("res://levels/vertical_slice/day_night_cycle.gd"
 const CityStyleScript := preload("res://levels/vertical_slice/helios_core_style.gd")
 const CityFurnitureScript := preload("res://levels/vertical_slice/city_furniture.gd")
 const KaiDenScript := preload("res://levels/vertical_slice/kai_den.gd")
+const HeliosDistrictsScript := preload("res://levels/vertical_slice/helios_districts.gd")
 const PhaseCScript := preload("res://levels/vertical_slice/rooftop_course.gd")
 const CitySimScript := preload("res://levels/vertical_slice/city_sim.gd")
 const CelLib := preload("res://materials/cel_material_library.gd")
@@ -322,9 +323,11 @@ func _build_preserved_city_systems() -> void:
 	buildings.name = "Buildings"
 	add_child(buildings)
 	var safehouse := KaiDenScript.new()
-	safehouse.position = Vector3(-18.0, 10.0, 20.0)
+	# Placed directly on the main Helios ground plaza (y = 0.0), facing Central Core spawn
+	safehouse.position = Vector3(-4.0, 0.0, -34.0)
 	buildings.add_child(safehouse)
 	safehouse.build(_get_box_mesh, mat("concrete_white"), _night_lamps)
+	HeliosDistrictsScript.build_all(self, _get_box_mesh, mat("concrete_white"))
 	var phase_c := PhaseCScript.new()
 	add_child(phase_c)
 	phase_c.build(_get_box_mesh, mat("yellow"), mat("concrete_white"))
@@ -772,15 +775,16 @@ func _person_node(i: int, clip: String = "walk") -> Node3D:
 
 
 func _walkers() -> void:
+	# Sidewalk-only routes strictly outside building footprints (A..G, T) and road lanes
 	var loops: Array[Array] = [
-		[Vector3(-33.0, 0.0, 34.0), Vector3(33.0, 0.0, 34.0)],
-		[Vector3(-33.0, 0.0, -34.0), Vector3(33.0, 0.0, -34.0)],
-		[Vector3(-34.0, 0.0, -33.0), Vector3(-34.0, 0.0, 33.0)],
-		[Vector3(34.0, 0.0, -33.0), Vector3(34.0, 0.0, 33.0)],
-		[Vector3(-10.0, 0.0, -33.0), Vector3(-10.0, 0.0, 33.0)],
-		[Vector3(12.0, 0.0, -33.0), Vector3(12.0, 0.0, 33.0)],
+		[Vector3(-35.0, 0.0, 35.0), Vector3(35.0, 0.0, 35.0)],
+		[Vector3(-35.0, 0.0, -35.0), Vector3(-10.0, 0.0, -35.0)],
+		[Vector3(8.0, 0.0, -35.0), Vector3(35.0, 0.0, -35.0)],
+		[Vector3(-35.0, 0.0, -33.0), Vector3(-35.0, 0.0, 33.0)],
+		[Vector3(35.0, 0.0, -33.0), Vector3(35.0, 0.0, 33.0)],
+		[Vector3(-10.5, 0.0, -28.0), Vector3(-10.5, 0.0, 28.0)],
+		[Vector3(13.2, 0.0, -10.0), Vector3(13.2, 0.0, 28.0)],
 		[Vector3(-31.0, 0.0, 10.0), Vector3(31.0, 0.0, 10.0)],
-		[Vector3(-31.0, 0.0, -10.0), Vector3(31.0, 0.0, -10.0)],
 	]
 	var i := 0
 	for l in loops:
@@ -886,19 +890,19 @@ func _on_traffic_body_entered(body: Node3D, vehicle: Node3D) -> void:
 
 
 func _road_point(t: float, lane: float) -> Vector3:
-	# rectangular loop around the plaza, lane offset outward
-	var r := 52.0 + lane
+	# Flush ground-level asphalt loop aligned to dashed centerlines at +/-50
+	var r := 50.0 + lane
 	var u := fposmod(t, 1.0) * 4.0
 	var side := int(u)
 	var f := u - side
 	match side:
 		0:
-			return Vector3(-r + 2 * r * f, 1.0, -r)
+			return Vector3(-r + 2 * r * f, 0.0, -r)
 		1:
-			return Vector3(r, 1.0, -r + 2 * r * f)
+			return Vector3(r, 0.0, -r + 2 * r * f)
 		2:
-			return Vector3(r - 2 * r * f, 1.0, r)
-	return Vector3(-r, 1.0, r - 2 * r * f)
+			return Vector3(r - 2 * r * f, 0.0, r)
+	return Vector3(-r, 0.0, r - 2 * r * f)
 
 
 func _distant_skyline() -> void:
@@ -981,7 +985,7 @@ func _ready() -> void:
 	_ensure_city_surface_collision_layers()
 	player = get_parent().get_node_or_null("Player") as CharacterBody3D
 	if player == null:
-		push_error("HELIOS Core requires the existing ECHOBOUND Player node.")
+		# Cinematic scenes (e.g. OpeningCinematic) run city traffic & ambience without a Player
 		return
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -1030,56 +1034,89 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if player == null or not is_instance_valid(player):
-		return
+	var has_p: bool = player != null and is_instance_valid(player)
 	elapsed += delta
 	msg_t -= delta
 	if msg_t <= 0:
 		hud_msg.text = ""
-	hud_top.text = "CENTRAL CORE  •  %d/2 ECHO TRACES" % echoes
+	if has_p:
+		hud_top.text = "CENTRAL CORE  •  %d/2 ECHO TRACES" % echoes
 	for w in get_tree().get_nodes_in_group("walkers"):
 		var a: Vector3 = w.get_meta("a")
 		var b: Vector3 = w.get_meta("b")
+		var dist_player: float = (
+			w.global_position.distance_to(player.global_position) if has_p else 999.0
+		)
+		var ap := w.get_meta("anim_player") as AnimationPlayer if w.has_meta("anim_player") else null
+		if dist_player < 2.2:
+			var to_p: Vector3 = player.global_position - w.global_position
+			w.rotation.y = lerp_angle(w.rotation.y, atan2(to_p.x, to_p.z), 1.0 - exp(-6.0 * delta))
+			if ap and ap.has_animation("idle") and ap.current_animation != "idle":
+				ap.play("idle", 0.2)
+			continue
+		var paused_t: float = float(w.get_meta("pause_t", 0.0))
+		if paused_t > 0.0:
+			w.set_meta("pause_t", paused_t - delta)
+			if ap and ap.has_animation("idle") and ap.current_animation != "idle":
+				ap.play("idle", 0.2)
+			continue
 		var route_length: float = a.distance_to(b)
-		var t := fposmod(elapsed * w.get_meta("spd") + w.get_meta("ph"), route_length * 2.0)
-		var fwd := t < route_length
-		var p := a.lerp(b, (t if fwd else route_length * 2.0 - t) / route_length)
+		var walk_t: float = float(w.get_meta("walk_t", w.get_meta("ph", 0.0)))
+		walk_t = fposmod(walk_t + delta * float(w.get_meta("spd")), route_length * 2.0)
+		w.set_meta("walk_t", walk_t)
+		var fwd := walk_t < route_length
+		var p := a.lerp(b, (walk_t if fwd else route_length * 2.0 - walk_t) / route_length)
 		var dir := (b - a).normalized() * (1.0 if fwd else -1.0)
 		w.position = p
-		w.rotation.y = atan2(dir.x, dir.z)
-		var ap := w.get_meta("anim_player") as AnimationPlayer if w.has_meta("anim_player") else null
+		w.rotation.y = lerp_angle(w.rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-7.0 * delta))
 		if ap and ap.has_animation("walk"):
 			if ap.current_animation != "walk":
-				ap.play("walk")
+				ap.play("walk", 0.2)
 			ap.speed_scale = float(w.get_meta("spd")) * 1.15
-	for c in get_tree().get_nodes_in_group("cars"):
+	var all_cars := get_tree().get_nodes_in_group("cars")
+	for c in all_cars:
 		var stop_t: float = maxf(0.0, float(c.get_meta("stop_t", 0.0)) - delta)
 		c.set_meta("stop_t", stop_t)
 		var t_pos: float = float(c.get_meta("t_pos", c.get_meta("t", 0.0)))
 		var base_sp: float = float(c.get_meta("sp", 0.012))
 		var target_sp: float = 0.0 if stop_t > 0.0 else base_sp
-		if target_sp > 0.0 and player.global_position.y < 2.3:
-			var forward_x: Vector3 = c.global_transform.basis.x.normalized()
+		var forward_x: Vector3 = c.global_transform.basis.x.normalized()
+		if has_p and target_sp > 0.0 and player.global_position.y < 2.3:
 			var rel: Vector3 = player.global_position - c.global_position
 			var fwd: float = rel.dot(forward_x)
 			var lat: float = (rel - forward_x * fwd).length()
-			if fwd > 0.6 and fwd < 7.8 and lat < 1.85:
+			if fwd > 0.6 and fwd < 8.5 and lat < 2.0:
 				target_sp = 0.0
+		if target_sp > 0.0:
+			for other_c in all_cars:
+				if other_c == c:
+					continue
+				var o_rel: Vector3 = other_c.global_position - c.global_position
+				var o_fwd: float = o_rel.dot(forward_x)
+				var o_lat: float = (o_rel - forward_x * o_fwd).length()
+				if o_fwd > 2.2 and o_fwd < 10.0 and o_lat < 2.4:
+					target_sp = 0.0
+					break
 		var prev_sp: float = float(c.get_meta("cur_sp", base_sp))
 		var cur_sp: float = lerpf(prev_sp, target_sp, 1.0 - exp(-9.0 * delta))
 		c.set_meta("cur_sp", cur_sp)
 		t_pos = fposmod(t_pos + delta * cur_sp, 1.0)
 		c.set_meta("t_pos", t_pos)
-		var lane_off: float = 4.0 if int(c.get_meta("t") * 8) % 2 == 0 else -4.0
-		var p := _road_point(t_pos, lane_off)
-		var q := _road_point(t_pos + 0.002, lane_off)
+		var lane_idx: int = int(c.get_meta("t") * 8)
+		var lane_off: float = 4.2 if lane_idx % 2 == 0 else -4.2
+		var dir_step: float = 0.002 if lane_idx % 2 == 0 else -0.002
+		var p := _road_point(t_pos if lane_idx % 2 == 0 else 1.0 - t_pos, lane_off)
+		var q := _road_point((t_pos if lane_idx % 2 == 0 else 1.0 - t_pos) + dir_step, lane_off)
 		c.position = p
-		c.rotation.y = atan2(-(q - p).z, (q - p).x)
+		var target_yaw: float = atan2(-(q - p).z, (q - p).x)
+		c.rotation.y = lerp_angle(c.rotation.y, target_yaw, 1.0 - exp(-8.0 * delta))
 	for d in get_tree().get_nodes_in_group("drones"):
 		var ph: float = d.get_meta("ph") + elapsed * 0.25
 		d.position = Vector3(cos(ph) * 38, 26 + sin(ph * 3) * 2, sin(ph) * 38)
 		d.rotation.y = elapsed
 	# interaction manager
+	if not has_p:
+		return
 	var best: Interact.Base = null
 	var bd := 99.0
 	for i in get_tree().get_nodes_in_group("interactable"):

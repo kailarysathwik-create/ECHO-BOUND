@@ -14,6 +14,7 @@ const CelLib := preload("res://materials/cel_material_library.gd")
 const ParkourVfxScript := preload("res://entities/player/parkour_vfx.gd")
 const InertialSmootherScript := preload("res://entities/player/inertial_smoother.gd")
 const FlowExtrasScript := preload("res://entities/player/flow_extras.gd")
+const FocusManagerScript := preload("res://core/focus_manager.gd")
 const LOOPS: PackedStringArray = [
 	"idle", "idle_relaxed", "run", "wall_run", "wall_run_left",
 	"wall_climb", "antigrav_float", "run_back", "strafe_left", "strafe_right",
@@ -137,6 +138,7 @@ var is_reloading: bool = false
 var interior_camera_mode: bool = false
 var smooth: SkeletonModifier3D
 var _flow_extras: Node
+var _focus: Node
 var _vehicle_hit_cd: float = 0.0
 
 var _spawn_position: Vector3 = Vector3.ZERO
@@ -169,6 +171,9 @@ func _ready() -> void:
 	_cam_sphere = SphereShape3D.new()
 	_cam_sphere.radius = 0.34
 	_health = get_node_or_null("HealthComponent")
+	_focus = FocusManagerScript.new()
+	_focus.name = "FocusManager"
+	add_child(_focus)
 	_vfx.name = "ParkourVfx"
 	add_child(_vfx)
 	_vfx.setup(self, skel)
@@ -344,10 +349,14 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("pk_lock"):
 		strafing = not strafing
 	if Input.is_action_just_pressed("pk_slowmo") and not realistic_traversal:
-		manual_slowmo = not manual_slowmo
 		if manual_slowmo:
+			manual_slowmo = false
+		elif not _focus or float(_focus.get("current_focus")) > 8.0:
+			manual_slowmo = true
 			_register_combo("FOCUS SLOW-MO")
 	elif realistic_traversal:
+		manual_slowmo = false
+	if _focus and not bool(_focus.call("drain", delta, manual_slowmo)):
 		manual_slowmo = false
 	sprinting = Input.is_action_pressed("pk_dash") or Input.is_action_pressed("sprint")
 	var flow_locked: bool = false
@@ -553,8 +562,6 @@ func _step_ground(
 			_register_combo("VAULT")
 		elif _try_mantle():
 			_register_combo("ROOF MANTLE")
-		elif _try_climb(wish, true):
-			_register_combo("WALL CLIMB")
 		else:
 			velocity.y = jump_force
 			state = S.AIR
@@ -642,10 +649,6 @@ func _step_air(
 		if _try_mantle():
 			flips = 0
 			_register_combo("LEDGE MANTLE")
-			auto_grabbed = true
-		elif _try_climb(wish, false):
-			flips = 0
-			_register_combo("WALL CLIMB")
 			auto_grabbed = true
 
 	if not auto_grabbed and jump and coyote_t > 0.0:
@@ -741,67 +744,10 @@ func _step_wall(
 		wall_cd = 0.4
 
 
-func _step_climb(delta: float, wish: Vector3, jump: bool) -> void:
-	var c_hit := _ray(global_position + Vector3.UP * 1.1, -climb_n * 1.1)
-	if c_hit.is_empty():
-		if _try_mantle():
-			_register_combo("ROOF MANTLE")
-			return
-		state = S.AIR
-		climb_cd = 0.35
-		return
-
-	climb_n = Vector3((c_hit.normal as Vector3).x, 0.0, (c_hit.normal as Vector3).z).normalized()
-	facing = facing.slerp(-climb_n, 1.0 - exp(-18.0 * delta)).normalized()
-
-	var cam_fwd := Vector3.FORWARD.rotated(Vector3.UP, yaw)
-	var vertical_intent: float = 0.0
-	if Input.is_action_pressed("pk_fwd") or wish.dot(-climb_n) > 0.2:
-		vertical_intent = 1.0
-	elif Input.is_action_pressed("pk_back") or wish.dot(climb_n) > 0.2:
-		vertical_intent = -0.8
-	elif wish.dot(cam_fwd) > 0.25 and cam_fwd.dot(-climb_n) > 0.25:
-		vertical_intent = 1.0
-
-	var wall_right_dir := Vector3.UP.cross(climb_n).normalized()
-	var lat: float = wish.dot(wall_right_dir) * 2.4
-	velocity = -climb_n * 1.5 + wall_right_dir * lat + Vector3.UP * (vertical_intent * climb_speed)
-
-	var head_clear := _ray(global_position + Vector3.UP * 2.15, -climb_n * 1.1)
-	var at_ledge: bool = head_clear.is_empty()
-	if at_ledge and (vertical_intent > 0.1 or jump):
-		if _try_mantle():
-			_register_combo("TOP MANTLE")
-			return
-	if at_ledge:
-		var ledge_clip: String = "ledge_hang"
-		if lat > 0.1:
-			ledge_clip = "ledge_shimmy_right"
-		elif lat < -0.1:
-			ledge_clip = "ledge_shimmy_left"
-		_play(ledge_clip)
-		anim.speed_scale = clampf(absf(lat) / 2.4, 0.18, 1.0)
-	else:
-		_play("wall_climb")
-		anim.speed_scale = 1.15 if absf(vertical_intent) > 0.1 else 0.18
-
-	if jump:
-		facing = climb_n
-		velocity = climb_n * 8.6 + Vector3.UP * (jump_force * 1.06)
-		state = S.AIR
-		climb_cd = 0.38
-		wall_cd = 0.18
-		flips = 0
-		shake = 0.38
-		_play("wall_leap_back", 0.06)
-		_slowmo(0.40, 0.28)
-		if not realistic_traversal:
-			_vfx.spawn_ring(global_position + Vector3.UP, Color(0.5, 1.0, 0.94))
-		_register_combo("WALL LEAP BACK")
-	elif Input.is_action_just_pressed("pk_slide") or timer <= 0.0:
-		state = S.AIR
-		climb_cd = 0.45
-		velocity = climb_n * 2.5
+func _step_climb(_delta: float, _wish: Vector3, _jump: bool) -> void:
+	# Vertical sheer-wall climbing removed per design; return cleanly to air state
+	state = S.AIR
+	climb_cd = 0.25
 
 
 func _land(impact: float) -> void:
@@ -1201,29 +1147,9 @@ func _try_mantle() -> bool:
 	return true
 
 
-func _try_climb(wish: Vector3, from_jump_press: bool) -> bool:
-	var chest_hit := _ray(global_position + Vector3.UP * 1.05, facing * 0.95)
-	var high_hit := _ray(global_position + Vector3.UP * 1.75, facing * 0.95)
-	if chest_hit.is_empty() or high_hit.is_empty():
-		return false
-	var wn := Vector3((chest_hit.normal as Vector3).x, 0.0, (chest_hit.normal as Vector3).z)
-	if wn.length() < 0.1:
-		return false
-	wn = wn.normalized()
-	if facing.dot(-wn) < 0.55:
-		return false
-	if not from_jump_press and wish.dot(-wn) < 0.35:
-		return false
-	var hp: Vector3 = chest_hit.position as Vector3
-	global_position.x = hp.x + wn.x * 0.48
-	global_position.z = hp.z + wn.z * 0.48
-	climb_n = wn
-	facing = -wn
-	state = S.CLIMB
-	timer = 5.0
-	velocity = Vector3.UP * 1.8
-	_play("wall_climb")
-	return true
+func _try_climb(_wish: Vector3, _from_jump_press: bool) -> bool:
+	# Vertical wall climbing intentionally removed; keep wall-run and ledge mantle only
+	return false
 
 
 func _poll_emote_index() -> int:
@@ -1282,6 +1208,8 @@ func _register_combo(title: String) -> void:
 	combo_count += 1
 	combo_label = title
 	combo_timer = 4.0
+	if _focus:
+		_focus.call("reward_combo", title)
 	var sm := get_node_or_null("/root/SoundManager")
 	var hud := get_node_or_null("PlayerHUD")
 	var word: String = ""

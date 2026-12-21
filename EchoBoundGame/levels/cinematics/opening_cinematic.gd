@@ -164,7 +164,7 @@ func _spawn_kai_actor() -> void:
 	if not _kai:
 		return
 	_kai.name = "KaiCinematicActor"
-	_kai.position = Vector3(-15.2, 10.05, 20.0)
+	_kai.position = Vector3(-0.6, 0.05, -34.0)
 	_kai.rotation_degrees.y = 90.0
 	add_child(_kai)
 
@@ -320,13 +320,13 @@ func _update_camera_rig() -> void:
 	var sway := Vector3(sin(_elapsed * 0.9) * 0.08, cos(_elapsed * 0.7) * 0.05, 0.0)
 	if _elapsed < 5.4:
 		var u: float = smoothstep(0.0, 5.4, _elapsed)
-		cam.global_position = Vector3(-48.0, 82.0, 66.0).lerp(Vector3(-8.5, 32.0, 20.0), u) + sway
-		cam.look_at(Vector3(26.0, 74.0, -28.0).lerp(Vector3(-14.0, 12.8, 20.0), u), Vector3.UP)
+		cam.global_position = Vector3(-42.0, 62.0, -78.0).lerp(Vector3(14.0, 22.0, -46.0), u) + sway
+		cam.look_at(Vector3(12.0, 32.0, -10.0).lerp(Vector3(2.0, 4.5, -32.0), u), Vector3.UP)
 		cam.fov = lerpf(56.0, 62.0, u)
 	elif _elapsed < 11.2:
 		var u: float = smoothstep(5.4, 11.2, _elapsed)
-		cam.global_position = Vector3(-8.2, 12.1, 24.4).lerp(Vector3(-9.6, 11.6, 22.8), u) + sway
-		cam.look_at(Vector3(-15.0, 11.2, 20.0).lerp(Vector3(-11.8, 11.1, 20.0), u), Vector3.UP)
+		cam.global_position = Vector3(11.5, 2.5, -28.0).lerp(Vector3(8.5, 2.1, -29.8), u) + sway
+		cam.look_at(Vector3(-1.5, 1.35, -34.0).lerp(Vector3(3.6, 1.25, -34.0), u), Vector3.UP)
 		cam.fov = lerpf(58.0, 52.0, u)
 	elif _elapsed < 16.6:
 		var u: float = smoothstep(11.2, 16.6, _elapsed)
@@ -334,14 +334,14 @@ func _update_camera_rig() -> void:
 		if _elapsed > 11.6 and _elapsed < 12.6:
 			shake = Vector3(sin(_elapsed * 42.0), cos(_elapsed * 37.0), 0.0) * 0.08
 		cam.global_position = (
-			Vector3(-13.6, 12.6, 25.0).lerp(Vector3(-12.4, 12.4, 24.4), u) + shake
+			Vector3(1.2, 2.5, -28.0).lerp(Vector3(3.2, 2.6, -27.2), u) + shake
 		)
-		cam.look_at(Vector3(-10.4, 11.3, 19.6).lerp(Vector3(14.0, 20.0, -20.0), u), Vector3.UP)
+		cam.look_at(Vector3(4.2, 1.4, -34.0).lerp(Vector3(14.0, 14.0, -8.0), u), Vector3.UP)
 		cam.fov = lerpf(56.0, 66.0, u)
 	else:
 		var u: float = smoothstep(16.6, TOTAL_DURATION, _elapsed)
-		cam.global_position = Vector3(-10.0, 12.3, 22.2).lerp(Vector3(-13.4, 13.4, 24.8), u)
-		cam.look_at(Vector3(-8.0, 11.6, 19.2), Vector3.UP)
+		cam.global_position = Vector3(3.2, 2.6, -27.2).lerp(Vector3(9.8, 3.2, -22.8), u)
+		cam.look_at(Vector3(4.0, 1.6, -30.5), Vector3.UP)
 		cam.fov = lerpf(64.0, 74.0, u)
 
 
@@ -349,21 +349,21 @@ func _update_kai_motion() -> void:
 	if not _kai:
 		return
 	if _elapsed < 5.4:
-		_kai.global_position = Vector3(-15.2, 10.05, 20.0)
+		_kai.global_position = Vector3(-0.6, 0.05, -34.0)
 		_kai.rotation_degrees.y = 90.0
 		_play_clip("idle", 1.0)
 	elif _elapsed < 10.6:
 		var u: float = smoothstep(5.6, 10.4, _elapsed)
-		_kai.global_position = Vector3(-15.2, 10.05, 20.0).lerp(Vector3(-11.6, 10.05, 20.0), u)
+		_kai.global_position = Vector3(-0.6, 0.05, -34.0).lerp(Vector3(3.8, 0.05, -34.0), u)
 		_kai.rotation_degrees.y = 90.0
 		_play_clip("run" if u < 0.96 else "idle_relaxed", 0.58)
 	elif _elapsed < 14.0:
-		_kai.global_position = Vector3(-11.6, 10.05, 20.0)
-		_kai.rotation_degrees.y = lerpf(90.0, 145.0, smoothstep(10.6, 12.2, _elapsed))
+		_kai.global_position = Vector3(3.8, 0.05, -34.0)
+		_kai.rotation_degrees.y = lerpf(90.0, 165.0, smoothstep(10.6, 12.2, _elapsed))
 		_play_clip("emote_stretch" if _elapsed < 12.6 else "emote_look", 0.95)
 	else:
-		_kai.global_position = Vector3(-11.6, 10.05, 20.0)
-		_kai.rotation_degrees.y = lerpf(145.0, 90.0, smoothstep(16.2, 18.0, _elapsed))
+		_kai.global_position = Vector3(3.8, 0.05, -34.0)
+		_kai.rotation_degrees.y = lerpf(165.0, 110.0, smoothstep(16.2, 18.0, _elapsed))
 		_play_clip("emote_look" if _elapsed < 16.2 else "idle", 1.0)
 
 
@@ -376,7 +376,7 @@ func _update_pulse_rings(delta: float) -> void:
 			_flash_rect.color.a = 0.24
 		for ring: MeshInstance3D in [_pulse_ring_a, _pulse_ring_b]:
 			ring.visible = true
-			ring.global_position = Vector3(-11.6, 11.2, 20.0)
+			ring.global_position = Vector3(3.8, 1.2, -34.0)
 			ring.scale = Vector3.ONE * 0.4
 	for idx in 2:
 		var ring: MeshInstance3D = _pulse_ring_a if idx == 0 else _pulse_ring_b
