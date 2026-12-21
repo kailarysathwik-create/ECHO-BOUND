@@ -1004,11 +1004,18 @@ func _ready() -> void:
 	hud_msg.add_theme_constant_override("outline_size", 8)
 	hud_msg.add_theme_color_override("font_outline_color", Color.BLACK)
 	layer.add_child(hud_msg)
-	say("Central Plaza — Blue hour delivery run. Press G to interact or Middle Mouse to grapple.", 7.0)
-	var delivery := DeliveryScript.new()
-	delivery.name = "CentralCoreDelivery"
-	add_child(delivery)
-	delivery.setup(player, self)
+	var campaign := get_node_or_null("/root/GameManager")
+	var free_roam: bool = campaign != null and bool(campaign.get("free_roam_only"))
+	say(
+		"Helios free roam. Press G to interact or Middle Mouse to grapple."
+		if free_roam else "ACT II / Central Core delivery. Press G to interact or MMB to grapple.",
+		7.0
+	)
+	if not free_roam:
+		var delivery := DeliveryScript.new()
+		delivery.name = "CentralCoreDelivery"
+		add_child(delivery)
+		delivery.setup(player, self)
 	var city_sim := CitySimScript.new()
 	city_sim.name = "HeliosCitySim"
 	add_child(city_sim)

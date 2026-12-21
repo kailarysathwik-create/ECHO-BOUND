@@ -22,6 +22,39 @@ func _ready() -> void:
 	_build_station_wall_run_canyon()
 	_build_station_climb_tower()
 	_build_station_skydrop_rings()
+	_build_course_exit_hint()
+
+
+func _build_course_exit_hint() -> void:
+	var gm := get_node_or_null("/root/GameManager")
+	var in_story: bool = gm != null and gm.is_campaign_stage(gm.CampaignStage.TRAINING)
+	var layer := CanvasLayer.new()
+	layer.layer = 15
+	add_child(layer)
+	var hint := Label.new()
+	hint.text = (
+		"TRAINING INTERLUDE   ·   Explore the stations   ·   [G / X] Continue to Daybreak"
+		if in_story else "PARKOUR TRAINING   ·   [G / X] Return to main menu"
+	)
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_constant_override("outline_size", 5)
+	hint.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	layer.add_child(hint)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	hint.offset_top = 20.0
+	hint.offset_bottom = 48.0
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("pk_interact"):
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.advance_campaign(gm.CampaignStage.TRAINING):
+		get_viewport().set_input_as_handled()
+		return
+	get_viewport().set_input_as_handled()
+	get_tree().call_deferred("change_scene_to_file", "res://ui/MainMenu.tscn")
 
 
 func _init_material() -> void:

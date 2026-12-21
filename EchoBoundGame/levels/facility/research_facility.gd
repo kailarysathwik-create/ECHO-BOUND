@@ -91,8 +91,18 @@ func _check_interactions() -> void:
 
 	if p.distance_to(_exit_pos) < 3.0:
 		if hud and hud.has_method("show_interact_prompt"):
-			hud.show_interact_prompt("[G / X] Return to Helios City — Central Core")
+			hud.show_interact_prompt(
+				"[G / X] Complete Sector-07" if _core_collected
+				else "Recover the core shard before leaving"
+			)
 		if Input.is_action_just_pressed("pk_interact"):
+			var gm := get_node_or_null("/root/GameManager")
+			if gm and gm.is_campaign_stage(gm.CampaignStage.FACILITY):
+				if not _core_collected:
+					return
+				_returning = true
+				gm.advance_campaign(gm.CampaignStage.FACILITY)
+				return
 			_returning = true
 			get_tree().call_deferred("change_scene_to_file", VERTICAL_SLICE_SCENE)
 			return

@@ -76,6 +76,9 @@ func _enforce_city_parameters(player: Player, hud: Node) -> void:
 func _check_phase_e_portal(player: Player, hud: Node) -> void:
 	if not _portal_ready or _entering_phase_e or DisplayServer.get_name() == "headless":
 		return
+	var campaign := get_node_or_null("/root/GameManager")
+	if campaign and campaign.is_campaign_stage(campaign.CampaignStage.CITY):
+		return
 	var near := false
 	for p_pos: Vector3 in _portal_positions:
 		if player.global_position.distance_to(p_pos) < 3.6:

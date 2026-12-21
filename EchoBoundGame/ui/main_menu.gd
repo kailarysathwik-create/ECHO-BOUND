@@ -29,6 +29,7 @@ var _glyphs: Dictionary = {}
 @onready var btn_phase_e: Button = $LoadGamePanel/Margin/VBox/BtnPhaseEFacility
 @onready var btn_phase_f: Button = $LoadGamePanel/Margin/VBox/BtnPhaseFApartment
 @onready var btn_course: Button = $LoadGamePanel/Margin/VBox/BtnMovementCourse
+@onready var btn_free_roam: Button = $LoadGamePanel/Margin/VBox/BtnFreeRoam
 @onready var btn_load_back: Button = $LoadGamePanel/Margin/VBox/BtnLoadBack
 
 @onready var settings_panel: PanelContainer = $SettingsPanel
@@ -70,7 +71,7 @@ func _ready() -> void:
 
 	btn_continue.pressed.connect(_on_continue)
 	btn_new_game.pressed.connect(_on_new_game)
-	btn_load_game.pressed.connect(func() -> void: _open_drawer(load_panel, btn_vertical_slice))
+	btn_load_game.pressed.connect(func() -> void: _open_drawer(load_panel, btn_phase_f))
 	btn_settings.pressed.connect(func() -> void:
 		_load_from_manager()
 		_open_drawer(settings_panel, btn_back)
@@ -82,12 +83,13 @@ func _ready() -> void:
 	btn_quit.pressed.connect(_on_quit)
 
 	btn_vertical_slice.pressed.connect(_on_vertical_slice)
-	btn_opening.pressed.connect(_on_new_game)
+	btn_opening.pressed.connect(func() -> void: _start_chapter(OPENING_CINEMATIC_SCENE))
 	if btn_phase_e:
 		btn_phase_e.pressed.connect(_on_phase_e_facility)
 	if btn_phase_f:
 		btn_phase_f.pressed.connect(_on_phase_f_apartment)
 	btn_course.pressed.connect(_on_movement_course)
+	btn_free_roam.pressed.connect(func() -> void: _start_chapter(VERTICAL_SLICE_SCENE, true))
 	for btn: Button in _nav_buttons:
 		btn.add_theme_font_override("font", FONT_CHILLAX_BOLD)
 	btn_load_back.pressed.connect(_close_all_drawers)
@@ -293,38 +295,33 @@ func _on_new_game() -> void:
 
 
 func _on_vertical_slice() -> void:
-	var gm := get_node_or_null("/root/GameManager")
-	if gm:
-		gm.pending_restore_save = false
-		gm.current_state = gm.GameState.PLAYING
-	get_tree().change_scene_to_file(VERTICAL_SLICE_SCENE)
+	_start_chapter(VERTICAL_SLICE_SCENE)
 
 
 func _on_movement_course() -> void:
-	var gm := get_node_or_null("/root/GameManager")
-	if gm:
-		gm.current_state = gm.GameState.PLAYING
-	get_tree().change_scene_to_file(MOVEMENT_COURSE_SCENE)
+	_start_chapter(MOVEMENT_COURSE_SCENE)
 
 
 func _on_phase_e_facility() -> void:
 	var sm := get_node_or_null("/root/SoundManager")
 	if sm:
 		sm.call("play_ui", "ui", -5.0)
-	var gm := get_node_or_null("/root/GameManager")
-	if gm:
-		gm.current_state = gm.GameState.CUTSCENE
-	get_tree().change_scene_to_file(INCIDENT_CINEMATIC_SCENE)
+	_start_chapter(INCIDENT_CINEMATIC_SCENE)
 
 
 func _on_phase_f_apartment() -> void:
 	var sm := get_node_or_null("/root/SoundManager")
 	if sm:
 		sm.call("play_ui", "ui", -5.0)
+	_start_chapter(KAI_APARTMENT_SCENE)
+
+
+func _start_chapter(scene_path: String, free_roam: bool = false) -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm:
-		gm.current_state = gm.GameState.PLAYING
-	get_tree().change_scene_to_file(KAI_APARTMENT_SCENE)
+		gm.start_standalone(scene_path, free_roam)
+	else:
+		get_tree().change_scene_to_file(scene_path)
 
 
 func _on_quit() -> void:

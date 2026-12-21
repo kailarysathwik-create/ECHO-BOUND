@@ -327,6 +327,11 @@ func _finish_cinematic() -> void:
 		return
 	_finishing = true
 	var gm := get_node_or_null("/root/GameManager")
+	var bus := get_node_or_null("/root/EventBus")
+	if bus:
+		bus.hide_subtitle.emit()
+	if gm and gm.advance_campaign(gm.CampaignStage.OPENING):
+		return
 	if gm:
 		gm.current_state = gm.GameState.PLAYING
 		gm.pending_restore_save = false
@@ -334,9 +339,6 @@ func _finish_cinematic() -> void:
 			gm.save_progress(
 				VERTICAL_SLICE_SCENE, Vector3(10.0, 0.1, -26.0), 20.0, PackedInt32Array()
 			)
-	var bus := get_node_or_null("/root/EventBus")
-	if bus:
-		bus.hide_subtitle.emit()
 	var tree := get_tree()
 	if tree:
 		tree.call_deferred("change_scene_to_file", VERTICAL_SLICE_SCENE)

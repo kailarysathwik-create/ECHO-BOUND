@@ -13,7 +13,7 @@ const CHECKPOINTS: Array[Vector3] = [
 	Vector3(10.0, 0.1, -26.0),
 	Vector3(-4.0, 3.6, -20.0),
 	Vector3(-20.0, 7.1, -20.0),
-	Vector3(0.0, 0.1, 0.0),
+	Vector3(0.0, 0.1, 5.0),
 ]
 const REACH_RADII: Array[float] = [3.2, 2.8, 3.4, 3.6]
 
@@ -26,13 +26,21 @@ var _label: Label3D
 var _ping: AudioStreamPlayer
 var _elapsed: float = 0.0
 var _finished: bool = false
+var _transition_queued: bool = false
 
 
 func setup(player: CharacterBody3D, city: Node3D) -> void:
 	_player = player
 	_city = city
 	var game_manager: Node = get_node_or_null("/root/GameManager")
-	if game_manager and bool(game_manager.get("has_active_save")):
+	if (
+		game_manager and bool(game_manager.get("has_active_save"))
+		and str(game_manager.get("saved_scene")) == GAME_SCENE
+		and (
+			bool(game_manager.get("pending_restore_save"))
+			or game_manager.is_campaign_stage(game_manager.CampaignStage.CITY)
+		)
+	):
 		if str(game_manager.get("saved_mission_id")) == MISSION_ID:
 			_step = clampi(int(game_manager.get("saved_mission_step")), 0, CHECKPOINTS.size())
 		_finished = _step >= CHECKPOINTS.size()
@@ -54,6 +62,7 @@ func _process(delta: float) -> void:
 			_complete_step()
 	elif _finished:
 		_update_hud(0.0)
+		_queue_story_transition()
 
 
 func _create_waypoint() -> void:
@@ -137,14 +146,20 @@ func _complete_step() -> void:
 	if _step >= CHECKPOINTS.size():
 		_finished = true
 		_marker.visible = false
+		var gm := get_node_or_null("/root/GameManager")
+		var continue_story: bool = gm != null and gm.is_campaign_stage(gm.CampaignStage.CITY)
 		if _city.has_method("say"):
-			_city.call("say", "Delivery complete. Rooftop route cleared.", 4.0)
+			var message: String = "Delivery complete. Rooftop route cleared."
+			if continue_story:
+				message = "Delivery complete. An urgent signal is coming from Sector-07."
+			_city.call("say", message, 4.0)
 		_save_progress(CHECKPOINTS.back())
+		if continue_story:
+			_queue_story_transition()
 	else:
-		var checkpoint: Vector3 = CHECKPOINTS[_step]
-		_player.set("_spawn_position", checkpoint + Vector3.UP * 0.2)
+		_player.set("_spawn_position", _player.global_position + Vector3.UP * 0.2)
 		if _city:
-			_city.set("spawn", checkpoint + Vector3.UP * 0.2)
+			_city.set("spawn", _player.global_position + Vector3.UP * 0.2)
 		if _city.has_method("say"):
 			_city.call(
 				"say",
@@ -152,8 +167,23 @@ func _complete_step() -> void:
 				2.8
 			)
 		_refresh_marker()
-		_save_progress(checkpoint + Vector3.UP * 0.2)
+		_save_progress(_player.global_position + Vector3.UP * 0.2)
 	_update_hud()
+
+
+func _queue_story_transition() -> void:
+	if _transition_queued:
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	if not gm or not gm.is_campaign_stage(gm.CampaignStage.CITY):
+		return
+	_transition_queued = true
+	var transition := create_tween()
+	transition.tween_interval(2.5)
+	transition.tween_callback(func() -> void:
+		if is_instance_valid(gm):
+			gm.advance_campaign(gm.CampaignStage.CITY)
+	)
 
 
 func _save_progress(position: Vector3) -> void:

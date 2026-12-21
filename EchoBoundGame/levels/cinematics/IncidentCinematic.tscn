@@ -95,7 +95,7 @@ theme_override_colors/font_outline_color = Color(0.18, 0.02, 0.12, 0.95)
 theme_override_constants/outline_size = 6
 theme_override_fonts/font = ExtResource("2_chillax")
 theme_override_font_sizes/font_size = 28
-text = "ECHOBOUND — ACT II: THE SECTOR-07 INCIDENT"
+text = "ECHOBOUND — ACT III: THE SECTOR-07 INCIDENT"
 horizontal_alignment = 1
 vertical_alignment = 1
 

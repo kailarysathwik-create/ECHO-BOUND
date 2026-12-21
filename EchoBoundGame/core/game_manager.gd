@@ -5,6 +5,7 @@ extends Node
 signal settings_changed
 
 enum GameState { MAIN_MENU, PLAYING, PAUSED, DIALOGUE, CUTSCENE }
+enum CampaignStage { NONE, DEN, TRAINING, OPENING, CITY, INCIDENT, FACILITY, EPILOGUE, FREE_ROAM }
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SAVE_PATH: String = "user://save.cfg"
@@ -14,8 +15,30 @@ const INCIDENT_CINEMATIC_SCENE: String = "res://levels/cinematics/IncidentCinema
 const RESEARCH_FACILITY_SCENE: String = "res://levels/facility/ResearchFacility.tscn"
 const KAI_APARTMENT_SCENE: String = "res://levels/apartment/KaiApartment.tscn"
 const MOVEMENT_COURSE_SCENE: String = "res://levels/movement_gym/MovementTestCourse.tscn"
+const EPILOGUE_SCENE: String = "res://levels/cinematics/CampaignEpilogue.tscn"
+
+const CAMPAIGN_SCENES: Dictionary = {
+	CampaignStage.DEN: KAI_APARTMENT_SCENE,
+	CampaignStage.TRAINING: MOVEMENT_COURSE_SCENE,
+	CampaignStage.OPENING: OPENING_CINEMATIC_SCENE,
+	CampaignStage.CITY: VERTICAL_SLICE_SCENE,
+	CampaignStage.INCIDENT: INCIDENT_CINEMATIC_SCENE,
+	CampaignStage.FACILITY: RESEARCH_FACILITY_SCENE,
+	CampaignStage.EPILOGUE: EPILOGUE_SCENE,
+	CampaignStage.FREE_ROAM: VERTICAL_SLICE_SCENE,
+}
+const STAGE_SPAWNS: Dictionary = {
+	CampaignStage.DEN: Vector3(0.4, 0.05, 2.0),
+	CampaignStage.TRAINING: Vector3(0.0, 0.05, 4.0),
+	CampaignStage.CITY: Vector3(10.0, 0.1, -26.0),
+	CampaignStage.FACILITY: Vector3(0.0, 0.05, 22.0),
+	CampaignStage.FREE_ROAM: Vector3(10.0, 0.1, -26.0),
+}
 
 var current_state: GameState = GameState.PLAYING
+var campaign_stage: CampaignStage = CampaignStage.NONE
+var saved_campaign_stage: CampaignStage = CampaignStage.NONE
+var free_roam_only: bool = false
 var has_active_save: bool = false
 var saved_scene: String = VERTICAL_SLICE_SCENE
 var saved_player_pos: Vector3 = Vector3(10.0, 0.1, -26.0)
@@ -155,12 +178,22 @@ func save_progress(
 	mission_id: String = "",
 	mission_step: int = 0,
 ) -> void:
+	# Standalone chapter selection leaves an existing campaign checkpoint intact.
+	if campaign_stage == CampaignStage.NONE and saved_campaign_stage != CampaignStage.NONE:
+		return
+	var same_scene: bool = has_active_save and saved_scene == scene_path
+	if same_scene and mission_id.is_empty():
+		mission_id = saved_mission_id
+		mission_step = saved_mission_step
+	if same_scene and beacon_indices.is_empty():
+		beacon_indices = saved_beacons
 	saved_scene = scene_path
 	saved_player_pos = player_pos
 	saved_time_hours = fmod(time_hours, 24.0)
 	saved_beacons = beacon_indices
 	saved_mission_id = mission_id
 	saved_mission_step = maxi(0, mission_step)
+	saved_campaign_stage = campaign_stage
 	has_active_save = true
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "scene", saved_scene)
@@ -169,6 +202,7 @@ func save_progress(
 	cfg.set_value("progress", "beacons", Array(saved_beacons))
 	cfg.set_value("progress", "mission_id", saved_mission_id)
 	cfg.set_value("progress", "mission_step", saved_mission_step)
+	cfg.set_value("progress", "campaign_stage", int(saved_campaign_stage))
 	cfg.save(SAVE_PATH)
 
 
@@ -176,6 +210,7 @@ func _load_save_metadata() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
 		has_active_save = false
+		saved_campaign_stage = CampaignStage.NONE
 		return
 	saved_scene = str(cfg.get_value("progress", "scene", VERTICAL_SLICE_SCENE))
 	saved_player_pos = cfg.get_value(
@@ -184,6 +219,11 @@ func _load_save_metadata() -> void:
 	saved_time_hours = float(cfg.get_value("progress", "hour", 6.5))
 	saved_mission_id = str(cfg.get_value("progress", "mission_id", ""))
 	saved_mission_step = int(cfg.get_value("progress", "mission_step", 0))
+	var stage_number: int = int(cfg.get_value("progress", "campaign_stage", 0))
+	saved_campaign_stage = (
+		stage_number as CampaignStage
+		if CAMPAIGN_SCENES.has(stage_number) else CampaignStage.NONE
+	)
 	var arr: Array = cfg.get_value("progress", "beacons", []) as Array
 	saved_beacons.clear()
 	for v in arr:
@@ -200,6 +240,9 @@ func clear_progress() -> void:
 	saved_beacons.clear()
 	saved_mission_id = ""
 	saved_mission_step = 0
+	campaign_stage = CampaignStage.NONE
+	saved_campaign_stage = CampaignStage.NONE
+	free_roam_only = false
 	var dir := DirAccess.open("user://")
 	if dir and dir.file_exists("save.cfg"):
 		dir.remove("save.cfg")
@@ -207,14 +250,74 @@ func clear_progress() -> void:
 
 func start_new_game_opening() -> void:
 	clear_progress()
-	current_state = GameState.CUTSCENE
-	get_tree().change_scene_to_file(OPENING_CINEMATIC_SCENE)
+	_enter_campaign_stage(CampaignStage.DEN)
+
+
+func is_campaign_stage(stage: CampaignStage) -> bool:
+	return campaign_stage == stage
+
+
+func advance_campaign(expected: CampaignStage) -> bool:
+	if campaign_stage != expected:
+		return false
+	var next_stage: CampaignStage
+	match expected:
+		CampaignStage.DEN:
+			next_stage = CampaignStage.TRAINING
+		CampaignStage.TRAINING:
+			next_stage = CampaignStage.OPENING
+		CampaignStage.OPENING:
+			next_stage = CampaignStage.CITY
+		CampaignStage.CITY:
+			next_stage = CampaignStage.INCIDENT
+		CampaignStage.INCIDENT:
+			next_stage = CampaignStage.FACILITY
+		CampaignStage.FACILITY:
+			next_stage = CampaignStage.EPILOGUE
+		CampaignStage.EPILOGUE:
+			next_stage = CampaignStage.FREE_ROAM
+		_:
+			return false
+	_enter_campaign_stage(next_stage)
+	return true
+
+
+func _enter_campaign_stage(stage: CampaignStage) -> void:
+	campaign_stage = stage
+	free_roam_only = stage == CampaignStage.FREE_ROAM
+	var scene_path: String = CAMPAIGN_SCENES[stage]
+	# A new chapter starts with its own checkpoint and mission data.
+	has_active_save = false
+	save_progress(scene_path, STAGE_SPAWNS.get(stage, Vector3.ZERO), 20.0)
+	pending_restore_save = false
+	current_state = (
+		GameState.CUTSCENE if stage in [CampaignStage.OPENING, CampaignStage.INCIDENT]
+		else GameState.PLAYING
+	)
+	get_tree().call_deferred("change_scene_to_file", scene_path)
+
+
+func start_standalone(scene_path: String, free_roam: bool = false) -> void:
+	campaign_stage = CampaignStage.NONE
+	free_roam_only = free_roam
+	pending_restore_save = false
+	current_state = (
+		GameState.CUTSCENE if scene_path in [OPENING_CINEMATIC_SCENE, INCIDENT_CINEMATIC_SCENE]
+		else GameState.PLAYING
+	)
+	get_tree().call_deferred("change_scene_to_file", scene_path)
 
 
 func continue_or_resume() -> void:
+	_load_save_metadata()
+	campaign_stage = saved_campaign_stage
+	free_roam_only = campaign_stage == CampaignStage.FREE_ROAM
 	pending_restore_save = has_active_save
 	current_state = GameState.PLAYING
-	var target: String = saved_scene if has_active_save else VERTICAL_SLICE_SCENE
+	if not has_active_save:
+		start_new_game_opening()
+		return
+	var target: String = saved_scene
 	if not ResourceLoader.exists(target):
 		target = VERTICAL_SLICE_SCENE
 	get_tree().change_scene_to_file(target)

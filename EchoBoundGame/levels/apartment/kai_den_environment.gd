@@ -12,10 +12,8 @@ var story_state: int = StoryState.BEFORE_INCIDENT
 
 var _world_env: WorldEnvironment
 var _sun_light: DirectionalLight3D
+var _fill_dir_light: DirectionalLight3D
 var _desk_light: SpotLight3D
-var _ceiling_light: OmniLight3D
-var _window_fill_light: OmniLight3D
-var _courier_fill_light: OmniLight3D
 var _beacon_meshes: Array[MeshInstance3D] = []
 var _screen_mats: Array[ShaderMaterial] = []
 var _clouds: Array[Node3D] = []
@@ -43,40 +41,23 @@ func setup(
 
 
 func _build_interior_lights(parent: Node3D) -> void:
-	_ceiling_light = OmniLight3D.new()
-	_ceiling_light.name = "LoftCeilingFill"
-	_ceiling_light.position = Vector3(0.0, 2.35, 0.2)
-	_ceiling_light.omni_range = 16.0
-	_ceiling_light.omni_attenuation = 0.22
-	_ceiling_light.shadow_enabled = false
-	parent.add_child(_ceiling_light)
+	# Shadowless opposite-azimuth directional fill prevents harsh cel OmniLight circles on walls
+	_fill_dir_light = DirectionalLight3D.new()
+	_fill_dir_light.name = "LoftSkyFillDir"
+	_fill_dir_light.rotation_degrees = Vector3(-28.0, 148.0, 0.0)
+	_fill_dir_light.shadow_enabled = false
+	parent.add_child(_fill_dir_light)
 
-	# Focused warm architect desk lamp shining straight onto keyboard/desk mat (no wall polka dots)
+	# Focused warm architect desk lamp shining straight onto keyboard/desk mat
 	_desk_light = SpotLight3D.new()
 	_desk_light.name = "WorkstationDeskLamp"
 	_desk_light.position = Vector3(-3.36, 1.25, -2.02)
-	_desk_light.rotation_degrees = Vector3(-72.0, -78.0, 0.0)
-	_desk_light.spot_range = 3.2
-	_desk_light.spot_angle = 48.0
-	_desk_light.spot_attenuation = 0.65
+	_desk_light.rotation_degrees = Vector3(-82.0, -78.0, 0.0)
+	_desk_light.spot_range = 1.65
+	_desk_light.spot_angle = 40.0
+	_desk_light.spot_attenuation = 0.85
 	_desk_light.shadow_enabled = false
 	parent.add_child(_desk_light)
-
-	_window_fill_light = OmniLight3D.new()
-	_window_fill_light.name = "WindowSkyBounce"
-	_window_fill_light.position = Vector3(0.0, 1.75, -1.8)
-	_window_fill_light.omni_range = 12.0
-	_window_fill_light.omni_attenuation = 0.28
-	_window_fill_light.shadow_enabled = false
-	parent.add_child(_window_fill_light)
-
-	_courier_fill_light = OmniLight3D.new()
-	_courier_fill_light.name = "CourierCornerFill"
-	_courier_fill_light.position = Vector3(2.85, 1.95, -1.75)
-	_courier_fill_light.omni_range = 5.5
-	_courier_fill_light.omni_attenuation = 0.35
-	_courier_fill_light.shadow_enabled = false
-	parent.add_child(_courier_fill_light)
 
 
 func _build_panoramic_vista(loft_root: Node3D, cel_lib: Script) -> void:
@@ -137,14 +118,15 @@ func _build_panoramic_vista(loft_root: Node3D, cel_lib: Script) -> void:
 		var is_amber: bool = cfg[2]
 		_add_vista_box(vista, "MidTower_%d" % i, sz, pos, mid_tower)
 		var win_mat: Material = glow_amber if is_amber else glow_cyan
-		var band := _add_vista_box(
-			vista,
-			"MidStrip_%d" % i,
-			Vector3(sz.x * 0.72, 0.35, sz.z + 0.14),
-			pos + Vector3(0.0, sz.y * 0.34, 0.0),
-			win_mat
-		)
-		_beacon_meshes.append(band)
+		for row in [0.34, 0.21, 0.08]:
+			var band := _add_vista_box(
+				vista,
+				"MidStrip_%d_%d" % [i, int(row * 100)],
+				Vector3(sz.x * 0.72, 0.3, sz.z + 0.14),
+				pos + Vector3(0.0, sz.y * float(row), 0.0),
+				win_mat
+			)
+			_beacon_meshes.append(band)
 
 	_add_vista_box(
 		vista, "SkybridgeBeam", Vector3(36.0, 0.9, 1.4), Vector3(0.0, -1.8, -21.5), concrete_fg
@@ -184,7 +166,7 @@ func _build_panoramic_vista(loft_root: Node3D, cel_lib: Script) -> void:
 	)
 	_beacon_meshes.append(spire_beacon)
 	var fg_antenna := _add_vista_box(
-		vista, "FgRooftopAntenna", Vector3(0.18, 4.2, 0.18), Vector3(-2.2, 0.9, -9.2), concrete_fg
+		vista, "FgRooftopAntenna", Vector3(0.16, 3.6, 0.16), Vector3(-4.2, 1.85, -8.2), concrete_fg
 	)
 	_beacon_meshes.append(fg_antenna)
 	var halo_mi := MeshInstance3D.new()
@@ -287,7 +269,6 @@ func apply_atmosphere(new_time: int, new_story: int) -> void:
 	var desk_e: float = 0.65
 	var win_e: float = 1.35
 	var win_col := Color(0.84, 0.93, 1.0)
-	var bed_e: float = 0.15
 
 	match time_preset:
 		TimePreset.MORNING:
@@ -302,7 +283,6 @@ func apply_atmosphere(new_time: int, new_story: int) -> void:
 			desk_e = 0.42
 			win_e = 1.55
 			win_col = Color(0.88, 0.95, 1.0)
-			bed_e = 0.10
 		TimePreset.EVENING:
 			sky_top = Color(0.24, 0.27, 0.48)
 			sky_horizon = Color(0.88, 0.56, 0.4)
@@ -315,7 +295,6 @@ func apply_atmosphere(new_time: int, new_story: int) -> void:
 			desk_e = 1.25
 			win_e = 0.95
 			win_col = Color(0.58, 0.78, 1.0)
-			bed_e = 0.35
 		TimePreset.NIGHT:
 			sky_top = Color(0.05, 0.08, 0.18)
 			sky_horizon = Color(0.14, 0.22, 0.38)
@@ -328,7 +307,6 @@ func apply_atmosphere(new_time: int, new_story: int) -> void:
 			desk_e = 1.55
 			win_e = 0.72
 			win_col = Color(0.34, 0.64, 0.96)
-			bed_e = 0.58
 
 	# Story-driven subtle atmospheric shift (never excessive neon!)
 	if story_state == StoryState.AFTER_INCIDENT:
@@ -352,18 +330,12 @@ func apply_atmosphere(new_time: int, new_story: int) -> void:
 		_sun_light.light_color = sun_col
 		_sun_light.light_energy = sun_energy
 		_sun_light.rotation_degrees.x = sun_pitch
-	if _ceiling_light:
-		_ceiling_light.light_color = Color(0.95, 0.94, 0.92)
-		_ceiling_light.light_energy = ceiling_e
+	if _fill_dir_light:
+		_fill_dir_light.light_color = win_col
+		_fill_dir_light.light_energy = clampf(ceiling_e * 0.52 + win_e * 0.24, 0.25, 0.72)
 	if _desk_light:
 		_desk_light.light_color = Color(1.0, 0.82, 0.56)
-		_desk_light.light_energy = desk_e
-	if _window_fill_light:
-		_window_fill_light.light_color = win_col
-		_window_fill_light.light_energy = win_e
-	if _courier_fill_light:
-		_courier_fill_light.light_color = Color(0.92, 0.94, 1.0)
-		_courier_fill_light.light_energy = clampf(0.45 + bed_e, 0.35, 0.9)
+		_desk_light.light_energy = desk_e * 0.48
 
 	var beacon_e: float = 1.8
 	if time_preset == TimePreset.MORNING:

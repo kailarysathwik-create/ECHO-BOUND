@@ -267,4 +267,6 @@ func _finish_cinematic() -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm:
 		gm.current_state = gm.GameState.PLAYING
+		if gm.advance_campaign(gm.CampaignStage.INCIDENT):
+			return
 	get_tree().call_deferred("change_scene_to_file", RESEARCH_FACILITY_SCENE)

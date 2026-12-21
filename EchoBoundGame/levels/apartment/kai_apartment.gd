@@ -16,7 +16,7 @@ const COURIER_CORNER_SCENE := preload("res://assets/environments/kais_den/loft_c
 const ENTRANCE_SET_SCENE := preload("res://assets/environments/kais_den/loft_entrance_set.glb")
 const COURIER_PACK_SCENE := preload("res://assets/characters/courier_pack.glb")
 
-const HELIOS_CITY_SCENE := "res://levels/city/VerticalSliceLevel.tscn"
+const HELIOS_CITY_SCENE := "res://levels/vertical_slice/VerticalSliceLevel.tscn"
 
 var _interactables: Array[Dictionary] = []
 var _active_interactable: Dictionary = {}
@@ -69,6 +69,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_window_observation(false)
 		return
 	if _is_modal_active():
+		return
+	if event.is_action_pressed("pk_interact") and not _active_interactable.is_empty():
+		get_viewport().set_input_as_handled()
+		_trigger_interaction(_active_interactable)
 		return
 	if event is InputEventKey and event.is_pressed() and not event.is_echo():
 		var kc: int = (event as InputEventKey).physical_keycode
@@ -143,9 +147,9 @@ func _mount_loft_assets() -> void:
 		var pack := COURIER_PACK_SCENE.instantiate() as Node3D
 		if pack:
 			pack.name = "CourierPackDisplay"
-			pack.position = Vector3(3.7, 1.66, -2.01)
+			pack.position = Vector3(3.74, 1.62, -2.01)
 			pack.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-			CelLib.apply_sculta_cel(pack, Color(0.85, 0.9, 0.98), 1.2)
+			CelLib.apply_sculta_cel(pack, Color(0.92, 0.94, 0.98), 1.4)
 			loft_geometry.add_child(pack)
 
 	# Static collision bodies paired carefully to furniture footprints & raycast IDs
@@ -242,8 +246,8 @@ func _setup_interactables() -> void:
 		{
 			"id": "door",
 			"pos": Vector3(0.4, 1.2, 2.68),
-			"radius": 2.1,
-			"prompt": "[E] Step Out to Helios Rooftops",
+			"radius": 1.45,
+			"prompt": "[E / G / X] Leave the Loft",
 		},
 	]
 
@@ -263,7 +267,14 @@ func _setup_ui_overlays() -> void:
 func _configure_player_interior() -> void:
 	if player and player.has_method("set_interior_mode"):
 		player.call("set_interior_mode", true)
-	var hud := get_node_or_null("Player/HUD")
+	var hud := get_node_or_null("Player/PlayerHUD")
+	var gm := get_node_or_null("/root/GameManager")
+	if hud and gm and gm.is_campaign_stage(gm.CampaignStage.DEN):
+		if hud.has_method("show_lore_card"):
+			hud.call(
+				"show_lore_card", "PROLOGUE / KAI'S LOFT",
+				"Explore the loft, then use the door to begin training.", 6.0
+			)
 	if hud and hud.has_method("set_objective"):
 		hud.call("set_objective", "Take a breath at the loft — press E near gear or T for lighting")
 
@@ -305,7 +316,7 @@ func _update_active_interactable() -> void:
 			best = item
 
 	_active_interactable = best
-	var hud := get_node_or_null("Player/HUD")
+	var hud := get_node_or_null("Player/PlayerHUD")
 	if hud:
 		var cur_id: String = str(best.get("id", ""))
 		if cur_id != _last_prompt_id:
@@ -318,7 +329,7 @@ func _update_active_interactable() -> void:
 
 func _trigger_interaction(item: Dictionary) -> void:
 	var id: String = str(item.get("id", ""))
-	var hud := get_node_or_null("Player/HUD")
+	var hud := get_node_or_null("Player/PlayerHUD")
 	var sm := get_node_or_null("/root/SoundManager")
 	match id:
 		"workstation":
@@ -384,9 +395,13 @@ func _trigger_interaction(item: Dictionary) -> void:
 func _open_workstation() -> void:
 	if player:
 		player.set_physics_process(false)
-	var hud := get_node_or_null("Player/HUD")
-	if hud and hud.has_method("hide_interact_prompt"):
-		hud.call("hide_interact_prompt")
+	var hud := get_node_or_null("Player/PlayerHUD")
+	if hud:
+		if hud.has_method("hide_interact_prompt"):
+			hud.call("hide_interact_prompt")
+		var lcard := hud.get_node_or_null("LoreCard") as CanvasItem
+		if lcard:
+			lcard.visible = false
 	var gs := get_node_or_null("/root/GameState")
 	var stats := {
 		"deliveries": int(gs.get("deliveries_completed")) if gs else 0,
@@ -431,7 +446,7 @@ func _on_story_requested(state_id: int) -> void:
 func _cycle_time_preset() -> void:
 	var nxt: int = (int(_env_controller.get("time_preset")) + 1) % 3
 	_env_controller.call("apply_atmosphere", nxt, int(_env_controller.get("story_state")))
-	var hud := get_node_or_null("Player/HUD")
+	var hud := get_node_or_null("Player/PlayerHUD")
 	if hud and hud.has_method("show_alert"):
 		var lbl: String = str(_env_controller.call("get_time_label"))
 		hud.call("show_alert", "Loft Lighting: %s" % lbl, false, 1.5)
@@ -439,7 +454,7 @@ func _cycle_time_preset() -> void:
 
 func _toggle_window_observation(enable: bool) -> void:
 	_window_view_active = enable
-	var hud := get_node_or_null("Player/HUD")
+	var hud := get_node_or_null("Player/PlayerHUD")
 	if enable:
 		_player_cam_prev = get_viewport().get_camera_3d()
 		if _window_cam:
@@ -514,8 +529,10 @@ func _leave_to_city() -> void:
 	var sm := get_node_or_null("/root/SoundManager")
 	if sm and sm.has_method("play_ui"):
 		sm.call("play_ui", "ui", -4.0)
-	if DisplayServer.get_name() != "headless":
-		get_tree().change_scene_to_file(HELIOS_CITY_SCENE)
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.advance_campaign(gm.CampaignStage.DEN):
+		return
+	get_tree().call_deferred("change_scene_to_file", HELIOS_CITY_SCENE)
 
 
 func _is_modal_active() -> bool:
