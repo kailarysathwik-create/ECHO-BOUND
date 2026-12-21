@@ -88,18 +88,18 @@ func _build_skyline_express_route(
 	var wall_col := Color(0.48, 0.42, 0.66)
 	var cyan := Color(0.18, 0.88, 0.82)
 
-	# Route CourierSpawn (y=10) -> CourierBlock4 (y=20): East Climb & Bridge
+	# Route CourierSpawn (y=10) -> CourierBlock4 (y=20): shifted north to keep Den door clear
 	_box(
-		"Block4ClimbWall", Vector3(3.8, 10.2, 2.2), Vector3(-13.8, 15.1, 20.0),
+		"Block4ClimbWall", Vector3(3.8, 10.2, 2.2), Vector3(-13.8, 15.1, 14.2),
 		wall_col, box_fn, city_mat, 0.15
 	)
 	for ri in range(16):
 		_box(
 			"Block4Rung_%d" % ri, Vector3(0.12, 0.08, 3.4),
-			Vector3(-14.95, 10.6 + float(ri) * 0.6, 20.0), cyan, box_fn, parkour_mat, 1.35
+			Vector3(-14.95, 10.6 + float(ri) * 0.6, 14.2), cyan, box_fn, parkour_mat, 1.35
 		)
 	_box(
-		"Block4DeckBeam", Vector3(5.0, 0.45, 3.6), Vector3(-10.5, 19.8, 20.0),
+		"Block4DeckBeam", Vector3(5.0, 0.45, 3.6), Vector3(-10.5, 19.8, 14.2),
 		steel, box_fn, city_mat
 	)
 	_box(

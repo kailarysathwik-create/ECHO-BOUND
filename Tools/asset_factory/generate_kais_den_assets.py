@@ -448,14 +448,14 @@ def _build_courier_and_entrance_kits(mats: dict[str, bpy.types.Material]) -> Non
         mats["ScreenCyan"],     # 2 access keypad glow
         mats["WoodDark"],       # 3 shoe storage
     ]
-    # Heavy Industrial Door + Frame (1.20m W x 2.30m H) centered X=0, Z=0
-    _add_beveled_box(bm_e, (1.16, 0.12, 2.26), (0.0, 0.0, 1.13), 0, 0.012)
-    _add_beveled_box(bm_e, (0.96, 0.15, 0.92), (0.0, 0.0, 1.56), 1, 0.010)
-    _add_beveled_box(bm_e, (0.96, 0.15, 0.72), (0.0, 0.0, 0.56), 1, 0.010)
-    _add_beveled_box(bm_e, (0.24, 0.18, 0.06), (-0.36, 0.0, 1.06), 0, 0.008)  # handle bar
-    # Digital Access Panel to the right (+0.76)
-    _add_beveled_box(bm_e, (0.18, 0.06, 0.28), (0.76, -0.04, 1.35), 0, 0.008)
-    _add_beveled_box(bm_e, (0.12, 0.02, 0.14), (0.76, -0.065, 1.39), 2, 0.003)
+    # Heavy Industrial Door Frame (open center so hinged door swings cleanly in Godot!)
+    _add_beveled_box(bm_e, (0.12, 0.16, 2.30), (-0.60, 0.0, 1.15), 0, 0.010)  # left jamb
+    _add_beveled_box(bm_e, (0.12, 0.16, 2.30), (0.60, 0.0, 1.15), 0, 0.010)   # right jamb
+    _add_beveled_box(bm_e, (1.32, 0.18, 0.10), (0.0, 0.0, 2.30), 0, 0.010)    # header lintel
+    _add_beveled_box(bm_e, (1.20, 0.16, 0.03), (0.0, 0.0, 0.015), 1, 0.004)   # threshold plate
+    # Digital Access Panel to the right (+0.78)
+    _add_beveled_box(bm_e, (0.18, 0.06, 0.28), (0.78, -0.04, 1.35), 0, 0.008)
+    _add_beveled_box(bm_e, (0.12, 0.02, 0.14), (0.78, -0.065, 1.39), 2, 0.003)
     # Utility Breaker Box + Wall Hooks on side
     _add_beveled_box(bm_e, (0.36, 0.10, 0.48), (1.18, -0.03, 1.48), 1, 0.010)
     for hx in (-0.90, -1.06, -1.22):

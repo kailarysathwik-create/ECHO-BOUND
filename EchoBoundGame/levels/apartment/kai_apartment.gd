@@ -27,6 +27,11 @@ var _window_cam: Camera3D
 var _window_view_active: bool = false
 var _player_cam_prev: Camera3D
 var _leaving: bool = false
+var _door_open: bool = false
+var _door_pivot: Node3D
+var _door_col: CollisionShape3D
+var _door_led_mat: StandardMaterial3D
+var _door_tween: Tween
 var _last_prompt_id: String = ""
 
 @onready var loft_geometry: Node3D = $LoftGeometry
@@ -54,6 +59,9 @@ func _process(delta: float) -> void:
 		return
 	if not is_instance_valid(player):
 		return
+	if _door_open and player.global_position.z >= 3.35:
+		_leave_to_city()
+		return
 	_update_active_interactable()
 
 
@@ -76,7 +84,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and event.is_pressed() and not event.is_echo():
 		var kc: int = (event as InputEventKey).physical_keycode
-		if kc == KEY_E and not _active_interactable.is_empty():
+		var is_interact_key: bool = kc == KEY_E or kc == KEY_G or kc == KEY_X
+		if is_interact_key and not _active_interactable.is_empty():
 			get_viewport().set_input_as_handled()
 			_trigger_interaction(_active_interactable)
 		elif kc == KEY_T:
@@ -100,7 +109,17 @@ func _build_loft_shell() -> void:
 	_add_shell_box("Ceiling", Vector3(8.2, 0.2, 6.2), Vector3(0.0, 3.3, 0.0), ceiling_mat, true)
 	_add_shell_box("WestWall", Vector3(0.18, 3.2, 6.2), Vector3(-4.09, 1.6, 0.0), concrete_wall, true)
 	_add_shell_box("EastWall", Vector3(0.18, 3.2, 6.2), Vector3(4.09, 1.6, 0.0), concrete_wall, true)
-	_add_shell_box("SouthWall", Vector3(8.2, 3.2, 0.18), Vector3(0.0, 1.6, 3.09), concrete_wall, true)
+	# Framed South doorway opening aligned to loft_entrance_set.glb (x: -0.22..+0.86, y: 0..2.25)
+	_add_shell_box(
+		"SouthWallW", Vector3(3.96, 3.2, 0.18), Vector3(-2.2, 1.6, 3.09), concrete_wall, true
+	)
+	_add_shell_box(
+		"SouthWallE", Vector3(3.32, 3.2, 0.18), Vector3(2.52, 1.6, 3.09), concrete_wall, true
+	)
+	_add_shell_box(
+		"SouthWallHeader", Vector3(1.08, 0.95, 0.18), Vector3(0.32, 2.725, 3.09), concrete_wall, true
+	)
+	_build_exterior_balcony(concrete_floor, north_pillar)
 
 	# North Panoramic Window Opening (5.5m W x 2.0m H, sill at 0.80m, lintel at 2.80m)
 	_add_shell_box(
@@ -172,8 +191,10 @@ func _mount_loft_assets() -> void:
 	)
 	rack_c.set_meta("den_interact_id", "backpack")
 
-	var door_c := _add_collider("EntranceDoor", Vector3(1.22, 2.3, 0.22), Vector3(0.4, 1.15, 2.94))
+	var door_c := _add_collider("EntranceDoor", Vector3(1.12, 2.26, 0.18), Vector3(0.32, 1.13, 2.98))
 	door_c.set_meta("den_interact_id", "door")
+	_door_col = door_c.get_child(0) as CollisionShape3D
+	_build_hinged_door_leaf()
 
 
 func _setup_environment_controller() -> void:
@@ -245,9 +266,9 @@ func _setup_interactables() -> void:
 		},
 		{
 			"id": "door",
-			"pos": Vector3(0.4, 1.2, 2.68),
-			"radius": 1.45,
-			"prompt": "[E / G / X] Leave the Loft",
+			"pos": Vector3(0.32, 1.15, 2.75),
+			"radius": 2.05,
+			"prompt": "[E / G / X] Open Door to Helios",
 		},
 	]
 
@@ -389,7 +410,10 @@ func _trigger_interaction(item: Dictionary) -> void:
 				)
 				hud.call("show_lore_card", "Bedside Radio", msg, 3.5)
 		"door":
-			_leave_to_city()
+			if not _door_open:
+				_set_door_open(true)
+			else:
+				_leave_to_city()
 
 
 func _open_workstation() -> void:
@@ -520,6 +544,104 @@ func _on_dialogue_finished(last_node: String) -> void:
 		player.set_physics_process(true)
 	if last_node == "run":
 		_leave_to_city()
+
+
+func _build_exterior_balcony(deck_mat: Material, rail_mat: Material) -> void:
+	# Rooftop terrace & skyline backdrop right outside the open South doorway
+	_add_shell_box(
+		"BalconyDeck", Vector3(7.4, 0.24, 3.8), Vector3(0.32, -0.12, 5.0), deck_mat, true
+	)
+	_add_shell_box(
+		"BalconyParapet", Vector3(7.4, 1.05, 0.22), Vector3(0.32, 0.525, 6.8), rail_mat, true
+	)
+	_add_shell_box("BalconyRailW", Vector3(0.22, 1.05, 3.8), Vector3(-3.3, 0.525, 5.0), rail_mat, true)
+	_add_shell_box("BalconyRailE", Vector3(0.22, 1.05, 3.8), Vector3(3.94, 0.525, 5.0), rail_mat, true)
+	var strip_mat := StandardMaterial3D.new()
+	strip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	strip_mat.albedo_color = Color(1.0, 0.72, 0.34)
+	strip_mat.emission_enabled = true
+	strip_mat.emission = Color(1.0, 0.72, 0.34)
+	strip_mat.emission_energy_multiplier = 1.8
+	_add_shell_box(
+		"BalconyStepGlow", Vector3(1.18, 0.04, 0.14), Vector3(0.32, 0.02, 3.22), strip_mat, false
+	)
+	var tower_mat := _make_arch_mat(Color(0.18, 0.22, 0.3))
+	_add_shell_box(
+		"SouthSkyTowerA", Vector3(14.0, 44.0, 10.0), Vector3(-9.0, 10.0, 26.0), tower_mat, false
+	)
+	_add_shell_box(
+		"SouthSkyTowerB", Vector3(12.0, 36.0, 10.0), Vector3(10.0, 7.0, 28.0), tower_mat, false
+	)
+
+
+func _build_hinged_door_leaf() -> void:
+	_door_pivot = Node3D.new()
+	_door_pivot.name = "EntranceDoorPivot"
+	_door_pivot.position = Vector3(0.86, 0.0, 2.98)
+	loft_geometry.add_child(_door_pivot)
+
+	var steel_mat := _make_arch_mat(Color(0.2, 0.23, 0.28))
+	var panel_mat := _make_arch_mat(Color(0.31, 0.35, 0.42))
+	_door_led_mat = StandardMaterial3D.new()
+	_door_led_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_door_led_mat.albedo_color = Color(0.16, 0.88, 1.0)
+	_door_led_mat.emission_enabled = true
+	_door_led_mat.emission = Color(0.16, 0.88, 1.0)
+	_door_led_mat.emission_energy_multiplier = 2.0
+
+	var parts: Array = [
+		[Vector3(1.06, 2.24, 0.08), Vector3(-0.54, 1.12, 0.0), steel_mat],
+		[Vector3(0.86, 0.88, 0.11), Vector3(-0.54, 1.56, 0.0), panel_mat],
+		[Vector3(0.86, 0.72, 0.11), Vector3(-0.54, 0.56, 0.0), panel_mat],
+		[Vector3(0.22, 0.05, 0.16), Vector3(-0.88, 1.06, -0.02), steel_mat],
+		[Vector3(0.08, 0.22, 0.13), Vector3(-0.96, 1.24, -0.01), _door_led_mat],
+	]
+	for p: Array in parts:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = p[0]
+		mi.mesh = bm
+		mi.position = p[1]
+		mi.material_override = p[2]
+		_door_pivot.add_child(mi)
+
+
+func _set_door_open(open_state: bool) -> void:
+	_door_open = open_state
+	if _door_col:
+		_door_col.disabled = open_state
+	if _door_led_mat:
+		var c: Color = Color(0.2, 1.0, 0.55) if open_state else Color(0.16, 0.88, 1.0)
+		_door_led_mat.albedo_color = c
+		_door_led_mat.emission = c
+	for item: Dictionary in _interactables:
+		if str(item["id"]) == "door":
+			item["prompt"] = (
+				"[E / G / X] Walk Out to Helios"
+				if open_state
+				else "[E / G / X] Open Door to Helios"
+			)
+	_last_prompt_id = ""
+	if _door_pivot:
+		if _door_tween:
+			_door_tween.kill()
+		var target_y: float = 105.0 if open_state else 0.0
+		if DisplayServer.get_name() == "headless":
+			_door_pivot.rotation_degrees.y = target_y
+		else:
+			_door_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_door_tween.tween_property(_door_pivot, "rotation_degrees:y", target_y, 0.5)
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm and sm.has_method("play_sfx"):
+		sm.call("play_sfx", "beacon" if open_state else "ui", -5.0)
+	var hud := get_node_or_null("Player/PlayerHUD")
+	if hud and hud.has_method("show_lore_card") and open_state:
+		hud.call(
+			"show_lore_card",
+			"Door Unlocked",
+			"Walk straight through the doorway or press E, G, or X to head out.",
+			4.0
+		)
 
 
 func _leave_to_city() -> void:

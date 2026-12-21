@@ -1,23 +1,34 @@
 class_name KaiDen
 extends Node3D
-## Interactive Kai's Den Sanctuary atop CourierSpawn: furnished interior + 4 working interactables.
+## Kai's Den mounted directly inside Helios rooftops: Blender-authored loft interior,
+## real hinged openable steel rooftop door, and 4 interactive stations.
 
+const CelLib := preload("res://materials/cel_material_library.gd")
 const SCIFI_CRATE_SCENE := preload("res://assets/props/scifi_crate/SciFiCrate.tscn")
+const WORKSTATION_SCENE := preload("res://assets/environments/kais_den/loft_workstation_kit.glb")
+const BED_SET_SCENE := preload("res://assets/environments/kais_den/loft_bed_set.glb")
+const KITCHEN_SET_SCENE := preload("res://assets/environments/kais_den/loft_kitchen_set.glb")
+const COURIER_CORNER_SCENE := preload("res://assets/environments/kais_den/loft_courier_corner.glb")
+const COURIER_PACK_SCENE := preload("res://assets/characters/courier_pack.glb")
 
 const INTEL_LOGS: Array[String] = [
 	"SECTOR 04 LOG: Strange harmonic echoes recorded below CorpTower 4 around Sunset.",
-	"TRANSIT WATCH: Automated Maglev loop active across Helios skyline — rooftop access open.",
+	"TRANSIT WATCH: Automated Maglev loop active across Helios skyline. Rooftop access open.",
 	"SIGNAL TRACE: Three Courier Beacons offline along the Commercial Plaza corridor.",
 ]
 const CORKBOARD_NOTES: Array[String] = [
-	"CLUE 1/3: Resonance echoes match an unlogged sub-basement facility under Helios Core.",
-	"CLUE 2/3: Previous runner left rooftop markers heading North-East past CourierBlock 4.",
-	"CLUE 3/3: Skyway route connects Kai's Den -> Commercial Office -> Helios Plaza.",
+	"CLUE 1 OF 3: Resonance echoes match an unlogged sub-basement facility under Helios Core.",
+	"CLUE 2 OF 3: Previous runner left rooftop markers heading North-East past CourierBlock 4.",
+	"CLUE 3 OF 3: Skyway route connects Kai's Den, Commercial Office, and Helios Plaza.",
 ]
 
 var _stations: Array[Dictionary] = []
-var _loft_door_pos := Vector3(3.8, 0.8, 0.0)
+var _loft_door_pos := Vector3(3.8, 0.9, 0.0)
 var _near_loft_door: bool = false
+var _door_open: bool = true
+var _door_pivot: Node3D
+var _door_collider: CollisionShape3D
+var _door_tween: Tween
 var _active_idx: int = -1
 var _intel_idx: int = 0
 var _clue_idx: int = 0
@@ -65,101 +76,99 @@ func _box(
 	return inst
 
 
+func _mount_glb(
+	scene: PackedScene, node_name: String, pos: Vector3, rot_y: float, emissive: float = 1.25
+) -> void:
+	if not scene:
+		return
+	var inst := scene.instantiate() as Node3D
+	if not inst:
+		return
+	inst.name = node_name
+	inst.position = pos
+	inst.rotation_degrees = Vector3(0.0, rot_y, 0.0)
+	CelLib.apply_sculta_cel(inst, Color.WHITE, emissive)
+	add_child(inst)
+
+
 func _build_architecture_and_furniture(
 	box_fn: Callable, mat: ShaderMaterial, night_lamps: Array[MeshInstance3D]
 ) -> void:
-	var wall_col := Color(0.90, 0.92, 0.96)
-	var roof_col := Color(0.78, 0.82, 0.88)
+	var wall_col := Color(0.84, 0.87, 0.93)
+	var roof_col := Color(0.68, 0.72, 0.80)
+	var steel := Color(0.24, 0.28, 0.35)
 	var accent := Color(0.14, 0.88, 1.0)
-	var wood := Color(0.46, 0.30, 0.18)
+	var wood := Color(0.42, 0.27, 0.16)
 
-	# Structural shell with framed East doorway facing Spawn patio
-	_box("DenWall1", Vector3(8, 4, 0.5), Vector3(0, 2, -4), wall_col, box_fn, mat, 0.0, true)
-	_box("DenWall2", Vector3(8, 4, 0.5), Vector3(0, 2, 4), wall_col, box_fn, mat, 0.0, true)
-	_box("DenWall3", Vector3(0.5, 4, 8), Vector3(-4, 2, 0), wall_col, box_fn, mat, 0.0, true)
-	_box("DenDoorN", Vector3(0.5, 4, 2.2), Vector3(4, 2, -2.9), wall_col, box_fn, mat, 0.0, true)
-	_box("DenDoorS", Vector3(0.5, 4, 2.2), Vector3(4, 2, 2.9), wall_col, box_fn, mat, 0.0, true)
-	_box("DenDoorTop", Vector3(0.5, 1.2, 3.8), Vector3(4, 3.4, 0), wall_col, box_fn, mat, 0.0, true)
-	_box("DenRoof", Vector3(8.6, 0.5, 8.6), Vector3(0, 4.25, 0), roof_col, box_fn, mat, 0.0, true)
-	_box("PatioAwning", Vector3(2.4, 0.25, 4.8), Vector3(5.0, 3.3, 0), wood, box_fn, mat)
-
-	# Interior floor rug + warm ceiling light strip + OmniLight
+	# Structural shell: West wall solid & climbable (DenWall3), North window slit, East open doorway
 	_box(
-		"DenRug", Vector3(4.2, 0.05, 4.6), Vector3(0.2, 0.04, 0.2),
-		Color(0.20, 0.26, 0.36), box_fn, mat
+		"DenWall1N", Vector3(2.1, 4.0, 0.5), Vector3(-2.95, 2.0, -4.0),
+		wall_col, box_fn, mat, 0.0, true
 	)
+	_box(
+		"DenWall1E", Vector3(2.1, 4.0, 0.5), Vector3(2.95, 2.0, -4.0),
+		wall_col, box_fn, mat, 0.0, true
+	)
+	_box(
+		"DenWall1Sill", Vector3(3.8, 1.05, 0.5), Vector3(0.0, 0.525, -4.0),
+		wall_col, box_fn, mat, 0.0, true
+	)
+	_box(
+		"DenWall1Top", Vector3(3.8, 0.95, 0.5), Vector3(0.0, 3.525, -4.0),
+		wall_col, box_fn, mat, 0.0, true
+	)
+	_box("DenWall2", Vector3(8.0, 4.0, 0.5), Vector3(0.0, 2.0, 4.0), wall_col, box_fn, mat, 0.0, true)
+	_box("DenWall3", Vector3(0.5, 4.0, 8.0), Vector3(-4.0, 2.0, 0.0), wall_col, box_fn, mat, 0.0, true)
+	_box(
+		"DenDoorN", Vector3(0.5, 4.0, 2.9), Vector3(4.0, 2.0, -2.55),
+		wall_col, box_fn, mat, 0.0, true
+	)
+	_box("DenDoorS", Vector3(0.5, 4.0, 2.9), Vector3(4.0, 2.0, 2.55), wall_col, box_fn, mat, 0.0, true)
+	_box(
+		"DenDoorTop", Vector3(0.5, 1.4, 2.2), Vector3(4.0, 3.3, 0.0),
+		wall_col, box_fn, mat, 0.0, true
+	)
+	_box("DenRoof", Vector3(8.6, 0.5, 8.6), Vector3(0.0, 4.25, 0.0), roof_col, box_fn, mat, 0.0, true)
+	_box("PatioAwning", Vector3(2.4, 0.22, 4.6), Vector3(5.0, 3.25, 0.0), wood, box_fn, mat)
+	_box("DenThreshold", Vector3(0.7, 0.06, 2.2), Vector3(4.0, 0.03, 0.0), steel, box_fn, mat)
+
+	# Hinged Openable Rooftop Steel Door (swings cleanly outward onto patio)
+	_build_hinged_door(box_fn, mat, steel, accent)
+
+	# Ceiling light bar & patio keypad beacon
 	var strip := _box(
-		"DenLightStrip", Vector3(5.0, 0.12, 0.35), Vector3(0, 3.9, 0), Color(0.95, 0.96, 1.0),
+		"DenLightStrip", Vector3(4.8, 0.12, 0.35), Vector3(0.0, 3.9, 0.0), Color(0.95, 0.96, 1.0),
 		box_fn, mat, 1.8
 	)
 	night_lamps.append(strip)
-	if DisplayServer.get_name() != "headless":
-		var den_light := OmniLight3D.new()
-		den_light.light_color = Color(0.84, 0.92, 1.0)
-		den_light.light_energy = 0.95
-		den_light.omni_range = 7.5
-		den_light.position = Vector3(0, 3.4, 0)
-		add_child(den_light)
-
-	# Hacker Terminal Desk + 3 glowing monitors
-	_box(
-		"HackerDesk", Vector3(3.2, 1.0, 1.4), Vector3(-2.0, 0.5, -3.0),
-		Color(0.14, 0.16, 0.22), box_fn, mat, 0.0, true
+	var keypad := _box(
+		"DoorKeypadGlow", Vector3(0.12, 0.26, 0.18), Vector3(4.32, 1.38, -1.45),
+		accent, box_fn, mat, 1.9
 	)
-	night_lamps.append(_box(
-		"Monitor1", Vector3(0.95, 0.6, 0.08), Vector3(-2.8, 1.4, -3.3),
-		accent, box_fn, mat, 1.7
-	))
-	night_lamps.append(_box(
-		"Monitor2", Vector3(1.1, 0.68, 0.08), Vector3(-1.8, 1.45, -3.3),
-		accent, box_fn, mat, 1.7
-	))
-	night_lamps.append(_box(
-		"Monitor3", Vector3(0.8, 0.55, 0.08), Vector3(-0.85, 1.38, -3.2),
-		Color(0.95, 0.62, 0.22), box_fn, mat, 1.5
-	))
+	night_lamps.append(keypad)
 
-	# Case Investigation Corkboard on West wall
-	_box("CorkboardFrame", Vector3(0.14, 1.8, 3.0), Vector3(-3.68, 2.0, 0.0), wood, box_fn, mat)
+	# Real Blender-authored Kai's Den loft furniture inside the rooftop shell
+	_mount_glb(WORKSTATION_SCENE, "RooftopWorkstation", Vector3(-2.65, 0.0, -2.1), 0.0, 1.35)
+	_mount_glb(BED_SET_SCENE, "RooftopBedSet", Vector3(1.65, 0.0, 2.45), 180.0, 1.15)
+	_mount_glb(KITCHEN_SET_SCENE, "RooftopKitchenSet", Vector3(-2.1, 0.0, 3.15), -90.0, 1.15)
+	_mount_glb(COURIER_CORNER_SCENE, "RooftopCourierCorner", Vector3(3.25, 0.0, -2.3), 0.0, 1.15)
+	_mount_glb(COURIER_PACK_SCENE, "RooftopCourierPack", Vector3(3.2, 1.62, -2.65), 90.0, 1.35)
+
+	# Compact interior floor rug + case investigation corkboard on West wall
 	_box(
-		"CorkNote1", Vector3(0.06, 0.45, 0.55), Vector3(-3.58, 2.3, -0.7),
+		"DenRug", Vector3(3.8, 0.04, 3.8), Vector3(0.2, 0.02, 0.0),
+		Color(0.20, 0.26, 0.36), box_fn, mat
+	)
+	_box("CorkboardFrame", Vector3(0.14, 1.6, 2.4), Vector3(-3.68, 2.0, 0.1), wood, box_fn, mat)
+	_box(
+		"CorkNote1", Vector3(0.06, 0.42, 0.5), Vector3(-3.58, 2.25, -0.55),
 		Color(0.98, 0.88, 0.42), box_fn, mat, 0.5
 	)
-	_box("CorkNote2", Vector3(0.06, 0.50, 0.60), Vector3(-3.58, 1.8, 0.1), accent, box_fn, mat, 0.8)
+	_box("CorkNote2", Vector3(0.06, 0.45, 0.55), Vector3(-3.58, 1.75, 0.15), accent, box_fn, mat, 0.8)
 	_box(
-		"CorkNote3", Vector3(0.06, 0.42, 0.50), Vector3(-3.58, 2.25, 0.85),
+		"CorkNote3", Vector3(0.06, 0.38, 0.46), Vector3(-3.58, 2.15, 0.78),
 		Color(0.95, 0.35, 0.45), box_fn, mat, 0.6
 	)
-
-	# Sleeper Bunk + Pillow
-	_box(
-		"BedFrame", Vector3(2.0, 0.4, 3.8), Vector3(2.4, 0.2, 1.6),
-		Color(0.20, 0.22, 0.28), box_fn, mat, 0.0, true
-	)
-	_box(
-		"Mattress", Vector3(1.8, 0.22, 3.6), Vector3(2.4, 0.5, 1.6),
-		Color(0.58, 0.16, 0.20), box_fn, mat
-	)
-	_box(
-		"Pillow", Vector3(1.4, 0.16, 0.7), Vector3(2.4, 0.66, 3.0),
-		Color(0.90, 0.92, 0.96), box_fn, mat
-	)
-
-	# Gear Workbench + Visor Prop + Server Rack + Patio Lantern
-	_box(
-		"GearBench", Vector3(2.4, 0.95, 1.1), Vector3(0.8, 0.475, -3.2),
-		Color(0.24, 0.26, 0.32), box_fn, mat, 0.0, true
-	)
-	_box("VisorDisplay", Vector3(0.35, 0.25, 0.35), Vector3(0.8, 1.12, -3.2), accent, box_fn, mat, 1.6)
-	_box(
-		"ServerRack", Vector3(1.4, 3.4, 1.4), Vector3(-2.6, 1.7, 2.6),
-		Color(0.09, 0.10, 0.14), box_fn, mat, 0.0, true
-	)
-	for i in range(5):
-		night_lamps.append(_box(
-			"ServerLight%d" % i, Vector3(1.1, 0.1, 0.1),
-			Vector3(-2.5, 0.5 + float(i) * 0.6, 3.35), Color(0.0, 1.0, 0.55), box_fn, mat, 2.0
-		))
 
 	var crate := SCIFI_CRATE_SCENE.instantiate() as Node3D
 	if crate:
@@ -167,27 +176,85 @@ func _build_architecture_and_furniture(
 		add_child(crate)
 
 
+func _build_hinged_door(
+	box_fn: Callable, mat: ShaderMaterial, steel: Color, accent: Color
+) -> void:
+	_door_pivot = Node3D.new()
+	_door_pivot.name = "DenDoorPivot"
+	_door_pivot.position = Vector3(4.0, 0.0, -1.08)
+	_door_pivot.rotation_degrees.y = 105.0 if _door_open else 0.0
+	add_child(_door_pivot)
+
+	var leaf := MeshInstance3D.new()
+	leaf.name = "DenDoorLeaf"
+	leaf.mesh = box_fn.call(Vector3(0.14, 2.52, 2.12))
+	leaf.position = Vector3(0.0, 1.28, 1.06)
+	leaf.material_override = mat
+	if DisplayServer.get_name() != "headless":
+		leaf.set_instance_shader_parameter("instance_tint", steel)
+	_door_pivot.add_child(leaf)
+
+	var strip := MeshInstance3D.new()
+	strip.mesh = box_fn.call(Vector3(0.18, 0.12, 0.65))
+	strip.position = Vector3(0.0, 1.48, 1.65)
+	strip.material_override = mat
+	if DisplayServer.get_name() != "headless":
+		strip.set_instance_shader_parameter("instance_tint", accent)
+		strip.set_instance_shader_parameter("instance_emission", 1.8)
+	_door_pivot.add_child(strip)
+
+	var body := StaticBody3D.new()
+	body.name = "DenDoorBody"
+	_door_collider = CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(0.16, 2.52, 2.12)
+	_door_collider.shape = bs
+	_door_collider.position = Vector3(0.0, 1.28, 1.06)
+	_door_collider.disabled = _door_open
+	body.add_child(_door_collider)
+	_door_pivot.add_child(body)
+
+
+func set_door_open(open_state: bool) -> void:
+	if _door_open == open_state or not _door_pivot:
+		return
+	_door_open = open_state
+	if _door_collider:
+		_door_collider.disabled = open_state
+	if _door_tween:
+		_door_tween.kill()
+	var target_deg: float = 105.0 if open_state else 0.0
+	if DisplayServer.get_name() == "headless":
+		_door_pivot.rotation_degrees.y = target_deg
+	else:
+		_door_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_door_tween.tween_property(_door_pivot, "rotation_degrees:y", target_deg, 0.45)
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm and sm.has_method("play_sfx"):
+		sm.call("play_sfx", "beacon" if open_state else "ui", -6.0)
+
+
 func _register_interactables(box_fn: Callable, mat: ShaderMaterial) -> void:
 	_stations = [
 		{
 			"id": "terminal",
-			"pos": Vector3(-2.0, 1.0, -2.0),
-			"prompt": "[G / X] Check Helios Terminal",
+			"pos": Vector3(-2.15, 1.0, -1.65),
+			"prompt": "[E / G / X] Check Helios Terminal",
 		},
 		{
 			"id": "corkboard",
-			"pos": Vector3(-2.6, 1.0, 0.0),
-			"prompt": "[G / X] Inspect Case Corkboard",
+			"pos": Vector3(-2.85, 1.0, 0.1),
+			"prompt": "[E / G / X] Inspect Case Corkboard",
 		},
 		{
 			"id": "bunk",
-			"pos": Vector3(1.4, 1.0, 1.6),
-			"prompt": "[G / X] Rest & Shift Time (+6h + Full HP)",
+			"pos": Vector3(1.4, 1.0, 1.5),
+			"prompt": "[E / G / X] Rest & Shift Time (+6h + Full HP)",
 		},
 		{
 			"id": "workbench",
-			"pos": Vector3(0.8, 1.0, -2.1),
-			"prompt": "[G / X] Tune Echo Visor & Restore HP",
+			"pos": Vector3(2.55, 1.0, -1.95),
+			"prompt": "[E / G / X] Tune Echo Visor & Restore HP",
 		},
 	]
 	if DisplayServer.get_name() != "headless":
@@ -211,7 +278,7 @@ func _process(delta: float) -> void:
 
 	var hud := get_tree().get_first_node_in_group(&"player_hud")
 	var best_idx: int = -1
-	var best_dist: float = 2.6
+	var best_dist: float = 2.5
 	for si in _stations.size():
 		var w_pos: Vector3 = to_global(_stations[si]["pos"] as Vector3)
 		var d: float = player.global_position.distance_to(w_pos)
@@ -221,7 +288,7 @@ func _process(delta: float) -> void:
 
 	_active_idx = best_idx
 	var door_dist: float = player.global_position.distance_to(to_global(_loft_door_pos))
-	_near_loft_door = _active_idx < 0 and door_dist < 2.2
+	_near_loft_door = _active_idx < 0 and door_dist < 2.6
 	if _active_marker:
 		_active_marker.visible = _active_idx >= 0
 		if _active_idx >= 0:
@@ -232,19 +299,33 @@ func _process(delta: float) -> void:
 		if _active_idx >= 0:
 			hud.show_interact_prompt(str(_stations[_active_idx]["prompt"]))
 		elif _near_loft_door:
-			hud.show_interact_prompt("[G / X] Enter Kai's Loft Interior")
+			var door_lbl: String = "Close Door" if _door_open else "Open Door"
+			hud.show_interact_prompt("[E / G / X] %s  •  [F] Enter Loft View" % door_lbl)
 		elif hud.has_method("hide_interact_prompt"):
 			hud.hide_interact_prompt()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _near_loft_door and event.is_action_pressed("pk_interact"):
-		get_tree().call_deferred("change_scene_to_file", "res://levels/apartment/KaiApartment.tscn")
-		get_viewport().set_input_as_handled()
-		return
+	var is_e: bool = (
+		event is InputEventKey and event.is_pressed() and not event.is_echo()
+		and (event as InputEventKey).physical_keycode == KEY_E
+	)
+	var is_f: bool = (
+		event is InputEventKey and event.is_pressed() and not event.is_echo()
+		and (event as InputEventKey).physical_keycode == KEY_F
+	)
+	if _near_loft_door:
+		if is_f:
+			get_tree().call_deferred("change_scene_to_file", "res://levels/apartment/KaiApartment.tscn")
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("pk_interact") or is_e:
+			set_door_open(not _door_open)
+			get_viewport().set_input_as_handled()
+			return
 	if _active_idx < 0:
 		return
-	var triggered: bool = event.is_action_pressed("pk_interact")
+	var triggered: bool = event.is_action_pressed("pk_interact") or is_e
 	if not triggered:
 		var players := get_tree().get_nodes_in_group(&"player")
 		if not players.is_empty() and (players[0] as Player).is_on_floor():
@@ -281,7 +362,7 @@ func _trigger_station(sid: String) -> void:
 			if hud:
 				hud.show_lore_card(
 					"RESTED IN KAI'S DEN",
-					"Time shifted +6 hours & stamina/health fully restored.", 3.8
+					"Time shifted +6 hours and stamina & health restored.", 3.8
 				)
 		"workbench":
 			if player and player._health:
@@ -289,6 +370,6 @@ func _trigger_station(sid: String) -> void:
 				if player._vfx:
 					player._vfx.spawn_ring(player.global_position + Vector3.UP * 0.2, Color(0.25, 0.96, 0.92))
 			if hud:
-				hud.show_lore_card("ECHO GEAR WORKBENCH", "Visor resonance synced & runner pack tuned.", 3.8)
+				hud.show_lore_card("ECHO GEAR WORKBENCH", "Visor resonance synced and pack tuned.", 3.8)
 		"apartment":
 			get_tree().call_deferred("change_scene_to_file", "res://levels/apartment/KaiApartment.tscn")
