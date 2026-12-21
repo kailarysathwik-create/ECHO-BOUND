@@ -4,7 +4,7 @@ extends CharacterBody3D
 ## WASD move, Space jump/vault/mantle/climb/leap/float, C slide, Shift dash, Q/E dodge/leap,
 ## V slow-motion focus, Tab strafe lock, 1-5 emotes, R respawn, free mouse look + RMB fallback.
 
-enum S { GROUND, AIR, WALL, SLIDE, VAULT, ROLL, DASH, CLIMB, MANTLE, EMOTE, RECOVER }
+enum S { GROUND, AIR, WALL, SLIDE, VAULT, ROLL, DASH, CLIMB, MANTLE, EMOTE, RECOVER, HANG }
 
 const PARKOUR_MODEL_SCENE := preload("res://entities/player/parkour_moves.glb")
 const KAI_HERO_SCENE := preload("res://entities/player/kai_hero.glb")
@@ -83,6 +83,7 @@ const ECHO_FLASH_CLIPS: PackedStringArray = [
 ]
 const STATE_NAMES: PackedStringArray = [
 	"GROUND", "AIR", "WALL", "SLIDE", "VAULT", "ROLL", "DASH", "CLIMB", "MANTLE", "EMOTE", "RECOVER",
+	"HANG",
 ]
 
 @export var spawn_test_course: bool = true
@@ -112,6 +113,10 @@ var can_dash: bool = true
 var timer: float = 0.0
 var wall_cd: float = 0.0
 var climb_cd: float = 0.0
+var hang_cd: float = 0.0
+var hang_n: Vector3 = Vector3.ZERO
+var hang_top_y: float = 0.0
+var wall_entry_spd: float = 6.0
 var shake: float = 0.0
 var echo_t: float = 0.0
 var yaw: float = 0.0
@@ -232,6 +237,8 @@ func respawn() -> void:
 	timer = 0.0
 	wall_cd = 0.0
 	climb_cd = 0.0
+	hang_cd = 0.0
+	hang_n = Vector3.ZERO
 	_vehicle_hit_cd = 0.0
 	shake = 0.0
 	combo_count = 0
@@ -354,6 +361,7 @@ func _physics_process(delta: float) -> void:
 		trigger_echo_pulse()
 	wall_cd -= delta
 	climb_cd -= delta
+	hang_cd = maxf(0.0, hang_cd - delta)
 	coyote_t = maxf(0.0, coyote_t - delta)
 	jump_buf_t = maxf(0.0, jump_buf_t - delta)
 	damage_flash = move_toward(damage_flash, 0.0, delta * 2.5)
@@ -410,7 +418,7 @@ func _physics_process(delta: float) -> void:
 	if not flow_locked:
 		_step_state(delta, wish, flat, jump, right, side, dodge, lead)
 
-	if not state in [S.VAULT, S.MANTLE]:
+	if not state in [S.VAULT, S.MANTLE, S.HANG]:
 		var impact: float = -velocity.y
 		move_and_slide()
 		if state == S.GROUND and is_on_floor() and flat.length() > 1.8:
@@ -450,6 +458,8 @@ func _step_state(
 			_step_wall(delta, wish, jump, right, dodge)
 		S.CLIMB:
 			_step_climb(delta, wish, jump)
+		S.HANG:
+			_step_hang(delta, wish, jump)
 		S.MANTLE:
 			var mk: float = clampf(1.0 - timer / maxf(mantle_time, 0.05), 0.0, 1.0)
 			var up_k: float = clampf(mk * 1.45, 0.0, 1.0)
@@ -663,9 +673,12 @@ func _step_air(
 		state = S.WALL
 		flips = 0
 		wall_n = n
-		timer = 0.65 if realistic_traversal else 1.4
-		velocity.y = 2.0
+		wall_entry_spd = clampf(flat.length(), 4.8, 6.8)
+		timer = 0.55
+		velocity.y = 1.35
 		_register_combo("WALL RUN")
+		auto_grabbed = true
+	elif hang_cd <= 0.0 and velocity.y <= 3.5 and velocity.y > -12.0 and _try_ledge_hang():
 		auto_grabbed = true
 	elif climb_cd <= 0.0 and wish.length() > 0.2 and velocity.y > -6.5:
 		if _try_mantle():
@@ -719,12 +732,9 @@ func _step_wall(
 	if along.dot(facing) < 0.0:
 		along = -along
 	facing = facing.slerp(along, 1.0 - exp(-14.0 * delta)).normalized()
-	var vy: float = maxf(velocity.y - 5.0 * delta, -2.0)
+	var vy: float = maxf(velocity.y - 9.5 * delta, -3.5)
 	var wall_input: bool = wish.length() > 0.1
-	var wall_speed: float = (
-		minf(run_speed, 7.0) if realistic_traversal and wall_input
-		else (run_speed if wall_input else minf(run_speed * 0.25, 2.5))
-	)
+	var wall_speed: float = clampf(wall_entry_spd, 4.8, 6.8) if wall_input else 1.8
 	velocity = along * wall_speed - wall_n
 	velocity.y = vy
 	wall_right = (-wall_n).dot(right) > 0.0
@@ -734,30 +744,30 @@ func _step_wall(
 		var opposite_hit := _ray(global_position + Vector3.UP, wall_n * 5.2)
 		var pressing_across: bool = wish.dot(wall_n) > 0.35 or dodge != 0
 		if opposite_hit.is_empty() and dodge == 0:
-			velocity = wall_n * 7.5 + along * run_speed * 0.42 + Vector3.UP * jump_force
+			velocity = wall_n * 6.5 + along * 4.2 + Vector3.UP * (jump_force * 0.90)
 			state = S.AIR
-			wall_cd = 0.3
-			shake = 0.3
+			wall_cd = 0.34
+			shake = 0.25
 			_play("tic_tac" if wall_right else "tic_tac_left", 0.08)
 			_register_combo("TIC-TAC")
 		elif not opposite_hit.is_empty() or pressing_across:
 			var leap_clip: String = "wall_leap_left" if wall_right else "wall_leap_right"
 			var leap_dir := (wall_n * 1.15 + along * 0.72).normalized()
 			facing = Vector3(leap_dir.x, 0.0, leap_dir.z).normalized()
-			velocity = wall_n * 8.2 + along * run_speed * 0.68 + Vector3.UP * (jump_force * 0.96)
+			velocity = wall_n * 7.8 + along * 4.8 + Vector3.UP * (jump_force * 0.92)
 			state = S.AIR
-			wall_cd = 0.22
-			shake = 0.35
+			wall_cd = 0.28
+			shake = 0.3
 			_play(leap_clip, 0.08)
-			_slowmo(0.42, 0.26)
+			_slowmo(0.42, 0.24)
 			if not realistic_traversal:
 				_vfx.spawn_ring(global_position + Vector3.UP, Color(0.5, 1.0, 0.94))
 			_register_combo("WALL LEAP")
 		else:
-			velocity = wall_n * 7.0 + along * run_speed * 0.6 + Vector3.UP * jump_force
+			velocity = wall_n * 6.5 + along * 4.2 + Vector3.UP * (jump_force * 0.90)
 			state = S.AIR
-			wall_cd = 0.25
-			shake = 0.3
+			wall_cd = 0.34
+			shake = 0.25
 			_play("wall_kick" if wall_right else "wall_kick_left", 0.18)
 			_slowmo(0.45, 0.22)
 			if not realistic_traversal:
@@ -765,7 +775,84 @@ func _step_wall(
 			_register_combo("WALL KICK")
 	elif timer <= 0.0 or _wall() == Vector3.ZERO:
 		state = S.AIR
-		wall_cd = 0.4
+		wall_cd = 0.45
+
+
+func _step_hang(delta: float, wish: Vector3, jump: bool) -> void:
+	velocity = Vector3.ZERO
+	var wall_right_dir: Vector3 = facing.cross(Vector3.UP).normalized()
+	if jump or wish.dot(facing) > 0.55:
+		var top_hit := _ray(global_position + facing * 0.78 + Vector3.UP * 2.5, Vector3.DOWN * 2.0)
+		if not top_hit.is_empty() and (top_hit.normal as Vector3).y >= 0.7:
+			state = S.MANTLE
+			mantle_from = global_position
+			mantle_to = (top_hit.position as Vector3) + Vector3.UP * 0.05
+			mantle_time = 0.62
+			timer = mantle_time
+			col.disabled = true
+			_play("ledge_pullup", 0.05)
+			if anim.has_animation("ledge_pullup"):
+				anim.speed_scale = maxf(anim.get_animation("ledge_pullup").length / mantle_time, 0.8)
+			_register_combo("LEDGE PULL-UP")
+		else:
+			state = S.AIR
+			hang_cd = 0.32
+		return
+	if Input.is_action_just_pressed("pk_slide") or wish.dot(facing) < -0.55:
+		state = S.AIR
+		hang_cd = 0.38
+		velocity = -facing * 1.4 + Vector3.DOWN * 1.2
+		_play("fall", 0.1)
+		return
+	var side_amt: float = wish.dot(wall_right_dir)
+	if absf(side_amt) > 0.25:
+		var move_dir: Vector3 = wall_right_dir * signf(side_amt)
+		var wall_probe := _ray(
+			global_position + Vector3.UP * 1.5 + move_dir * 0.36, facing * 0.9
+		)
+		var ledge_probe := _ray(
+			global_position + move_dir * 0.36 + facing * 0.58 + Vector3.UP * 2.25,
+			Vector3.DOWN * 1.2,
+		)
+		if not wall_probe.is_empty() and not ledge_probe.is_empty():
+			global_position += move_dir * 2.1 * delta
+			_play("ledge_shimmy_right" if side_amt > 0.0 else "ledge_shimmy_left")
+			return
+	_play("ledge_hang")
+
+
+func _try_ledge_hang() -> bool:
+	var hit := _ray(global_position + Vector3.UP * 1.55, facing * 1.05)
+	if hit.is_empty():
+		return false
+	var wn: Vector3 = hit.normal as Vector3
+	var into := Vector3(-wn.x, 0.0, -wn.z).normalized()
+	if absf(wn.y) > 0.35 or into.length() < 0.1 or facing.dot(into) < 0.45:
+		return false
+	var hp: Vector3 = hit.position as Vector3
+	var roof_hit := _ray(
+		Vector3(hp.x + into.x * 0.44, global_position.y + 2.85, hp.z + into.z * 0.44),
+		Vector3.DOWN * 1.65,
+	)
+	if roof_hit.is_empty() or (roof_hit.normal as Vector3).y < 0.7:
+		return false
+	var roof_pt: Vector3 = roof_hit.position as Vector3
+	var dy: float = roof_pt.y - global_position.y
+	if dy < 1.35 or dy > 2.85:
+		return false
+	if not _ray(roof_pt + Vector3.UP * 0.25, Vector3.UP * 1.55).is_empty():
+		return false
+	hang_n = wn
+	hang_top_y = roof_pt.y
+	facing = into
+	state = S.HANG
+	flips = 0
+	can_dash = true
+	velocity = Vector3.ZERO
+	global_position = Vector3(hp.x + wn.x * 0.34, roof_pt.y - 1.72, hp.z + wn.z * 0.34)
+	_play("ledge_hang", 0.06)
+	_register_combo("LEDGE HANG")
+	return true
 
 
 func _step_climb(_delta: float, _wish: Vector3, _jump: bool) -> void:

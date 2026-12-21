@@ -76,8 +76,10 @@ func reward_combo(tag: String) -> void:
 		gain(14.0)
 	elif "WALL JUMP" in upper or "WALL LEAP" in upper:
 		gain(18.0)
-	elif "MANTLE" in upper:
+	elif "MANTLE" in upper or "PULL-UP" in upper:
 		gain(12.0)
+	elif "LEDGE HANG" in upper:
+		gain(8.0)
 	elif "POWER SLIDE" in upper or "SLIDE" in upper:
 		gain(10.0)
 	elif "ROLL" in upper or "PRECISION" in upper or "MAGLEV DODGE" in upper:

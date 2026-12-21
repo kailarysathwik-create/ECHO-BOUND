@@ -194,6 +194,43 @@ func _test_runner_rig_and_animations() -> void:
 		player.flips == 1 and player.velocity.y >= player.jump_force - 0.1,
 		"Default traversal failed to trigger double jump flip"
 	)
+	# Verify brief/basic wall run cap (not full marathon wall run)
+	host.add_child(_make_static_box(Vector3(0.4, 5.0, 12.0), Vector3(-0.7, 2.5, 10.0)))
+	await physics_frame
+	player.global_position = Vector3(0.0, 1.2, 10.0)
+	player.facing = Vector3.FORWARD
+	player.wall_cd = 0.0
+	player.state = Player.S.AIR
+	player.velocity = Vector3(0.0, 0.5, -10.5)
+	player._step_air(0.016, Vector3.FORWARD, Vector3(0.0, 0.0, -10.5), false, Vector3.RIGHT, 0.0, 0)
+	_assert(
+		player.state == Player.S.WALL and player.timer <= 0.65 and player.wall_entry_spd <= 7.0,
+		"Wall run should be a brief basic stride (<=0.65s, <=7.0 m/s)"
+	)
+	# Verify ledge hang -> shimmy -> pull-up
+	host.add_child(_make_static_box(Vector3(6.0, 2.3, 3.0), Vector3(0.0, 1.15, -10.0)))
+	await physics_frame
+	player.global_position = Vector3(0.0, 0.05, -7.8)
+	player.facing = Vector3.FORWARD
+	player.hang_cd = 0.0
+	player.velocity = Vector3(0.0, 1.0, -2.0)
+	var hung: bool = player._try_ledge_hang()
+	_assert(
+		hung and player.state == Player.S.HANG and player.current == "ledge_hang",
+		"Jumping near a 2.3m ledge did not catch into ledge_hang"
+	)
+	if hung:
+		player._step_hang(0.016, Vector3.RIGHT, false)
+		_assert(
+			player.current == "ledge_shimmy_right",
+			"Holding right during ledge_hang did not play ledge_shimmy_right"
+		)
+		player._step_hang(0.016, Vector3.ZERO, true)
+		_assert(
+			player.state == Player.S.MANTLE and player.current == "ledge_pullup",
+			"Pressing jump during ledge_hang did not trigger ledge_pullup mantle"
+		)
+		player.col.disabled = false
 	player.global_position = Vector3(0.0, 5.0, 0.0)
 	player.state = Player.S.AIR
 	player.can_dash = true
