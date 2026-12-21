@@ -35,6 +35,7 @@ func setup(player: CharacterBody3D, city: Node3D) -> void:
 	var game_manager: Node = get_node_or_null("/root/GameManager")
 	if (
 		game_manager and bool(game_manager.get("has_active_save"))
+		and not bool(game_manager.get("chapter_session"))
 		and str(game_manager.get("saved_scene")) == GAME_SCENE
 		and (
 			bool(game_manager.get("pending_restore_save"))

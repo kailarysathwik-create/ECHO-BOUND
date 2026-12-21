@@ -175,9 +175,10 @@ func _refresh_save_summary() -> void:
 		var hh: int = int(floor(hr)) % 24
 		var mm: int = int(floor((hr - floor(hr)) * 60.0)) % 60
 		var bc: int = gm.saved_beacons.size()
-		save_summary_label.text = (
-			"ACTIVE SAVE: Helios Vertical Slice  |  %02d:%02d  |  Beacons %d / 6" % [hh, mm, bc]
-		)
+		var chapter: String = gm.get_campaign_title(gm.saved_campaign_stage)
+		save_summary_label.text = "CHECKPOINT: %s  |  %02d:%02d" % [chapter, hh, mm]
+		if gm.saved_scene == VERTICAL_SLICE_SCENE:
+			save_summary_label.text += "  |  Beacons %d / 6" % bc
 	else:
 		save_summary_label.text = "No saved checkpoint yet — choose any chapter or New Game."
 
@@ -319,7 +320,10 @@ func _on_phase_f_apartment() -> void:
 func _start_chapter(scene_path: String, free_roam: bool = false) -> void:
 	var gm := get_node_or_null("/root/GameManager")
 	if gm:
-		gm.start_standalone(scene_path, free_roam)
+		if free_roam:
+			gm.start_standalone(scene_path, true)
+		else:
+			gm.start_campaign_chapter(scene_path)
 	else:
 		get_tree().change_scene_to_file(scene_path)
 

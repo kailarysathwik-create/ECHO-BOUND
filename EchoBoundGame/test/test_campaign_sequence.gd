@@ -18,6 +18,7 @@ class TestGameManager extends "res://core/game_manager.gd":
 		campaign_stage = CampaignStage.NONE
 		saved_campaign_stage = CampaignStage.NONE
 		free_roam_only = false
+		chapter_session = false
 
 	func save_progress(
 		scene_path: String,
@@ -27,6 +28,8 @@ class TestGameManager extends "res://core/game_manager.gd":
 		mission_id: String = "",
 		mission_step: int = 0,
 	) -> void:
+		if chapter_session:
+			return
 		saved_scene = scene_path
 		saved_player_pos = player_pos
 		saved_time_hours = time_hours
@@ -60,6 +63,9 @@ func _run() -> void:
 		return
 	var ending_complete: bool = await _play_ending()
 	if not ending_complete:
+		return
+	var chapter_complete: bool = await _play_chapter_selection()
+	if not chapter_complete:
 		return
 	_finished = true
 	call_deferred("_finish")
@@ -141,6 +147,29 @@ func _play_ending() -> bool:
 		return false
 	if current_scene.find_child("CentralCoreDelivery", true, false) != null:
 		_fail("Free roam still contains the campaign delivery")
+		return false
+	return true
+
+
+func _play_chapter_selection() -> bool:
+	_manager.saved_campaign_stage = STAGE.CITY
+	_manager.saved_scene = ManagerScript.VERTICAL_SLICE_SCENE
+	_manager.saved_mission_id = "central_core_delivery"
+	_manager.saved_mission_step = 2
+	_manager.start_campaign_chapter(ManagerScript.OPENING_CINEMATIC_SCENE)
+	await scene_changed
+	await process_frame
+	if _manager.campaign_stage != STAGE.OPENING:
+		_fail("Chapter selection did not start at Act I")
+		return false
+	current_scene.call("_finish_cinematic")
+	await scene_changed
+	var delivery := current_scene.find_child("CentralCoreDelivery", true, false)
+	if _manager.campaign_stage != STAGE.CITY or delivery == null:
+		_fail("Chapter selection did not continue to Act II")
+		return false
+	if int(delivery.get("_step")) != 0 or _manager.saved_mission_step != 2:
+		_fail("Chapter selection changed or reused the saved campaign")
 		return false
 	return true
 

@@ -27,6 +27,16 @@ const CAMPAIGN_SCENES: Dictionary = {
 	CampaignStage.EPILOGUE: EPILOGUE_SCENE,
 	CampaignStage.FREE_ROAM: VERTICAL_SLICE_SCENE,
 }
+const CAMPAIGN_TITLES: Dictionary = {
+	CampaignStage.DEN: "Prologue / Kai's Loft",
+	CampaignStage.TRAINING: "Parkour Training",
+	CampaignStage.OPENING: "Act I / Daybreak",
+	CampaignStage.CITY: "Act II / Helios City",
+	CampaignStage.INCIDENT: "Act III / Incident",
+	CampaignStage.FACILITY: "Act III / Sector-07",
+	CampaignStage.EPILOGUE: "Epilogue",
+	CampaignStage.FREE_ROAM: "Helios Free Roam",
+}
 const STAGE_SPAWNS: Dictionary = {
 	CampaignStage.DEN: Vector3(0.4, 0.05, 2.0),
 	CampaignStage.TRAINING: Vector3(0.0, 0.05, 4.0),
@@ -39,6 +49,7 @@ var current_state: GameState = GameState.PLAYING
 var campaign_stage: CampaignStage = CampaignStage.NONE
 var saved_campaign_stage: CampaignStage = CampaignStage.NONE
 var free_roam_only: bool = false
+var chapter_session: bool = false
 var has_active_save: bool = false
 var saved_scene: String = VERTICAL_SLICE_SCENE
 var saved_player_pos: Vector3 = Vector3(10.0, 0.1, -26.0)
@@ -170,6 +181,10 @@ func has_save_data() -> bool:
 	return has_active_save
 
 
+func get_campaign_title(stage: CampaignStage) -> String:
+	return str(CAMPAIGN_TITLES.get(stage, "Helios City"))
+
+
 func save_progress(
 	scene_path: String,
 	player_pos: Vector3,
@@ -179,7 +194,9 @@ func save_progress(
 	mission_step: int = 0,
 ) -> void:
 	# Standalone chapter selection leaves an existing campaign checkpoint intact.
-	if campaign_stage == CampaignStage.NONE and saved_campaign_stage != CampaignStage.NONE:
+	if chapter_session or (
+		campaign_stage == CampaignStage.NONE and saved_campaign_stage != CampaignStage.NONE
+	):
 		return
 	var same_scene: bool = has_active_save and saved_scene == scene_path
 	if same_scene and mission_id.is_empty():
@@ -243,6 +260,7 @@ func clear_progress() -> void:
 	campaign_stage = CampaignStage.NONE
 	saved_campaign_stage = CampaignStage.NONE
 	free_roam_only = false
+	chapter_session = false
 	var dir := DirAccess.open("user://")
 	if dir and dir.file_exists("save.cfg"):
 		dir.remove("save.cfg")
@@ -287,8 +305,9 @@ func _enter_campaign_stage(stage: CampaignStage) -> void:
 	free_roam_only = stage == CampaignStage.FREE_ROAM
 	var scene_path: String = CAMPAIGN_SCENES[stage]
 	# A new chapter starts with its own checkpoint and mission data.
-	has_active_save = false
-	save_progress(scene_path, STAGE_SPAWNS.get(stage, Vector3.ZERO), 20.0)
+	if not chapter_session:
+		has_active_save = false
+		save_progress(scene_path, STAGE_SPAWNS.get(stage, Vector3.ZERO), 20.0)
 	pending_restore_save = false
 	current_state = (
 		GameState.CUTSCENE if stage in [CampaignStage.OPENING, CampaignStage.INCIDENT]
@@ -297,8 +316,18 @@ func _enter_campaign_stage(stage: CampaignStage) -> void:
 	get_tree().call_deferred("change_scene_to_file", scene_path)
 
 
+func start_campaign_chapter(scene_path: String) -> void:
+	for stage: int in CAMPAIGN_SCENES:
+		if stage != CampaignStage.FREE_ROAM and CAMPAIGN_SCENES[stage] == scene_path:
+			# Chapter selection follows the story while keeping the existing save intact.
+			chapter_session = true
+			_enter_campaign_stage(stage as CampaignStage)
+			return
+
+
 func start_standalone(scene_path: String, free_roam: bool = false) -> void:
 	campaign_stage = CampaignStage.NONE
+	chapter_session = true
 	free_roam_only = free_roam
 	pending_restore_save = false
 	current_state = (
@@ -310,6 +339,7 @@ func start_standalone(scene_path: String, free_roam: bool = false) -> void:
 
 func continue_or_resume() -> void:
 	_load_save_metadata()
+	chapter_session = false
 	campaign_stage = saved_campaign_stage
 	free_roam_only = campaign_stage == CampaignStage.FREE_ROAM
 	pending_restore_save = has_active_save
