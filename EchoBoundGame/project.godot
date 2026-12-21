@@ -8,6 +8,10 @@
 
 config_version=5
 
+[accessibility]
+
+general/accessibility_support=2
+
 [animation]
 
 compatibility/default_parent_skeleton_in_mesh_instance_3d=true
@@ -37,12 +41,9 @@ window/stretch/aspect="expand"
 
 enabled=PackedStringArray("res://addons/csg_blockout/plugin.cfg", "res://addons/OSIK/plugin.cfg")
 
-[shader_globals]
+[gui]
 
-night={
-"type": "float",
-"value": 0.0
-}
+theme/custom="res://ui/echobound_theme.tres"
 
 [input]
 
@@ -258,16 +259,14 @@ common/physics_interpolation=true
 
 [rendering]
 
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 anti_aliasing/quality/msaa_3d=1
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
 anti_aliasing/quality/screen_space_aa=2
-lights_and_shadows/directional_shadow/size=4096
-lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 
-[accessibility]
+[shader_globals]
 
-general/accessibility_support=2
-
-[gui]
-
-theme/custom="res://ui/echobound_theme.tres"
+night={
+"type": "float",
+"value": 0.0
+}

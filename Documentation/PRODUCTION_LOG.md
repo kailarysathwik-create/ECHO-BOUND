@@ -1,9 +1,16 @@
 # ECHOBOUND — Production Log
 
-**Updated:** 2026-12-17
-**Active Engine / Pipeline:** Godot 4.6.3 (Forward+, Jolt Physics) + Blender 5.1.2
+**Updated:** 2026-12-21
+**Active Engine / Pipeline:** Godot 4.6.3 (Forward+, Jolt Physics) + Blender 5.1.2 + Sculta 0.4.7
 
 ## Completed Work
+- **Sculta Studio Integration & Cel-Shaded Low-Poly Overhaul:**
+  - Configured pinned `sculta-3d@0.4.7` MCP server (`Tools/mcp/node_modules/sculta-3d`) across `.agents/mcp_config.json` & `echobound-studio/mcp_config.json` (`eval`, `inspect`, `tx`, `export`) and validated deterministic asset pipeline (`Tools/sculta_factory/build_assets.py`).
+  - Exported 9 strict-watertight (`WT=ok NM=0`) Sculta `.glb` assets (`cyber_sedan.glb`, `maglev_train.glb`, `street_lamp.glb`, `cyber_kiosk.glb`, `rooftop_turbine.glb`, `perimeter_pylon.glb`, `courier_pack.glb`, `facility_bot.glb`, `echo_core.glb`) + Blender-sculpted `npc_citizen.glb` (replacing blocky NPCs across `NPC.tscn` & `helios_core_city.gd`).
+  - Applied `D:\fonts\` specialized typography (`Chillax-Bold.otf`, `Satoshi-Medium.otf`, `CabinetGrotesk-Extrabold.otf`) across `echobound_theme.tres`, Main Menu logo (`echobound_logo.png`), HUD (`PlayerHUD`), and cinematics.
+  - Upgraded `player.gd` camera sweep obstruction (`_trace_camera` SphereShape3D + raycast + `near = 0.08`), city containment (`HeliosCitySim`), smart car braking / light impact (`-9/-10 HP`), Maglev Express dodge banner & `-55 HP` impact, and `1.6s` `ReloadOverlay` death screen.
+- **PHASE E — Research Facility and Incident Cinematic:**
+  - Created `IncidentCinematic.tscn` (`incident_cinematic.gd`) featuring Sculta `echo_core.glb` containment breach & `facility_bot.glb` sentinels chaining cleanly into playable `ResearchFacility.tscn` (`research_facility.gd`) with wall-run panels, laser hazards, 3 encrypted logs, core shard pickup, and city return lift.
 - **Bug Fixes & Player Feel Upgrades:**
   - **Vulkan Shader / Glow Patch Fix:** Guarded `pow()` (`max(..., 0.0001)`) and `normalize()` (`length > 0.0001`) + HDR clamping across `cel_shaded.gdshader`, `cel_outline.gdshader`, and `cel_water.gdshader`; tightened bloom threshold (`1.65`, `glow_bloom = 0.03`), sun shadow distance (`120.0`), and solar panel pedestal mounts (`+0.9m`).
   - **Sprint Double-Jump Fix:** Fixed `_step_air` `elif climb_cd` branch swallowing `jump`/`dodge` while holding `WASD + Shift`, added `0.16s` Coyote Time + `0.12s` Jump Buffer, and reset `flips = 0` on vault/mantle/wall transitions.
@@ -27,8 +34,8 @@
   - Implemented multi-beat dawn opening sequence (`opening_cinematic.gd`) over Helios City & Halo Spire -> tracking Kai stepping out of Kai's Den -> visor Echo signal pulse ring -> `EventBus` letterbox subtitles -> seamless transition into `VerticalSliceLevel.tscn` (skippable cleanly with `Space / Esc / Enter / A`).
 
 ## Current Work
-- **Completed PHASE A, PHASE B, PHASE C, Menu Overhaul, & PHASE D**, validating visually and via automated checks.
-- **Ready Next:** **PHASE E — Research Facility and Incident Cinematic** (next narrative milestone when approved).
+- **Completed PHASE A, B, C, D, & E**, plus **Sculta 3D Asset Pipeline**, sculpted cel-shaded low-poly NPCs, specialized `D:\fonts\` typography, building-safe camera collision, city perimeter containment, braking traffic & Maglev Train dodge alerts, and HP zero reload overlay.
+- **Ready Next:** **PHASE F — Apartment, Echo mechanics and dialogue** (when approved).
 
 ## Blockers
 - None.

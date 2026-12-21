@@ -54,6 +54,8 @@ func _ready() -> void:
 		minimap_viewport.msaa_3d = Viewport.MSAA_DISABLED
 		minimap_viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 		minimap_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if minimap_cam:
+		minimap_cam.cull_mask = 1
 	var scene_path: String = ""
 	if get_tree().current_scene:
 		scene_path = get_tree().current_scene.scene_file_path
@@ -266,8 +268,16 @@ func _process(delta: float) -> void:
 
 	if clock_label:
 		var cycle_nodes := get_tree().get_nodes_in_group(&"day_night_cycle")
+		var cur_sc := get_tree().current_scene
+		var sc_path: String = cur_sc.scene_file_path if cur_sc else ""
+		var in_lab: bool = (
+			sc_path.ends_with("ResearchFacility.tscn")
+			or get_tree().root.find_child("EchoCoreReactor", true, false) != null
+		)
 		if not cycle_nodes.is_empty() and cycle_nodes[0].has_method("get_clock_text"):
 			clock_label.text = "%s | T: TIME" % cycle_nodes[0].get_clock_text()
+		elif in_lab:
+			clock_label.text = "SECTOR-07 LAB | G: LOGS"
 		else:
 			clock_label.text = "TEST COURSE | H: HELP"
 

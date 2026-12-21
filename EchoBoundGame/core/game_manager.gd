@@ -10,6 +10,8 @@ const SETTINGS_PATH: String = "user://settings.cfg"
 const SAVE_PATH: String = "user://save.cfg"
 const VERTICAL_SLICE_SCENE: String = "res://levels/vertical_slice/VerticalSliceLevel.tscn"
 const OPENING_CINEMATIC_SCENE: String = "res://levels/cinematics/OpeningCinematic.tscn"
+const INCIDENT_CINEMATIC_SCENE: String = "res://levels/cinematics/IncidentCinematic.tscn"
+const RESEARCH_FACILITY_SCENE: String = "res://levels/facility/ResearchFacility.tscn"
 const MOVEMENT_COURSE_SCENE: String = "res://levels/movement_gym/MovementTestCourse.tscn"
 
 var current_state: GameState = GameState.PLAYING

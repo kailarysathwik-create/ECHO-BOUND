@@ -7,6 +7,8 @@ extends CharacterBody3D
 enum S { GROUND, AIR, WALL, SLIDE, VAULT, ROLL, DASH, CLIMB, MANTLE, EMOTE, RECOVER }
 
 const PARKOUR_MODEL_SCENE := preload("res://entities/player/parkour_moves.glb")
+const COURIER_PACK_SCENE := preload("res://assets/characters/courier_pack.glb")
+const CelLib := preload("res://materials/cel_material_library.gd")
 const ParkourVfxScript := preload("res://entities/player/parkour_vfx.gd")
 const InertialSmootherScript := preload("res://entities/player/inertial_smoother.gd")
 const FlowExtrasScript := preload("res://entities/player/flow_extras.gd")
@@ -40,10 +42,14 @@ const BT_WINDOWS: Dictionary = {
 }
 const TOON: String = (
 	"shader_type spatial; render_mode specular_disabled;"
-	+ " void fragment(){ALBEDO=COLOR.rgb;}"
+	+ " void fragment(){ALBEDO=COLOR.rgb;"
+	+ " float nv=clamp(dot(NORMAL,VIEW),0.0,0.999);"
+	+ " float rim=pow(max(1.0-nv,0.0001),3.8)*0.30;"
+	+ " EMISSION=vec3(0.22,0.90,1.0)*rim;}"
 	+ " void light(){float n=dot(NORMAL,LIGHT);"
-	+ " float b=n>0.55?1.0:(n>0.05?0.6:0.25);"
-	+ " DIFFUSE_LIGHT+=LIGHT_COLOR*b*ATTENUATION/PI;}"
+	+ " float b=n>0.62?1.08:(n>0.06?0.74:0.32);"
+	+ " vec3 sh=n>0.06?vec3(1.0):vec3(0.68,0.64,0.88);"
+	+ " DIFFUSE_LIGHT+=LIGHT_COLOR*b*sh*ATTENUATION/PI;}"
 )
 const OUTLINE: String = (
 	"shader_type spatial; render_mode unshaded, cull_front;"
@@ -916,16 +922,25 @@ func _trace_camera(from: Vector3, motion: Vector3) -> float:
 	var world := get_world_3d()
 	if not world or not _cam_sphere or motion.length_squared() < 0.0001:
 		return 1.0
+	var dss := world.direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = _cam_sphere
 	q.transform = Transform3D(Basis.IDENTITY, from)
 	q.motion = motion
 	q.collision_mask = 3
 	q.exclude = [get_rid()]
-	var hit: PackedFloat32Array = world.direct_space_state.cast_motion(q)
+	var best_t: float = 1.0
+	var hit: PackedFloat32Array = dss.cast_motion(q)
 	if hit.size() >= 1:
-		return clampf(hit[0], 0.0, 1.0)
-	return 1.0
+		best_t = clampf(hit[0], 0.0, 1.0)
+	var rq := PhysicsRayQueryParameters3D.create(from, from + motion, 3, [get_rid()])
+	var rhit: Dictionary = dss.intersect_ray(rq)
+	if not rhit.is_empty():
+		var hit_d: float = from.distance_to(rhit["position"] as Vector3)
+		var m_len: float = motion.length()
+		var ray_t: float = clampf((hit_d - 0.28) / maxf(m_len, 0.001), 0.0, 1.0)
+		best_t = minf(best_t, ray_t)
+	return best_t
 
 
 func _juice(delta: float) -> void:
@@ -941,7 +956,7 @@ func _juice(delta: float) -> void:
 	var desired_len: float = raw_off.length()
 	var dir_n: Vector3 = raw_off / maxf(desired_len, 0.001)
 	var safe_t: float = _trace_camera(target, raw_off)
-	var max_safe_len: float = maxf(desired_len * safe_t - 0.08, 0.65)
+	var max_safe_len: float = maxf(desired_len * safe_t - 0.06, 0.28)
 	if max_safe_len < _cam_cur_dist:
 		_cam_cur_dist = max_safe_len
 	else:
@@ -949,12 +964,11 @@ func _juice(delta: float) -> void:
 			max_safe_len, lerpf(_cam_cur_dist, desired_len, 1.0 - exp(-8.0 * real_d))
 		)
 	var desired_pos: Vector3 = target + dir_n * _cam_cur_dist
-	var move_t: float = _trace_camera(cam.global_position, desired_pos - cam.global_position)
-	if safe_t < 0.99 or move_t < 0.98:
+	if safe_t < 0.99:
 		cam.global_position = desired_pos
 	else:
 		cam.global_position = cam.global_position.lerp(
-			desired_pos, 1.0 - exp(-12.0 * real_d)
+			desired_pos, 1.0 - exp(-14.0 * real_d)
 		)
 	cam.look_at(target)
 	var gm := get_node_or_null("/root/GameManager")
@@ -1256,7 +1270,33 @@ func _setup_character() -> void:
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		if mi is MeshInstance3D:
 			(mi as MeshInstance3D).material_override = toon
+	_attach_courier_pack()
 	_play("idle")
+
+
+func _attach_courier_pack() -> void:
+	if not skel or not COURIER_PACK_SCENE or DisplayServer.get_name() == "headless":
+		return
+	var spine_bone: String = ""
+	for bi in skel.get_bone_count():
+		var bn: String = skel.get_bone_name(bi)
+		var low: String = bn.to_lower()
+		if "upperchest" in low or "chest" in low or "spine2" in low or "spine1" in low:
+			spine_bone = bn
+			break
+	if spine_bone.is_empty():
+		return
+	var attach := BoneAttachment3D.new()
+	attach.name = "CourierPackAttachment"
+	attach.bone_name = spine_bone
+	skel.add_child(attach)
+	var pack := COURIER_PACK_SCENE.instantiate() as Node3D
+	if pack:
+		pack.position = Vector3(0.0, -0.02, -0.15)
+		pack.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		pack.scale = Vector3.ONE * 0.72
+		attach.add_child(pack)
+		CelLib.apply_sculta_cel(pack, Color.WHITE, 1.8)
 
 
 func _spawn_standalone_course() -> void:

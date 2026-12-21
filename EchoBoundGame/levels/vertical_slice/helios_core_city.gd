@@ -7,6 +7,12 @@ const CityStyleScript := preload("res://levels/vertical_slice/helios_core_style.
 const CityFurnitureScript := preload("res://levels/vertical_slice/city_furniture.gd")
 const KaiDenScript := preload("res://levels/vertical_slice/kai_den.gd")
 const PhaseCScript := preload("res://levels/vertical_slice/rooftop_course.gd")
+const CitySimScript := preload("res://levels/vertical_slice/city_sim.gd")
+const CelLib := preload("res://materials/cel_material_library.gd")
+const NPC_CITIZEN_SCENE := preload("res://assets/characters/npc_citizen.glb")
+const COURIER_PACK_SCENE := preload("res://assets/characters/courier_pack.glb")
+const SEDAN_SCENE := preload("res://assets/vehicles/cyber_sedan.glb")
+const CITY_DISPLAY_FONT := preload("res://assets/fonts/Chillax-Bold.otf")
 # [name, x, z, w, d, height, family, open sides (0:+z 1:-z 2:+x 3:-x)]
 const BUILDINGS := [
 	["A", -20, -20, 16, 16, 7.0, 0, [0, 2]],
@@ -20,8 +26,14 @@ const BUILDINGS := [
 ]
 # ---------- materials (14 shared + ambient) ----------
 const TOON := (
-	"shader_type spatial; render_mode diffuse_toon, specular_disabled;"
-	+ " uniform vec4 c:source_color; void fragment(){ALBEDO=c.rgb; EMISSION=c.rgb*0.1;}"
+	"shader_type spatial; render_mode specular_disabled;"
+	+ " uniform vec4 c:source_color; void fragment(){ALBEDO=c.rgb; EMISSION=c.rgb*0.22;}"
+	+ " void light(){float nl=dot(NORMAL,LIGHT);"
+	+ " float b1=smoothstep(-0.08,0.02,nl); float b2=smoothstep(0.42,0.52,nl);"
+	+ " vec3 sh=mix(vec3(0.42,0.40,0.56),vec3(0.76,0.76,0.85),b1);"
+	+ " vec3 lit=mix(sh,vec3(1.06,1.03,0.98),b2)*ATTENUATION;"
+	+ " float rim=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.2)*smoothstep(0.1,0.5,nl);"
+	+ " DIFFUSE_LIGHT+=ALBEDO*LIGHT_COLOR*lit+vec3(0.16,0.24,0.32)*rim*LIGHT_COLOR;}"
 )
 const GLASS := (
 	"shader_type spatial; render_mode specular_disabled; varying vec3 wp;"
@@ -47,11 +59,14 @@ const GLOW := (
 	+ " uniform float p=1.0; void fragment(){ALBEDO=c.rgb*p;}"
 )
 const PAVE := (
-	"shader_type spatial; render_mode diffuse_toon, specular_disabled;"
+	"shader_type spatial; render_mode specular_disabled;"
 	+ " uniform vec4 c:source_color; varying vec3 wp;"
 	+ " void vertex(){wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}"
 	+ " void fragment(){float s=min(abs(fract(wp.x/4.0)-0.5),abs(fract(wp.z/4.0)-0.5));"
-	+ " vec3 col=c.rgb*(s>0.485?0.82:1.0); ALBEDO=col; EMISSION=col*0.1;}"
+	+ " ALBEDO=c.rgb*(s>0.485?0.80:1.0);}"
+	+ " void light(){float nl=smoothstep(-0.05,0.08,dot(NORMAL,LIGHT));"
+	+ " vec3 t=mix(vec3(0.32,0.32,0.44),vec3(1.0),nl)*ATTENUATION;"
+	+ " DIFFUSE_LIGHT+=ALBEDO*LIGHT_COLOR*t;}"
 )
 const DIST := (
 	"shader_type spatial; render_mode unshaded; varying vec3 wp;"
@@ -310,7 +325,24 @@ func _build_preserved_city_systems() -> void:
 	var phase_c := PhaseCScript.new()
 	add_child(phase_c)
 	phase_c.build(_get_box_mesh, mat("yellow"), mat("concrete_white"))
+	_build_sector07_plaza_gate()
 	_ensure_city_surface_collision_layers()
+
+
+func _build_sector07_plaza_gate() -> void:
+	var pad_pos := Vector3(12.5, 0.0, 8.5)
+	_solid(pad_pos + Vector3(0, 0.15, 0), Vector3(3.4, 0.3, 3.4), "concrete_dark")
+	_solid(pad_pos + Vector3(-1.3, 1.8, 0), Vector3(0.36, 3.4, 0.36), "steel")
+	_solid(pad_pos + Vector3(1.3, 1.8, 0), Vector3(0.36, 3.4, 0.36), "steel")
+	_solid(pad_pos + Vector3(0, 3.5, 0), Vector3(3.0, 0.36, 0.45), "glow_pink")
+	var holo := MeshInstance3D.new()
+	holo.name = "Sector07PlazaPortal"
+	var hb := BoxMesh.new()
+	hb.size = Vector3(2.1, 2.9, 0.08)
+	holo.mesh = hb
+	holo.material_override = mat("echo")
+	holo.position = pad_pos + Vector3(0, 1.75, 0)
+	add_child(holo)
 
 
 func _ensure_city_surface_collision_layers() -> void:
@@ -363,7 +395,7 @@ func _building(b: Array) -> void:
 	var open: Array = b[7]
 	var rows := roundi(h / 3.5)
 	var sy := h / (rows * 3.5)
-	_solid(Vector3(x, h / 2, z), Vector3(w - 0.5, h, d - 0.5), "concrete_dark")
+	_solid(Vector3(x, h / 2, z), Vector3(w + 0.12, h + 0.04, d + 0.12), "concrete_dark")
 	var faces := [[0, 0.0, w], [1, PI, w], [2, PI / 2, d], [3, -PI / 2, d]]
 	for f in faces:
 		var n: int = int(f[2] / 4)
@@ -666,8 +698,35 @@ func _interactables() -> void:
 
 
 # ---------- ambient life ----------
-func _person_node(i: int) -> Node3D:
-	return people_kit.get_node("person%d" % (i % 4)).duplicate()
+func _person_node(i: int, clip: String = "walk") -> Node3D:
+	var npc := NPC_CITIZEN_SCENE.instantiate() as Node3D
+	npc.name = "CitizenNPC_%d" % i
+	var coat_hex: Array[String] = ["2f8f8a", "a23b6b", "d89d42", "5a4fb0", "3d85c6"]
+	var coat_col := Color(coat_hex[i % coat_hex.size()])
+	CelLib.apply_sculta_cel(npc, coat_col, 1.35)
+	if i % 3 == 0:
+		var skel := npc.find_child("Skeleton3D", true, false) as Skeleton3D
+		var pack := COURIER_PACK_SCENE.instantiate() as Node3D
+		CelLib.apply_sculta_cel(pack, coat_col.lightened(0.25), 1.6)
+		if skel and skel.find_bone("Chest") >= 0:
+			var att := BoneAttachment3D.new()
+			att.bone_name = "Chest"
+			skel.add_child(att)
+			pack.position = Vector3(0.0, 0.14, 0.08)
+			pack.scale = Vector3.ONE * 0.78
+			att.add_child(pack)
+		else:
+			pack.position = Vector3(0.0, 1.15, -0.18)
+			pack.scale = Vector3.ONE * 0.78
+			npc.add_child(pack)
+	var ap := npc.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap:
+		if ap.has_animation(clip):
+			ap.play(clip)
+		elif ap.has_animation("idle"):
+			ap.play("idle")
+		npc.set_meta("anim_player", ap)
+	return npc
 
 
 func _walkers() -> void:
@@ -684,7 +743,7 @@ func _walkers() -> void:
 	var i := 0
 	for l in loops:
 		for k in 3:
-			var p := _person_node(i)
+			var p := _person_node(i, "walk")
 			var offset: float = (float(k) - 1.0) * 0.6
 			var route_a: Vector3 = l[0]
 			var route_b: Vector3 = l[1]
@@ -709,16 +768,14 @@ func _walkers() -> void:
 		Vector3(4.0, 0.05, -11.0),
 		Vector3(28.0, 0.05, 13.0)
 	]:
-		var s := _person_node(i)
-		s.position = q + Vector3(0.0, 0.0, 0.0)
-		s.rotation.y = 0.0
+		var s := _person_node(i, "idle" if i % 2 == 0 else "wave")
+		s.position = q
+		s.rotation.y = rng.randf_range(-PI, PI)
 		s.set_meta("sit", true)
 		add_child(s)
 		i += 1
-		s.find_child("leg_l*", false, false).rotation.x = -1.4
-		s.find_child("leg_r*", false, false).rotation.x = -1.4
 	for worker_index: int in 2:
-		var worker := _person_node(worker_index + 1)
+		var worker := _person_node(worker_index + 1, "inspect")
 		worker.position = Vector3(14.0 + worker_index * 2.2, 0.0, -2.0)
 		worker.rotation.y = -PI / 2.0
 		worker.set_meta("work", true)
@@ -726,20 +783,38 @@ func _walkers() -> void:
 
 
 func _vehicles() -> void:
+	var tints: Array[Color] = [
+		Color(0.20, 0.82, 0.96), Color(0.95, 0.45, 0.22),
+		Color(0.88, 0.80, 0.30), Color(0.35, 0.88, 0.65),
+	]
 	for i in 8:
-		var v := people_kit.get_node("car%d" % (i % 3)).duplicate()
+		var v := SEDAN_SCENE.instantiate() as Node3D
+		v.name = "PlazaSedan_%d" % i
 		v.set_meta("t", float(i) / 8.0)
+		v.set_meta("t_pos", float(i) / 8.0)
 		v.set_meta("sp", 0.012 + 0.002 * (i % 3))
+		v.set_meta("cur_sp", 0.012 + 0.002 * (i % 3))
+		v.set_meta("stop_t", 0.0)
 		v.add_to_group("cars", true)
 		add_child(v)
+		CelLib.apply_sculta_cel(v, tints[i % tints.size()], 2.0)
+		var sb := StaticBody3D.new()
+		var scs := CollisionShape3D.new()
+		var sbs := BoxShape3D.new()
+		sbs.size = Vector3(3.9, 1.25, 1.8)
+		scs.shape = sbs
+		scs.position = Vector3(0.0, 0.65, 0.0)
+		sb.add_child(scs)
+		v.add_child(sb)
 		var impact_area := Area3D.new()
 		impact_area.name = "TrafficImpactArea"
 		impact_area.collision_layer = 0
 		impact_area.collision_mask = 1
 		var impact_shape := CollisionShape3D.new()
 		var impact_box := BoxShape3D.new()
-		impact_box.size = Vector3(4.5, 1.5, 2.2)
+		impact_box.size = Vector3(4.3, 1.45, 2.0)
 		impact_shape.shape = impact_box
+		impact_shape.position = Vector3(0.0, 0.72, 0.0)
 		impact_area.add_child(impact_shape)
 		v.add_child(impact_area)
 		impact_area.body_entered.connect(_on_traffic_body_entered.bind(v))
@@ -751,13 +826,20 @@ func _vehicles() -> void:
 
 
 func _on_traffic_body_entered(body: Node3D, vehicle: Node3D) -> void:
-	if not body.is_in_group(&"player") or bool(vehicle.get_meta("traffic_stopped", false)):
+	if not body.is_in_group(&"player") or float(vehicle.get_meta("stop_t", 0.0)) > 0.0:
 		return
-	vehicle.set_meta("traffic_stopped", true)
-	var impact_area: Area3D = vehicle.get_node_or_null("TrafficImpactArea") as Area3D
-	if impact_area:
-		impact_area.set_deferred("monitoring", false)
-	if body.has_method("take_vehicle_impact"):
+	var cur_sp: float = float(vehicle.get_meta("cur_sp", 0.0))
+	if cur_sp < 0.005:
+		return
+	vehicle.set_meta("stop_t", 1.7)
+	if body.has_method("apply_impact_damage"):
+		var away: Vector3 = (body.global_position - vehicle.global_position)
+		away.y = 0.0
+		if away.length_squared() < 0.01:
+			away = Vector3.FORWARD
+		var knock := away.normalized() * 6.0 + Vector3.UP * 3.5
+		body.call("apply_impact_damage", 9.0, knock, "TRAFFIC IMPACT -9 HP")
+	elif body.has_method("take_vehicle_impact"):
 		body.call("take_vehicle_impact", vehicle.global_position)
 
 
@@ -865,13 +947,15 @@ func _ready() -> void:
 	flash.color = Color(0, 0, 0, 0)
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(flash)
-	hud_top.position = Vector2(24, 16)
-	hud_top.add_theme_font_size_override("font_size", 20)
+	hud_top.position = Vector2(24, 118)
+	hud_top.add_theme_font_override("font", CITY_DISPLAY_FONT)
+	hud_top.add_theme_font_size_override("font_size", 15)
 	layer.add_child(hud_top)
 	hud_msg.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	hud_msg.position = Vector2(-340, -90)
 	hud_msg.size = Vector2(680, 60)
 	hud_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hud_msg.add_theme_font_override("font", CITY_DISPLAY_FONT)
 	hud_msg.add_theme_font_size_override("font_size", 20)
 	hud_msg.add_theme_constant_override("outline_size", 8)
 	hud_msg.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -881,6 +965,10 @@ func _ready() -> void:
 	delivery.name = "CentralCoreDelivery"
 	add_child(delivery)
 	delivery.setup(player, self)
+	var city_sim := CitySimScript.new()
+	city_sim.name = "HeliosCitySim"
+	add_child(city_sim)
+	city_sim.setup(_flying_cars, Vector3(12.5, 1.2, 8.5), [Vector3(104.0, 16.5, 20.0)])
 	var gm := get_node_or_null("/root/GameManager")
 	if gm and gm.pending_restore_save:
 		gm.pending_restore_save = false
@@ -908,37 +996,34 @@ func _process(delta: float) -> void:
 		var dir := (b - a).normalized() * (1.0 if fwd else -1.0)
 		w.position = p
 		w.rotation.y = atan2(dir.x, dir.z)
-		var sw := sin(elapsed * 5.0 * w.get_meta("spd") + w.get_meta("ph")) * 0.5
-		w.find_child("leg_l*", false, false).rotation.x = sw
-		w.find_child("leg_r*", false, false).rotation.x = -sw
-		w.find_child("arm_l*", false, false).rotation.x = -sw * 0.8
-		w.find_child("arm_r*", false, false).rotation.x = sw * 0.8
+		var ap := w.get_meta("anim_player") as AnimationPlayer if w.has_meta("anim_player") else null
+		if ap and ap.has_animation("walk"):
+			if ap.current_animation != "walk":
+				ap.play("walk")
+			ap.speed_scale = float(w.get_meta("spd")) * 1.15
 	for c in get_tree().get_nodes_in_group("cars"):
-		if bool(c.get_meta("traffic_stopped", false)):
-			continue
-		var t: float = fposmod(c.get_meta("t") + elapsed * c.get_meta("sp"), 1.0)
-		var p := _road_point(t, 4.0 if int(c.get_meta("t") * 8) % 2 == 0 else -4.0)
-		var q := _road_point(t + 0.002, 4.0 if int(c.get_meta("t") * 8) % 2 == 0 else -4.0)
-		c.position = p + Vector3(0, 0.15 * sin(elapsed * 2 + t * 30), 0)
+		var stop_t: float = maxf(0.0, float(c.get_meta("stop_t", 0.0)) - delta)
+		c.set_meta("stop_t", stop_t)
+		var t_pos: float = float(c.get_meta("t_pos", c.get_meta("t", 0.0)))
+		var base_sp: float = float(c.get_meta("sp", 0.012))
+		var target_sp: float = 0.0 if stop_t > 0.0 else base_sp
+		if target_sp > 0.0 and player.global_position.y < 2.3:
+			var forward_x: Vector3 = c.global_transform.basis.x.normalized()
+			var rel: Vector3 = player.global_position - c.global_position
+			var fwd: float = rel.dot(forward_x)
+			var lat: float = (rel - forward_x * fwd).length()
+			if fwd > 0.6 and fwd < 7.8 and lat < 1.85:
+				target_sp = 0.0
+		var prev_sp: float = float(c.get_meta("cur_sp", base_sp))
+		var cur_sp: float = lerpf(prev_sp, target_sp, 1.0 - exp(-9.0 * delta))
+		c.set_meta("cur_sp", cur_sp)
+		t_pos = fposmod(t_pos + delta * cur_sp, 1.0)
+		c.set_meta("t_pos", t_pos)
+		var lane_off: float = 4.0 if int(c.get_meta("t") * 8) % 2 == 0 else -4.0
+		var p := _road_point(t_pos, lane_off)
+		var q := _road_point(t_pos + 0.002, lane_off)
+		c.position = p
 		c.rotation.y = atan2(-(q - p).z, (q - p).x)
-	for car_entry: Dictionary in _flying_cars:
-		var vehicle := car_entry["node"] as Node3D
-		if bool(vehicle.get_meta("traffic_stopped", false)):
-			continue
-		var axis: String = car_entry["axis"]
-		var speed: float = car_entry["speed"]
-		if axis == "x":
-			vehicle.position.x += speed * delta
-			if vehicle.position.x > 200.0:
-				vehicle.position.x = -120.0
-			elif vehicle.position.x < -120.0:
-				vehicle.position.x = 200.0
-		else:
-			vehicle.position.z += speed * delta
-			if vehicle.position.z > 200.0:
-				vehicle.position.z = -120.0
-			elif vehicle.position.z < -120.0:
-				vehicle.position.z = 200.0
 	for d in get_tree().get_nodes_in_group("drones"):
 		var ph: float = d.get_meta("ph") + elapsed * 0.25
 		d.position = Vector3(cos(ph) * 38, 26 + sin(ph * 3) * 2, sin(ph) * 38)

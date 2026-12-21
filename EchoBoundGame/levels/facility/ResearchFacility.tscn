@@ -1,0 +1,44 @@
+[gd_scene format=3 uid="uid://research_facility_e"]
+
+[ext_resource type="Script" path="res://levels/facility/research_facility.gd" id="1_fac"]
+[ext_resource type="PackedScene" uid="uid://ct8uij8uqm4j" path="res://entities/player/Player.tscn" id="2_player"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_fac"]
+sky_top_color = Color(0.03, 0.05, 0.12, 1)
+sky_horizon_color = Color(0.08, 0.16, 0.28, 1)
+ground_bottom_color = Color(0.02, 0.03, 0.07, 1)
+ground_horizon_color = Color(0.06, 0.1, 0.18, 1)
+
+[sub_resource type="Sky" id="Sky_fac"]
+sky_material = SubResource("ProceduralSkyMaterial_fac")
+
+[sub_resource type="Environment" id="Environment_fac"]
+background_mode = 2
+sky = SubResource("Sky_fac")
+ambient_light_source = 3
+ambient_light_color = Color(0.32, 0.42, 0.65, 1)
+ambient_light_sky_contribution = 0.4
+ambient_light_energy = 0.9
+tonemap_mode = 3
+tonemap_white = 4.0
+glow_enabled = true
+glow_intensity = 0.38
+glow_bloom = 0.04
+glow_hdr_threshold = 1.45
+
+[node name="ResearchFacility" type="Node3D"]
+script = ExtResource("1_fac")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_fac")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.84, 0.25, -0.48, 0, 0.89, 0.46, 0.54, -0.39, 0.75, 0, 14, 0)
+light_color = Color(0.8, 0.92, 1, 1)
+light_energy = 2.0
+shadow_enabled = true
+
+[node name="LabGeometry" type="Node3D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 22)

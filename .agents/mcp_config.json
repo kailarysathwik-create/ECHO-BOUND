@@ -10,6 +10,12 @@
         "GODOT_MCP_TOOL_MODE": "compact",
         "GODOT_MCP_ALLOWED_DIRS": "S:\\ECHO BOUND\\EchoBoundGame"
       }
+    },
+    "sculta": {
+      "command": "C:\\Program Files\\nodejs\\node.exe",
+      "args": [
+        "S:\\ECHO BOUND\\Tools\\mcp\\node_modules\\sculta-3d\\bin\\sculta-mcp.mjs"
+      ]
     }
   }
 }

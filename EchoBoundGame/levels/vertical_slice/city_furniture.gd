@@ -1,9 +1,16 @@
 class_name CityFurniture
 extends Node
-## Furnishes Helios City with crosswalks, streetlamps, holo-kiosks, benches, planters/trees,
-## neon billboards, rooftop catwalks/crates, and street traffic cruisers.
+## Furnishes Helios City with Sculta low-poly cel-shaded streetlamps, cyber-kiosks,
+## benches, planters, rooftop turbines, skybridges, cyber sedans, Maglev Express, & strict bounds.
 
+const CelLib := preload("res://materials/cel_material_library.gd")
 const SCIFI_CRATE_SCENE := preload("res://assets/props/scifi_crate/SciFiCrate.tscn")
+const SEDAN_SCENE := preload("res://assets/vehicles/cyber_sedan.glb")
+const MAGLEV_SCENE := preload("res://assets/vehicles/maglev_train.glb")
+const LAMP_SCENE := preload("res://assets/city/street_lamp.glb")
+const KIOSK_SCENE := preload("res://assets/city/cyber_kiosk.glb")
+const TURBINE_SCENE := preload("res://assets/city/rooftop_turbine.glb")
+const PYLON_SCENE := preload("res://assets/city/perimeter_pylon.glb")
 
 
 static func populate(
@@ -19,11 +26,12 @@ static func populate(
 	city.add_child(furn)
 
 	_build_crosswalks(furn, box_fn, mat)
-	_build_streetlamps(furn, box_fn, mat, night_lamps, plaza_lights)
+	_build_streetlamps(furn, night_lamps, plaza_lights)
 	_build_kiosks_and_benches(furn, box_fn, mat, night_lamps)
 	_build_trees_and_planters(furn, box_fn, mat)
 	_build_rooftop_catwalks_and_signs(furn, box_fn, mat, night_lamps)
-	_build_street_traffic(city, box_fn, mat, traffic_list)
+	_build_city_improv_props(furn, box_fn, mat, night_lamps)
+	_build_street_traffic(city, traffic_list)
 
 
 static func _box(
@@ -57,6 +65,23 @@ static func _box(
 	return inst
 
 
+static func _spawn_sculta_prop(
+	scene: PackedScene,
+	node_name: String,
+	pos: Vector3,
+	parent: Node3D,
+	tint: Color = Color.WHITE,
+	rot_y: float = 0.0,
+) -> Node3D:
+	var inst := scene.instantiate() as Node3D if scene else Node3D.new()
+	inst.name = node_name
+	inst.position = pos
+	inst.rotation_degrees.y = rot_y
+	parent.add_child(inst)
+	CelLib.apply_sculta_cel(inst, tint, 2.0)
+	return inst
+
+
 static func _build_crosswalks(parent: Node3D, box_fn: Callable, mat: ShaderMaterial) -> void:
 	var cw_col := Color(0.92, 0.94, 0.98)
 	var hubs: Array[Vector2] = [Vector2(0, 0), Vector2(50, 0), Vector2(0, 50), Vector2(50, 50)]
@@ -76,13 +101,9 @@ static func _build_crosswalks(parent: Node3D, box_fn: Callable, mat: ShaderMater
 
 static func _build_streetlamps(
 	parent: Node3D,
-	box_fn: Callable,
-	mat: ShaderMaterial,
 	night_lamps: Array[MeshInstance3D],
 	plaza_lights: Array[OmniLight3D],
 ) -> void:
-	var pole_col := Color(0.18, 0.20, 0.26)
-	var bulb_col := Color(0.98, 0.90, 0.58)
 	var spots: Array[Vector3] = []
 	for d: float in [-40.0, -18.0, 18.0, 42.0, 72.0]:
 		spots.append(Vector3(d, 0.2, -9.2))
@@ -93,25 +114,13 @@ static func _build_streetlamps(
 	var omni_budget: int = 6
 	for i in spots.size():
 		var p: Vector3 = spots[i]
-		var lamp := Node3D.new()
-		lamp.name = "StreetLamp_%d" % i
-		lamp.position = p
-		parent.add_child(lamp)
-		_box("Pole", Vector3(0.18, 4.6, 0.18), Vector3(0, 2.3, 0), pole_col, lamp, box_fn, mat, 0.0, true)
-		var arm_x: float = (
-			(-0.55 if p.x < 0.0 else 0.55) if absf(p.x) < 12.0 else 0.0
+		var rot_y: float = 90.0 if absf(p.x) < 12.0 else 0.0
+		var lamp := _spawn_sculta_prop(
+			LAMP_SCENE, "StreetLamp_%d" % i, p, parent, Color.WHITE, rot_y
 		)
-		var arm_z: float = (
-			(-0.55 if p.z < 0.0 else 0.55) if absf(p.z) < 12.0 else 0.0
-		)
-		var head_pos := Vector3(arm_x, 4.6, arm_z)
-		var arm_size := Vector3(1.1 if arm_x != 0.0 else 0.22, 0.16, 1.1 if arm_z != 0.0 else 0.22)
-		_box("Arm", arm_size, Vector3(arm_x * 0.5, 4.62, arm_z * 0.5), pole_col, lamp, box_fn, mat)
-		var bulb := _box(
-			"Bulb", Vector3(0.45, 0.14, 0.45), head_pos - Vector3(0, 0.1, 0),
-			bulb_col, lamp, box_fn, mat, 0.1
-		)
-		night_lamps.append(bulb)
+		var glow_node := lamp.find_child("head_glow", true, false) as MeshInstance3D
+		if glow_node:
+			night_lamps.append(glow_node)
 		if omni_budget > 0 and i % 3 == 0:
 			omni_budget -= 1
 			var ol := OmniLight3D.new()
@@ -119,7 +128,7 @@ static func _build_streetlamps(
 			ol.omni_range = 17.0
 			ol.light_energy = 0.0
 			ol.visible = false
-			ol.position = head_pos + Vector3(0, -0.35, 0)
+			ol.position = Vector3(0.0, 5.4, 0.0)
 			lamp.add_child(ol)
 			plaza_lights.append(ol)
 
@@ -136,20 +145,22 @@ static func _build_kiosks_and_benches(
 		Vector3(-9.5, 0.2, 68.0), Vector3(12.0, 0.2, 118.0),
 	]
 	for ki in kiosk_pts.size():
-		var k_node := Node3D.new()
-		k_node.name = "HoloKiosk_%d" % ki
-		k_node.position = kiosk_pts[ki]
+		var rot_y: float = 90.0 if ki < 3 or ki == 6 else 0.0
+		var k_node := _spawn_sculta_prop(
+			KIOSK_SCENE, "HoloKiosk_%d" % ki, kiosk_pts[ki], parent, Color.WHITE, rot_y
+		)
 		k_node.add_to_group(&"city_poi")
-		parent.add_child(k_node)
-		_box(
-			"Base", Vector3(1.1, 1.35, 0.7), Vector3(0, 0.675, 0),
-			Color(0.18, 0.22, 0.30), k_node, box_fn, mat, 0.0, true
-		)
-		var screen := _box(
-			"Screen", Vector3(0.95, 1.1, 0.08), Vector3(0, 1.75, 0), Color(0.12, 0.90, 1.0),
-			k_node, box_fn, mat, 1.6
-		)
-		night_lamps.append(screen)
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(2.1, 2.7, 0.9)
+		cs.shape = bs
+		cs.position = Vector3(0.0, 1.35, 0.0)
+		sb.add_child(cs)
+		k_node.add_child(sb)
+		var scr := k_node.find_child("screen", true, false) as MeshInstance3D
+		if scr:
+			night_lamps.append(scr)
 
 	var bench_pts: Array[Vector3] = [
 		Vector3(16.0, 0.2, 9.8), Vector3(32.0, 0.2, 9.8), Vector3(54.0, 0.2, 9.8),
@@ -216,7 +227,6 @@ static func _build_rooftop_catwalks_and_signs(
 	mat: ShaderMaterial,
 	night_lamps: Array[MeshInstance3D],
 ) -> void:
-	# Bridge linking CourierSpawn (-25,10,20) to CourierBlock1 (-45,14,15) & CourierBlock4 (-5,20,20)
 	_box(
 		"CourierCatwalkW", Vector3(11.0, 0.4, 3.2), Vector3(-35.0, 12.2, 17.5),
 		Color(0.32, 0.36, 0.46), parent, box_fn, mat, 0.0, true
@@ -244,50 +254,110 @@ static func _build_rooftop_catwalks_and_signs(
 			parent.add_child(crate)
 
 
-static func _build_street_traffic(
-	city: Node3D,
+static func _build_city_improv_props(
+	parent: Node3D,
 	box_fn: Callable,
 	mat: ShaderMaterial,
+	night_lamps: Array[MeshInstance3D],
+) -> void:
+	# Sculta rooftop turbine units across courier & corporate roofs
+	for idx in 6:
+		var pts: Array[Vector3] = [
+			Vector3(-48.0, 14.0, 18.0), Vector3(-5.0, 20.0, 14.5),
+			Vector3(12.0, 22.0, 6.0), Vector3(52.0, 30.0, 36.0),
+			Vector3(82.0, 25.0, 62.0), Vector3(-42.0, 12.0, 112.0),
+		]
+		var turb := _spawn_sculta_prop(
+			TURBINE_SCENE, "RoofTurbine_%d" % idx, pts[idx], parent, Color.WHITE, float(idx) * 45.0
+		)
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(2.4, 1.8, 2.4)
+		cs.shape = bs
+		cs.position = Vector3(0.0, 0.9, 0.0)
+		sb.add_child(cs)
+		turb.add_child(sb)
+
+	# Elevated pedestrian corporate skybridges + avenue neon storefronts + parked cyber sedans
+	_box(
+		"SkybridgeCorpA", Vector3(28.0, 0.5, 3.6), Vector3(52.0, 34.0, -28.0),
+		Color(0.28, 0.34, 0.44), parent, box_fn, mat, 0.0, true
+	)
+	night_lamps.append(_box(
+		"SkybridgeTrimA", Vector3(27.5, 0.25, 3.8), Vector3(52.0, 33.7, -28.0),
+		Color(0.14, 0.92, 1.0), parent, box_fn, mat, 1.7
+	))
+	_box(
+		"SkybridgeCommB", Vector3(3.6, 0.5, 22.0), Vector3(85.0, 18.0, 40.0),
+		Color(0.28, 0.34, 0.44), parent, box_fn, mat, 0.0, true
+	)
+
+	var awnings: Array = [
+		[Vector3(10.0, 4.2, -1.0), Color(0.14, 0.94, 1.0)],
+		[Vector3(60.0, 4.2, 78.0), Color(0.98, 0.34, 0.72)],
+		[Vector3(86.0, 4.2, 49.0), Color(1.0, 0.68, 0.24)],
+	]
+	for ai in awnings.size():
+		var a_mi := _box(
+			"StoreAwning_%d" % ai, Vector3(12.0, 0.35, 2.8),
+			awnings[ai][0], awnings[ai][1], parent, box_fn, mat, 1.5
+		)
+		night_lamps.append(a_mi)
+
+	var parked: Array = [
+		[Vector3(18.0, 0.0, 6.8), Color(0.18, 0.72, 0.92), 180.0],
+		[Vector3(68.0, 0.0, -6.8), Color(0.92, 0.42, 0.24), 0.0],
+		[Vector3(6.8, 0.0, 36.0), Color(0.78, 0.84, 0.92), -90.0],
+	]
+	for pi in parked.size():
+		var pk := _spawn_sculta_prop(
+			SEDAN_SCENE, "ParkedSedan_%d" % pi, parked[pi][0],
+			parent, parked[pi][1], parked[pi][2]
+		)
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(4.1, 1.3, 1.85)
+		cs.shape = bs
+		cs.position = Vector3(0.0, 0.65, 0.0)
+		sb.add_child(cs)
+		pk.add_child(sb)
+
+	# Sector-07 Phase E Facility Access Gate on CommPlaza1 (100, 15, 20)
+	_box(
+		"Sector07GateFrame", Vector3(0.6, 4.6, 5.2), Vector3(106.0, 17.3, 20.0),
+		Color(0.18, 0.22, 0.30), parent, box_fn, mat, 0.0, true
+	)
+	var gate_core := _box(
+		"Sector07GateBeacon", Vector3(0.4, 3.6, 3.8), Vector3(105.6, 17.0, 20.0),
+		Color(0.96, 0.22, 0.72), parent, box_fn, mat, 2.2
+	)
+	night_lamps.append(gate_core)
+
+
+static func _build_street_traffic(
+	city: Node3D,
 	traffic_list: Array[Dictionary],
 ) -> void:
 	var lanes: Array = [
-		["CruiserX_0", Vector3(-60.0, 0.7, 3.8), "x", 18.0, Color(0.16, 0.82, 0.95)],
-		["CruiserX_1", Vector3(45.0, 0.7, -3.8), "x", -20.0, Color(0.95, 0.42, 0.22)],
-		["CruiserZ_0", Vector3(3.8, 0.7, -70.0), "z", 22.0, Color(0.92, 0.78, 0.28)],
-		["CruiserZ_1", Vector3(-3.8, 0.7, 80.0), "z", -18.0, Color(0.28, 0.92, 0.62)],
+		["CruiserX_0", Vector3(-60.0, 0.02, 3.8), "x", 16.0, Color(0.18, 0.82, 0.96), 0.0],
+		["CruiserX_1", Vector3(45.0, 0.02, -3.8), "x", -17.0, Color(0.95, 0.42, 0.22), 180.0],
+		["CruiserZ_0", Vector3(3.8, 0.02, -70.0), "z", 18.0, Color(0.92, 0.78, 0.28), -90.0],
+		["CruiserZ_1", Vector3(-3.8, 0.02, 80.0), "z", -16.0, Color(0.28, 0.92, 0.62), 90.0],
 	]
 	for entry: Array in lanes:
-		var car := Node3D.new()
-		car.name = entry[0]
-		car.position = entry[1]
-		if entry[2] == "z":
-			car.rotation_degrees.y = 90.0
-		city.add_child(car)
-		_box("Body", Vector3(4.2, 0.75, 1.9), Vector3.ZERO, entry[4], car, box_fn, mat, 0.2)
-		var impact_area := Area3D.new()
-		impact_area.name = "TrafficImpactArea"
-		impact_area.collision_layer = 0
-		impact_area.collision_mask = 1
-		var impact_shape := CollisionShape3D.new()
-		var impact_box := BoxShape3D.new()
-		impact_box.size = Vector3(4.5, 1.5, 2.2)
-		impact_shape.shape = impact_box
-		impact_area.add_child(impact_shape)
-		car.add_child(impact_area)
-		impact_area.body_entered.connect(Callable(city, "handle_traffic_collision").bind(car))
-		_box(
-			"Cabin", Vector3(2.2, 0.55, 1.6), Vector3(0, 0.62, 0),
-			Color(0.14, 0.16, 0.24), car, box_fn, mat
+		var car := _spawn_sculta_prop(
+			SEDAN_SCENE, entry[0], entry[1], city, entry[4], float(entry[5])
 		)
-		_box(
-			"HeadL", Vector3(0.12, 0.24, 1.5), Vector3(2.12, 0.05, 0),
-			Color(0.85, 0.98, 1.0), car, box_fn, mat, 2.2
-		)
-		_box(
-			"TailL", Vector3(0.12, 0.24, 1.5), Vector3(-2.12, 0.05, 0),
-			Color(1.0, 0.18, 0.18), car, box_fn, mat, 2.0
-		)
-		traffic_list.append({"node": car, "axis": entry[2], "speed": entry[3]})
+		traffic_list.append({
+			"node": car,
+			"axis": entry[2],
+			"speed": entry[3],
+			"cur_speed": entry[3],
+			"kind": "car",
+			"stop_t": 0.0,
+		})
 
 
 static func build_boundaries_and_transit(
@@ -303,24 +373,24 @@ static func build_boundaries_and_transit(
 
 	var wall_col := Color(0.22, 0.25, 0.32)
 	var trim_col := Color(0.12, 0.88, 1.0)
+	var warn_col := Color(1.0, 0.34, 0.20)
 	var quay_col := Color(0.34, 0.36, 0.40)
 
-	# Perimeter seawall / highway containment around playable bounds [-76..156, -136..196]
+	# Perimeter seawall / containment around playable bounds [-76..156, -136..186]
 	var segments: Array = [
-		["WestWall", Vector3(3.0, 9.0, 336.0), Vector3(-76.0, 4.5, 30.0), wall_col],
-		["EastWall", Vector3(3.0, 9.0, 336.0), Vector3(156.0, 4.5, 30.0), wall_col],
-		["NorthWall", Vector3(236.0, 9.0, 3.0), Vector3(40.0, 4.5, -136.0), wall_col],
-		["SouthHarborQuay", Vector3(236.0, 2.2, 4.0), Vector3(40.0, 1.1, 186.0), quay_col],
+		["WestWall", Vector3(3.0, 14.0, 326.0), Vector3(-76.0, 7.0, 25.0), wall_col],
+		["EastWall", Vector3(3.0, 14.0, 326.0), Vector3(156.0, 7.0, 25.0), wall_col],
+		["NorthWall", Vector3(236.0, 14.0, 3.0), Vector3(40.0, 7.0, -136.0), wall_col],
+		["SouthHarborQuay", Vector3(236.0, 10.0, 4.0), Vector3(40.0, 5.0, 186.0), quay_col],
 	]
 	for seg: Array in segments:
 		_box(seg[0], seg[1], seg[2], seg[3], bounds, box_fn, mat, 0.0, true)
 
-	# High invisible containment above perimeter walls so flyers/jumpers stay inside Helios
 	for inv: Array in [
-		["WestSkyClip", Vector3(2.0, 90.0, 340.0), Vector3(-77.0, 48.0, 30.0)],
-		["EastSkyClip", Vector3(2.0, 90.0, 340.0), Vector3(157.0, 48.0, 30.0)],
-		["NorthSkyClip", Vector3(240.0, 90.0, 2.0), Vector3(40.0, 48.0, -137.0)],
-		["SouthSkyClip", Vector3(240.0, 90.0, 2.0), Vector3(40.0, 48.0, 194.0)],
+		["WestSkyClip", Vector3(2.0, 140.0, 336.0), Vector3(-75.0, 68.0, 25.0)],
+		["EastSkyClip", Vector3(2.0, 140.0, 336.0), Vector3(155.0, 68.0, 25.0)],
+		["NorthSkyClip", Vector3(240.0, 140.0, 2.0), Vector3(40.0, 68.0, -135.0)],
+		["SouthSkyClip", Vector3(240.0, 140.0, 2.0), Vector3(40.0, 68.0, 185.0)],
 	]:
 		var sb := StaticBody3D.new()
 		sb.name = inv[0]
@@ -332,11 +402,24 @@ static func build_boundaries_and_transit(
 		sb.add_child(cs)
 		bounds.add_child(sb)
 
-	# Perimeter neon warning beacons & Sector boundary archways
+	# Sculta quarantine perimeter pylons + warning strips
+	var pylon_pts: Array[Vector3] = [
+		Vector3(-73.0, 0.0, -133.0), Vector3(153.0, 0.0, -133.0),
+		Vector3(-73.0, 0.0, 183.0), Vector3(153.0, 0.0, 183.0),
+		Vector3(38.0, 0.0, -133.0), Vector3(38.0, 0.0, 183.0),
+	]
+	for pi in pylon_pts.size():
+		var pyl := _spawn_sculta_prop(
+			PYLON_SCENE, "PerimeterPylon_%d" % pi, pylon_pts[pi], bounds
+		)
+		var bcn := pyl.find_child("beacon", true, false) as MeshInstance3D
+		if bcn:
+			night_lamps.append(bcn)
+
 	for bx: float in [-55.0, -10.0, 35.0, 80.0, 125.0]:
 		var beacon := _box(
-			"NorthBeacon_%d" % int(bx), Vector3(2.0, 0.6, 0.6),
-			Vector3(bx, 9.2, -135.2), trim_col, bounds, box_fn, mat, 1.6
+			"NorthBeacon_%d" % int(bx), Vector3(2.4, 0.55, 0.6),
+			Vector3(bx, 14.2, -135.2), warn_col, bounds, box_fn, mat, 1.8
 		)
 		night_lamps.append(beacon)
 	var arch_z: Array = [
@@ -359,7 +442,6 @@ static func build_boundaries_and_transit(
 		)
 		night_lamps.append(g_beam)
 
-	# Elevated Maglev Monorail Line along X = 32 (spanning Corporate -> Harbor) & moving Shuttle
 	# Crown HeliosPrime (30, 80, -30) with Iconic Twin-Pylon Halo Orbital Ring Spire
 	var halo_ring := MeshInstance3D.new()
 	halo_ring.name = "HeliosHaloSpireRing"
@@ -404,16 +486,13 @@ static func build_boundaries_and_transit(
 
 	var train := Node3D.new()
 	train.name = "MaglevTrain"
-	train.position = Vector3(32.0, 27.6, -40.0)
+	train.position = Vector3(32.0, 26.55, -40.0)
 	bounds.add_child(train)
-	_box("Coach1", Vector3(2.8, 2.2, 16.0), Vector3.ZERO, Color(0.86, 0.90, 0.96), train, box_fn, mat)
-	_box(
-		"CoachStripe", Vector3(2.9, 0.35, 15.6),
-		Vector3(0, 0.3, 0), trim_col, train, box_fn, mat, 1.8
-	)
-	traffic_list.append({"node": train, "axis": "z", "speed": 36.0})
+	_spawn_sculta_prop(MAGLEV_SCENE, "CoachFront", Vector3(0, 0, 5.0), train)
+	_spawn_sculta_prop(MAGLEV_SCENE, "CoachRear", Vector3(0, 0, -5.0), train)
+	traffic_list.append({"node": train, "axis": "z", "speed": 40.0, "kind": "train"})
 
-	# Real environment coastal hills, bay islands, & harbor cargo vessels across horizon
+	# Coastal hills, bay islands, & harbor cargo vessels across horizon
 	var hill_col := Color(0.22, 0.34, 0.42)
 	var ridge_col := Color(0.16, 0.25, 0.34)
 	var horizon_hills: Array = [
@@ -449,7 +528,10 @@ static func build_boundaries_and_transit(
 			Color(0.86, 0.88, 0.92), boat, box_fn, mat
 		)
 		var b_light := _box(
-			"NavBeacon", Vector3(0.4, 0.5, 0.4), Vector3(-4.5, 4.0, 0), trim_col, boat, box_fn, mat, 2.0
+			"NavBeacon", Vector3(0.4, 0.5, 0.4),
+			Vector3(-4.5, 4.0, 0), trim_col, boat, box_fn, mat, 2.0
 		)
 		night_lamps.append(b_light)
-		traffic_list.append({"node": boat, "axis": "x", "speed": 6.5 + float(bi) * 1.5})
+		traffic_list.append({
+			"node": boat, "axis": "x", "speed": 6.5 + float(bi) * 1.5, "kind": "boat"
+		})

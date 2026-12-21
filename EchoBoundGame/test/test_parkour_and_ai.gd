@@ -661,8 +661,9 @@ func _test_level_and_perf_optimizations() -> void:
 				"MainMenu missing nav button %s" % b_name
 			)
 		_assert(
-			menu.get_node_or_null("LoadGamePanel/Margin/VBox/BtnMovementCourse") != null,
-			"MainMenu LoadGamePanel missing BtnMovementCourse"
+			menu.get_node_or_null("LoadGamePanel/Margin/VBox/BtnMovementCourse") != null
+			and menu.get_node_or_null("LoadGamePanel/Margin/VBox/BtnPhaseEFacility") != null,
+			"MainMenu LoadGamePanel missing chapter buttons"
 		)
 		_assert(menu.get_node_or_null("Backdrop3D") != null, "MainMenu missing Backdrop3D")
 		_assert(menu.get_node_or_null("SettingsPanel") != null, "MainMenu missing SettingsPanel")
@@ -909,7 +910,10 @@ func _test_level_and_perf_optimizations() -> void:
 		var hud: Node = level_player.get_node_or_null("PlayerHUD")
 		_assert(hud != null, "VerticalSliceLevel Player missing PlayerHUD")
 		if hud:
-			for hname: String in ["VitalCard", "BeaconPill", "InteractPrompt", "LoreCard"]:
+			for hname: String in [
+				"VitalCard", "BeaconPill", "InteractPrompt",
+				"LoreCard", "AlertBanner", "ReloadOverlay",
+			]:
 				var ctrl := hud.get_node_or_null(hname) as Control
 				_assert(ctrl != null, "PlayerHUD missing custom panel %s" % hname)
 				if ctrl:
@@ -917,8 +921,89 @@ func _test_level_and_perf_optimizations() -> void:
 						ctrl.mouse_filter == Control.MOUSE_FILTER_IGNORE,
 						"PlayerHUD panel %s must ignore mouse input" % hname
 					)
+		# Verify camera obstruction ray/sphere cast pulls inward before clipping wall
+		_assert(level_player.cam.near <= 0.1, "Camera near clip plane too large")
+		level_player.global_position = Vector3(15.2, 1.5, -2.0)
+		await physics_frame
+		var trace_t: float = level_player._trace_camera(
+			Vector3(15.0, 2.0, -2.0), Vector3(5.0, 0.0, 0.0)
+		)
+		_assert(trace_t < 0.35, "Camera sphere/ray cast failed to stop on Building F facade")
+
+		# Verify strict city boundary containment & Maglev train hazard + sculpted NPCs
+		var sim: Node = city.get_node_or_null("HeliosCitySim")
+		_assert(sim != null, "VerticalSliceLevel missing HeliosCitySim")
+		level_player.global_position = Vector3(240.0, 1.0, 0.0)
+		await physics_frame
+		_assert(
+			level_player.global_position.x <= 154.0,
+			"Player escaped Helios eastern perimeter containment"
+		)
+		var walkers := level.get_tree().get_nodes_in_group("walkers")
+		_assert(not walkers.is_empty(), "Helios city has no CitizenNPC walkers")
+		if not walkers.is_empty():
+			var w0 := walkers[0] as Node
+			_assert(
+				w0.find_child("Skeleton3D", true, false) != null
+				and w0.find_child("AnimationPlayer", true, false) != null,
+				"Walker NPC is still unrigged instead of sculpted npc_citizen.glb"
+			)
+
 	level.queue_free()
 	await physics_frame
+	await _test_fonts_sculta_and_phase_e()
+
+
+func _test_fonts_sculta_and_phase_e() -> void:
+	for fpath: String in [
+		"res://ui/echobound_theme.tres",
+		"res://assets/fonts/Chillax-Bold.otf",
+		"res://assets/fonts/Satoshi-Medium.otf",
+		"res://assets/fonts/CabinetGrotesk-Extrabold.otf",
+		"res://assets/characters/npc_citizen.glb",
+		"res://assets/characters/courier_pack.glb",
+		"res://assets/characters/facility_bot.glb",
+		"res://assets/vehicles/cyber_sedan.glb",
+		"res://assets/vehicles/maglev_train.glb",
+		"res://assets/city/street_lamp.glb",
+		"res://assets/city/cyber_kiosk.glb",
+		"res://assets/city/rooftop_turbine.glb",
+		"res://assets/city/perimeter_pylon.glb",
+		"res://assets/facility/echo_core.glb",
+	]:
+		_assert(ResourceLoader.exists(fpath), "Missing font/Sculta asset: %s" % fpath)
+
+	var inc_scene := load("res://levels/cinematics/IncidentCinematic.tscn") as PackedScene
+	_assert(inc_scene != null, "IncidentCinematic.tscn failed to load")
+	if inc_scene:
+		var inc := inc_scene.instantiate()
+		root.add_child(inc)
+		await physics_frame
+		await process_frame
+		_assert(
+			inc.get_node_or_null("ChamberRoot/IncidentEchoCore") != null,
+			"IncidentCinematic missing IncidentEchoCore"
+		)
+		inc.queue_free()
+		await physics_frame
+
+	var fac_scene := load("res://levels/facility/ResearchFacility.tscn") as PackedScene
+	_assert(fac_scene != null, "ResearchFacility.tscn failed to load")
+	if fac_scene:
+		var fac := fac_scene.instantiate()
+		root.add_child(fac)
+		for _f in 12:
+			await physics_frame
+		var fac_player := fac.get_node_or_null("Player") as Player
+		_assert(fac_player != null and fac_player.is_on_floor(), "ResearchFacility Player not grounded")
+		_assert(
+			fac.get_node_or_null("LabGeometry/EchoCoreReactor") != null
+			and fac.get_node_or_null("LabGeometry/FacilitySentinel_0") != null
+			and fac.get_node_or_null("LabGeometry/ExitPad") != null,
+			"ResearchFacility missing EchoCoreReactor, Sentinels, or ExitPad"
+		)
+		fac.queue_free()
+		await physics_frame
 
 
 func _count_csg_nodes(node: Node) -> int:

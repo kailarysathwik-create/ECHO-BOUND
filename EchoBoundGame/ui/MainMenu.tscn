@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://levels/main_menu/main_menu_backdrop.gd" id="2_backdrop"]
 [ext_resource type="Script" path="res://ui/menu_slant_bg.gd" id="3_slant"]
 [ext_resource type="Texture2D" path="res://assets/ui/echobound_logo.png" id="4_logo"]
+[ext_resource type="FontFile" path="res://assets/fonts/Chillax-Bold.otf" id="5_chillax"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nav_normal"]
 content_margin_left = 12.0
@@ -278,6 +279,7 @@ theme_override_constants/separation = 12
 [node name="Title" type="Label" parent="LoadGamePanel/Margin/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.28, 0.94, 1, 1)
+theme_override_fonts/font = ExtResource("5_chillax")
 theme_override_font_sizes/font_size = 20
 text = "LOAD CHAPTER OR ARENA"
 
@@ -302,6 +304,14 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
 theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
 text = "PHASE D — OPENING CINEMATIC (STORY INTRO)"
+
+[node name="BtnPhaseEFacility" type="Button" parent="LoadGamePanel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
+theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
+text = "PHASE E — SECTOR-07 INCIDENT & RESEARCH LAB"
 
 [node name="BtnMovementCourse" type="Button" parent="LoadGamePanel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 46)

@@ -5,6 +5,7 @@ extends Node3D
 
 const NPC_SCENE := preload("res://entities/npc/NPC.tscn")
 const HELIOS_CITY_SCENE := preload("res://assets/environments/helios_city_v2/helios_city.tscn")
+const CitySimScript := preload("res://levels/vertical_slice/city_sim.gd")
 const CelLib := preload("res://materials/cel_material_library.gd")
 const CityFurnitureScript := preload("res://levels/vertical_slice/city_furniture.gd")
 const DayNightScript := preload("res://levels/vertical_slice/day_night_cycle.gd")
@@ -125,6 +126,11 @@ func _ready() -> void:
 	day_night.register_visuals(_night_windows, _night_lamps, _plaza_lights)
 	_apply_pending_save(phase_c, parent_node)
 
+	var city_sim := CitySimScript.new()
+	city_sim.name = "HeliosCitySim"
+	add_child(city_sim)
+	city_sim.setup(_flying_cars, Vector3(104.0, 16.5, 20.0))
+
 	nav_region.bake_finished.connect(_on_nav_baked)
 	nav_region.bake_navigation_mesh(true)
 
@@ -195,25 +201,6 @@ func _apply_pending_save(phase_c: Node, level_root: Node) -> void:
 func _process(delta: float) -> void:
 	_city_elapsed += delta
 	_animate_imported_city(delta)
-
-	for car_entry: Dictionary in _flying_cars:
-		var mesh: Node3D = car_entry["node"]
-		if bool(mesh.get_meta("traffic_stopped", false)):
-			continue
-		var axis: String = car_entry["axis"]
-		var speed: float = car_entry["speed"]
-		if axis == "x":
-			mesh.position.x += speed * delta
-			if mesh.position.x > 200.0:
-				mesh.position.x = -120.0
-			elif mesh.position.x < -120.0:
-				mesh.position.x = 200.0
-		else:
-			mesh.position.z += speed * delta
-			if mesh.position.z > 200.0:
-				mesh.position.z = -120.0
-			elif mesh.position.z < -120.0:
-				mesh.position.z = 200.0
 
 
 func handle_traffic_collision(body: Node3D, vehicle: Node3D) -> void:

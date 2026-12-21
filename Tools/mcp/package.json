@@ -5,6 +5,7 @@
   "description": "Pinned project-local MCP servers for ECHOBOUND Autonomous AI Studio",
   "license": "MIT",
   "dependencies": {
-    "@tugcantopaloglu/godot-mcp": "3.4.0"
+    "@tugcantopaloglu/godot-mcp": "3.4.0",
+    "sculta-3d": "0.4.7"
   }
 }

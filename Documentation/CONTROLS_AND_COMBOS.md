@@ -38,3 +38,7 @@ Press **`H`** (Keyboard) or **`Back/Share/Touchpad`** (Xbox / PS4 / PS5 Controll
 | `Airborne + Dash (+ L/R)` | **Air Dash / Lateral Dash** |
 | `Drop > 12.5 m/s` Landing | **Impact Roll Landing** + Cyan Shockwave Ring |
 | `Drop > 17.0 m/s` Hard Fall | **Fall Impact Health Damage** + Red Flash (`50%` less damage if Rolling/Sliding; passive heal after `4.5s`) |
+| **Traffic Sedan Ahead / Fast Hit** | Street sedans brake cleanly ahead (`< 8m`); colliding at cruise speed deals light `-9/-10 HP` damage & halts vehicle briefly |
+| **Maglev Express Incoming Alert** | Elevated rail banner alerts `[Q / E / F]` dodge before high-speed arrival (`MAGLEV DODGE` combo on clean evade, `-55 HP` impact on direct hit) |
+| **Sector-07 Research Gate (`[G / X]`)** | Central Core plaza portal (`(12.5, 8.5)`) & CommPlaza Gate enter **Phase E — Sector-07 Incident & Research Lab** |
+| **HP Reaches `0` (`Reload Screen`)** | Displays **RESYNCHRONIZING ECHO** dark reload overlay (`1.6s`) cleanly restoring Kai at full health on the last safe checkpoint |

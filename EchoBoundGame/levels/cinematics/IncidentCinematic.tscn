@@ -1,0 +1,168 @@
+[gd_scene format=3 uid="uid://incident_cinematic_e"]
+
+[ext_resource type="Script" path="res://levels/cinematics/incident_cinematic.gd" id="1_inc"]
+[ext_resource type="FontFile" path="res://assets/fonts/Chillax-Bold.otf" id="2_chillax"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_inc"]
+sky_top_color = Color(0.04, 0.06, 0.14, 1)
+sky_horizon_color = Color(0.16, 0.08, 0.24, 1)
+ground_bottom_color = Color(0.02, 0.03, 0.07, 1)
+ground_horizon_color = Color(0.1, 0.06, 0.18, 1)
+
+[sub_resource type="Sky" id="Sky_inc"]
+sky_material = SubResource("ProceduralSkyMaterial_inc")
+
+[sub_resource type="Environment" id="Environment_inc"]
+background_mode = 2
+sky = SubResource("Sky_inc")
+ambient_light_source = 3
+ambient_light_color = Color(0.28, 0.36, 0.6, 1)
+ambient_light_sky_contribution = 0.45
+ambient_light_energy = 0.85
+tonemap_mode = 3
+tonemap_white = 4.0
+glow_enabled = true
+glow_intensity = 0.42
+glow_bloom = 0.05
+glow_hdr_threshold = 1.45
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sub"]
+bg_color = Color(0.05, 0.07, 0.14, 0.92)
+border_width_left = 4
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 2
+border_color = Color(1, 0.26, 0.62, 0.95)
+corner_radius_top_left = 4
+corner_radius_top_right = 8
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 8
+
+[node name="IncidentCinematic" type="Node3D"]
+script = ExtResource("1_inc")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_inc")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.82, 0.22, -0.52, 0, 0.92, 0.39, 0.57, -0.32, 0.75, 0, 18, 0)
+light_color = Color(0.75, 0.9, 1, 1)
+light_energy = 2.1
+shadow_enabled = true
+
+[node name="ChamberRoot" type="Node3D" parent="."]
+
+[node name="CinematicCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11, 7.5, 17)
+fov = 62.0
+
+[node name="CinematicOverlay" type="CanvasLayer" parent="."]
+
+[node name="TopBar" type="ColorRect" parent="CinematicOverlay"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 72.0
+grow_horizontal = 2
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.05, 1)
+
+[node name="BotBar" type="ColorRect" parent="CinematicOverlay"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -78.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.05, 1)
+
+[node name="TitleLabel" type="Label" parent="CinematicOverlay"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -380.0
+offset_top = -42.0
+offset_right = 380.0
+offset_bottom = 42.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0.18, 0.02, 0.12, 0.95)
+theme_override_constants/outline_size = 6
+theme_override_fonts/font = ExtResource("2_chillax")
+theme_override_font_sizes/font_size = 28
+text = "ECHOBOUND  //  ACT II: THE SECTOR-07 INCIDENT"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SubtitlePanel" type="PanelContainer" parent="CinematicOverlay"]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -380.0
+offset_top = -170.0
+offset_right = 380.0
+offset_bottom = -90.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_sub")
+
+[node name="Margin" type="MarginContainer" parent="CinematicOverlay/SubtitlePanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="CinematicOverlay/SubtitlePanel/Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="SpeakerLabel" type="Label" parent="CinematicOverlay/SubtitlePanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.34, 0.68, 1)
+theme_override_font_sizes/font_size = 13
+text = "FACILITY ALERT"
+
+[node name="LineLabel" type="Label" parent="CinematicOverlay/SubtitlePanel/Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 16
+text = ""
+autowrap_mode = 3
+
+[node name="SkipHint" type="Label" parent="CinematicOverlay"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -300.0
+offset_top = 22.0
+offset_right = -24.0
+offset_bottom = 50.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.84, 0.9, 0.98, 0.85)
+theme_override_font_sizes/font_size = 13
+text = "[SPACE / ESC / A] Skip Incident"
+horizontal_alignment = 2
+
+[node name="FadeRect" type="ColorRect" parent="CinematicOverlay"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)

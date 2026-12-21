@@ -5,7 +5,10 @@ extends Control
 const VERTICAL_SLICE_SCENE := "res://levels/vertical_slice/VerticalSliceLevel.tscn"
 const MOVEMENT_COURSE_SCENE := "res://levels/movement_gym/MovementTestCourse.tscn"
 const OPENING_CINEMATIC_SCENE := "res://levels/cinematics/OpeningCinematic.tscn"
+const INCIDENT_CINEMATIC_SCENE := "res://levels/cinematics/IncidentCinematic.tscn"
 const MenuGlyphScript := preload("res://ui/menu_glyph.gd")
+const FONT_CHILLAX_BOLD := preload("res://assets/fonts/Chillax-Bold.otf")
+const FONT_CABINET := preload("res://assets/fonts/CabinetGrotesk-Extrabold.otf")
 
 var _nav_buttons: Array[Button] = []
 var _glyphs: Dictionary = {}
@@ -22,6 +25,7 @@ var _glyphs: Dictionary = {}
 @onready var save_summary_label: Label = $LoadGamePanel/Margin/VBox/SaveSummaryLabel
 @onready var btn_vertical_slice: Button = $LoadGamePanel/Margin/VBox/BtnVerticalSlice
 @onready var btn_opening: Button = $LoadGamePanel/Margin/VBox/BtnOpeningCinematic
+@onready var btn_phase_e: Button = $LoadGamePanel/Margin/VBox/BtnPhaseEFacility
 @onready var btn_course: Button = $LoadGamePanel/Margin/VBox/BtnMovementCourse
 @onready var btn_load_back: Button = $LoadGamePanel/Margin/VBox/BtnLoadBack
 
@@ -77,7 +81,11 @@ func _ready() -> void:
 
 	btn_vertical_slice.pressed.connect(_on_vertical_slice)
 	btn_opening.pressed.connect(_on_new_game)
+	if btn_phase_e:
+		btn_phase_e.pressed.connect(_on_phase_e_facility)
 	btn_course.pressed.connect(_on_movement_course)
+	for btn: Button in _nav_buttons:
+		btn.add_theme_font_override("font", FONT_CHILLAX_BOLD)
 	btn_load_back.pressed.connect(_close_all_drawers)
 	btn_back.pressed.connect(_close_all_drawers)
 	btn_extras_back.pressed.connect(_close_all_drawers)
@@ -259,10 +267,10 @@ func _show_extras_tab(tab_name: String) -> void:
 			extras_body.text = (
 				"ECHOBOUND — VERTICAL SLICE (v0.4.0)\n\n"
 				+ "• Engine: Godot 4.6.3 Forward+ / Jolt Physics\n"
-				+ "• Assets & Rigging: Blender 5.1.2 Cel Pipeline + 39 Parkour Clips\n"
+				+ "• Assets & Rigging: Blender 5.1.2 + Sculta Cel Pipeline\n"
 				+ "• AI Navigation: LimboAI City Behavior Trees + NavMesh\n"
-				+ "• Production Phases Complete: A (Cel), B (Helios), C (Rooftops), "
-				+ "D (Opening Cinematic)"
+				+ "• Phases Complete: A (Cel), B (Helios), C (Rooftops), "
+				+ "D (Opening), E (Sector-07 Research Lab)"
 			)
 
 
@@ -295,6 +303,13 @@ func _on_movement_course() -> void:
 	if gm:
 		gm.current_state = gm.GameState.PLAYING
 	get_tree().change_scene_to_file(MOVEMENT_COURSE_SCENE)
+
+
+func _on_phase_e_facility() -> void:
+	var gm := get_node_or_null("/root/GameManager")
+	if gm:
+		gm.current_state = gm.GameState.CUTSCENE
+	get_tree().change_scene_to_file(INCIDENT_CINEMATIC_SCENE)
 
 
 func _on_quit() -> void:
