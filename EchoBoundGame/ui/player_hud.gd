@@ -227,6 +227,7 @@ func _populate_controls_sheet() -> void:
 			"H / %s    : Toggle Controls Sheet" % menu_b,
 			"B / D-Pad Left         : Echo Pulse Radar Wave",
 			"Left Ctrl (hold)       : Attune Echo Layer (solidify bridges)",
+			"N / M / K              : Echo Tier (Normal / Active / Overpower)",
 		])
 	if combos_label:
 		var pj: String = "Space/%s" % btn_j
@@ -245,6 +246,9 @@ func _populate_controls_sheet() -> void:
 			"Air + Ledge Edge        : Ledge Hang (A/D Shimmy, Space/W Pull-Up, C/S Drop)",
 			"V                       : Focus Slow-Mo / Zero-G Echo Pulse",
 			"Left Ctrl + Bridge      : Cross Translucent Echo Paths",
+			"M / K + Sprint          : Surge Sprint (boosted speed)",
+			"K + Air Hold Space      : Overpower Hover Glide",
+			"K + Air C / %s          : Echo Slam Dive & Shockwave" % btn_s,
 			"Low-G + Space / C       : Aim Zero-G Pulse Up / Down",
 			"Sprint + Wall + %s  : Directional Wall Rebound" % pj,
 			"Wall + no movement      : Wall Slide; move to Wall Run",
@@ -339,9 +343,15 @@ func _process(delta: float) -> void:
 			elif low_g:
 				res_label.text = "LOW-G"
 				res_label.modulate = Color(0.72, 0.86, 1.0)
+			elif _player.echo_tier == 2:
+				res_label.text = "HYPER [K]"
+				res_label.modulate = Color(0.38, 1.0, 0.94)
+			elif _player.echo_tier == 1:
+				res_label.text = "ACTIVE [M]"
+				res_label.modulate = Color(0.18, 0.92, 1.0)
 			else:
-				res_label.text = "ECHO %d" % int(round(res_val))
-				res_label.modulate = Color(0.46, 0.78, 1.0)
+				res_label.text = "NORMAL [N] %d" % int(round(res_val))
+				res_label.modulate = Color(0.70, 0.82, 0.96)
 	if gait_label:
 		gait_label.text = "SPRINT" if _player.sprinting else "WALK"
 

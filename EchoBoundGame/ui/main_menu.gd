@@ -296,7 +296,9 @@ func _show_extras_tab(tab_name: String) -> void:
 				+ "• Climb ledges: W / Space Pull-Up, A/D Shimmy; idle hangs. Beams use Balance Walk.\n"
 				+ "• Wall movement: move to Wall Run; release movement for Wall Slide.\n"
 				+ "• Start, skid stops, and quick 180 turns blend automatically as you move.\n"
-				+ "• Emotes: 1 - 5  |  Time Skip +2.5h: T  |  Controls Sheet: H"
+				+ "• Emotes: 1 - 5  |  Time Skip +2.5h: T  |  Controls Sheet: H\n"
+				+ "• Echo State Test Keys: N (Normal)  |  M (Active)  |  K (Overpower)\n"
+				+ "• Overpower Air: Hold Space to Hover  |  Press C for Slam Dive"
 			)
 		"lore":
 			extras_body.text = (
@@ -339,7 +341,11 @@ func _on_vertical_slice() -> void:
 
 
 func _on_movement_course() -> void:
-	_start_chapter(MOVEMENT_COURSE_SCENE)
+	var gm := get_node_or_null("/root/GameManager")
+	if gm:
+		gm.start_standalone(MOVEMENT_COURSE_SCENE)
+	else:
+		get_tree().change_scene_to_file(MOVEMENT_COURSE_SCENE)
 
 
 func _on_phase_e_facility() -> void:

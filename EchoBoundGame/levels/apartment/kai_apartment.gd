@@ -294,7 +294,7 @@ func _configure_player_interior() -> void:
 		if hud.has_method("show_lore_card"):
 			hud.call(
 				"show_lore_card", "PROLOGUE / KAI'S LOFT",
-				"Explore the loft, then use the door to begin training.", 6.0
+				"Explore the loft, then use the door to begin Act I.", 6.0
 			)
 	if hud and hud.has_method("set_objective"):
 		hud.call("set_objective", "Take a breath at the loft — press E near gear or T for lighting")

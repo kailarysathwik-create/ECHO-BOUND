@@ -27,16 +27,11 @@ func _ready() -> void:
 
 
 func _build_course_exit_hint() -> void:
-	var gm := get_node_or_null("/root/GameManager")
-	var in_story: bool = gm != null and gm.is_campaign_stage(gm.CampaignStage.TRAINING)
 	var layer := CanvasLayer.new()
 	layer.layer = 15
 	add_child(layer)
 	var hint := Label.new()
-	hint.text = (
-		"TRAINING INTERLUDE   ·   Explore the stations   ·   [G / X] Continue to Daybreak"
-		if in_story else "PARKOUR TRAINING   ·   [G / X] Return to main menu"
-	)
+	hint.text = "PARKOUR PRACTICE   ·   N Normal  M Active  K Overpower   ·   [G / X] Return to menu"
 	hint.add_theme_font_size_override("font_size", 16)
 	hint.add_theme_constant_override("outline_size", 5)
 	hint.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.08))
@@ -49,10 +44,6 @@ func _build_course_exit_hint() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("pk_interact"):
-		return
-	var gm := get_node_or_null("/root/GameManager")
-	if gm and gm.advance_campaign(gm.CampaignStage.TRAINING):
-		get_viewport().set_input_as_handled()
 		return
 	get_viewport().set_input_as_handled()
 	get_tree().call_deferred("change_scene_to_file", "res://ui/MainMenu.tscn")

@@ -310,7 +310,7 @@ layout_mode = 2
 theme_override_styles/normal = SubResource("StyleBoxFlat_nav_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_nav_focus")
 theme_override_styles/focus = SubResource("StyleBoxFlat_nav_focus")
-text = "INTERLUDE  /  PARKOUR TRAINING"
+text = "PRACTICE  /  PARKOUR COURSE"
 
 [node name="BtnOpeningCinematic" type="Button" parent="LoadGamePanel/Margin/VBox"]
 custom_minimum_size = Vector2(0, 46)

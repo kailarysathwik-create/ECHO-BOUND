@@ -249,6 +249,17 @@ static func ensure_inputs() -> void:
 			jm.axis = t_ax
 			jm.axis_value = 1.0
 			InputMap.action_add_event(t_act, jm)
+	var tier_keys: Dictionary = {
+		"echo_normal": KEY_N,
+		"echo_moderate": KEY_M,
+		"echo_hyper": KEY_K,
+	}
+	for t_name: String in tier_keys:
+		if not InputMap.has_action(t_name):
+			InputMap.add_action(t_name)
+			var tk := InputEventKey.new()
+			tk.physical_keycode = tier_keys[t_name]
+			InputMap.action_add_event(t_name, tk)
 
 
 func spawn_echo_sonar(origin: Vector3) -> void:

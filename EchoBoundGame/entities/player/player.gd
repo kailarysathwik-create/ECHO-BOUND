@@ -15,13 +15,14 @@ const ParkourVfxScript := preload("res://entities/player/parkour_vfx.gd")
 const InertialSmootherScript := preload("res://entities/player/inertial_smoother.gd")
 const FlowExtrasScript := preload("res://entities/player/flow_extras.gd")
 const EchoTraversalScript := preload("res://entities/player/echo_traversal.gd")
+const EchoStateRigScript := preload("res://entities/player/echo_state_rig.gd")
 const FocusManagerScript := preload("res://core/focus_manager.gd")
 const LOOPS: PackedStringArray = [
 	"idle", "idle_relaxed", "run", "wall_run", "wall_run_left",
 	"wall_climb", "antigrav_float", "run_back", "strafe_left", "strafe_right",
-	"sprint", "crouch_walk", "crouch_idle", "balance_walk", "ledge_hang",
+	"sprint", "surge_sprint", "crouch_walk", "crouch_idle", "balance_walk", "ledge_hang",
 	"ledge_shimmy_right", "ledge_shimmy_left", "bar_swing", "wall_slide",
-	"fall", "lie_dazed", "zerog_drift",
+	"fall", "lie_dazed", "zerog_drift", "hover", "slam_dive",
 ]
 const LAND_AT: Dictionary = {
 	"jump": 0.84, "jump_left": 0.84, "antigrav_flip": 0.96, "corkscrew": 1.0,
@@ -49,10 +50,13 @@ const TOON: String = (
 	"shader_type spatial; render_mode specular_disabled;"
 	+ " uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;"
 	+ " uniform bool use_albedo_tex = false;"
+	+ " uniform vec3 rim_col = vec3(0.95, 0.62, 0.16);"
+	+ " uniform float rim_amt = 0.14;"
+	+ " uniform float emit_amt = 0.06;"
 	+ " void fragment(){ALBEDO = use_albedo_tex ? texture(albedo_tex, UV).rgb : COLOR.rgb;"
 	+ " float nv=clamp(dot(NORMAL,VIEW),0.0,0.999);"
-	+ " float rim=step(0.76,1.0-nv)*0.16;"
-	+ " EMISSION=vec3(0.95,0.62,0.16)*rim*0.32 + ALBEDO*0.06;}"
+	+ " float rim=step(0.68,1.0-nv);"
+	+ " EMISSION=rim_col*rim*rim_amt + ALBEDO*emit_amt;}"
 	+ " void light(){float n=dot(NORMAL,LIGHT);"
 	+ " float b1=step(0.04,n); float b2=step(0.66,n);"
 	+ " vec2 g=fract(FRAGCOORD.xy/5.0)-vec2(0.5);"
@@ -152,6 +156,11 @@ var grav_scale: float = 1.0
 var air_ctrl: float = 1.0
 var fall_clip: String = "fall"
 var outline_mat: ShaderMaterial
+var toon_mat: ShaderMaterial
+var echo_tier: int = 0
+var _tier_meshes: Array = [[], [], []]
+var _slam_diving: bool = false
+var _tier_fov_punch: float = 0.0
 var echo_attuned: bool = false
 var resonance: float = 100.0
 var field_g: float = 1.0
@@ -359,6 +368,13 @@ func _physics_process(delta: float) -> void:
 	_vehicle_hit_cd = maxf(0.0, _vehicle_hit_cd - delta)
 	if InputMap.has_action("pk_echo") and Input.is_action_just_pressed("pk_echo"):
 		trigger_echo_pulse()
+	if InputMap.has_action("echo_normal") and Input.is_action_just_pressed("echo_normal"):
+		set_echo_tier(EchoStateRigScript.Tier.NORMAL)
+	elif InputMap.has_action("echo_moderate") and Input.is_action_just_pressed("echo_moderate"):
+		set_echo_tier(EchoStateRigScript.Tier.MODERATE)
+	elif InputMap.has_action("echo_hyper") and Input.is_action_just_pressed("echo_hyper"):
+		set_echo_tier(EchoStateRigScript.Tier.HYPER)
+	_tier_fov_punch = move_toward(_tier_fov_punch, 0.0, 18.0 * delta)
 	wall_cd -= delta
 	climb_cd -= delta
 	hang_cd = maxf(0.0, hang_cd - delta)
@@ -564,7 +580,10 @@ func _step_ground(
 	dodge: int,
 	lead: String,
 ) -> void:
-	var target_spd: float = run_speed if sprinting else walk_speed
+	var tier_spec: Dictionary = EchoStateRigScript.get_spec(echo_tier)
+	var spd_mult: float = float(tier_spec["speed_mult"])
+	var jmp_mult: float = float(tier_spec["jump_mult"])
+	var target_spd: float = (run_speed if sprinting else walk_speed) * spd_mult
 	flat = flat.move_toward(wish * target_spd, ground_accel * delta)
 	velocity = Vector3(flat.x, -1.0, flat.z)
 	if is_on_floor():
@@ -595,7 +614,7 @@ func _step_ground(
 		elif _try_mantle():
 			_register_combo("ROOF MANTLE")
 		else:
-			velocity.y = jump_force
+			velocity.y = jump_force * jmp_mult
 			state = S.AIR
 			var flow_jump: String = ""
 			if _flow_extras:
@@ -639,14 +658,40 @@ func _step_air(
 	side: float,
 	dodge: int,
 ) -> void:
-	var target_spd: float = run_speed if sprinting else walk_speed
+	var tier_spec: Dictionary = EchoStateRigScript.get_spec(echo_tier)
+	var target_spd: float = (run_speed if sprinting else walk_speed) * float(tier_spec["speed_mult"])
 	if wish != Vector3.ZERO:
 		var air_rate: float = (40.0 if flat.length() > target_spd else 14.0) * air_ctrl
 		flat = flat.move_toward(wish * target_spd, air_rate * delta)
 	velocity.x = flat.x
 	velocity.z = flat.z
 
-	velocity.y -= gravity * grav_scale * delta
+	var grav_mult: float = float(tier_spec["grav_mult"])
+	if _slam_diving:
+		velocity.y = -22.0
+		_play("slam_dive", 0.06)
+		return
+	velocity.y -= gravity * grav_scale * grav_mult * delta
+	if (
+		echo_tier == EchoStateRigScript.Tier.HYPER
+		and not realistic_traversal
+		and Input.is_action_pressed("pk_jump")
+		and velocity.y < -1.2
+		and flips >= 1
+	):
+		velocity.y = maxf(velocity.y, -1.6)
+		_play("hover", 0.1)
+	if (
+		echo_tier == EchoStateRigScript.Tier.HYPER
+		and not realistic_traversal
+		and Input.is_action_just_pressed("pk_slide")
+		and velocity.y < 2.5
+	):
+		_slam_diving = true
+		_vfx.spawn_ring(global_position + Vector3.UP * 0.8, Color(0.36, 1.0, 0.96))
+		_register_combo("ECHO SLAM")
+		_play("slam_dive", 0.05)
+		return
 
 	var n: Vector3 = _wall()
 	var dash_pressed: bool = not realistic_traversal and (
@@ -896,6 +941,16 @@ func _land(impact: float) -> void:
 	can_dash = true
 	anim.speed_scale = 1.0
 	timer = 0.18
+	if _slam_diving:
+		_slam_diving = false
+		_play("slam_land" if anim.has_animation("slam_land") else "heavy_land", 0.05)
+		timer = 0.38
+		shake = 0.85
+		_spawn_impact_dust(26.0)
+		_vfx.spawn_ring(global_position + Vector3.UP * 0.08, Color(0.36, 1.0, 0.96))
+		_rumble(0.45, 0.78, 0.22)
+		_register_combo("SLAM IMPACT")
+		return
 	var is_rolling: bool = impact > roll_impact
 	if impact > 24.0:
 		state = S.RECOVER
@@ -1105,7 +1160,7 @@ func _juice(delta: float) -> void:
 		18.0 if state == S.DASH else (8.0 if velocity.length() > 7.4 else 0.0)
 	)
 	kick -= bt_ease * 8.0
-	cam.fov = lerpf(cam.fov, base_fov_val + kick, 1.0 - exp(-7.0 * real_d))
+	cam.fov = lerpf(cam.fov, base_fov_val + kick + _tier_fov_punch, 1.0 - exp(-7.0 * real_d))
 	shake = move_toward(shake, 0.0, real_d * 3.0)
 	cam.h_offset = randf_range(-0.15, 0.15) * shake
 	cam.v_offset = randf_range(-0.15, 0.15) * shake
@@ -1206,7 +1261,15 @@ func _loco(flat: Vector3, flow_override: String = "") -> void:
 		_play("idle")
 		return
 	var n: String = flow_override if not flow_override.is_empty() else "run"
-	if strafing and flat.length() >= 1.0:
+	if (
+		echo_tier >= EchoStateRigScript.Tier.MODERATE
+		and sprinting
+		and not strafing
+		and flat.length() > 6.5
+		and anim.has_animation("surge_sprint")
+	):
+		n = "surge_sprint"
+	elif strafing and flat.length() >= 1.0:
 		var f := flat.normalized()
 		var fwd: float = f.dot(facing)
 		if fwd < -0.6:
@@ -1424,46 +1487,44 @@ func _ensure_inputs() -> void:
 	ParkourVfxScript.ensure_inputs()
 
 
+func get_echo_tier_name() -> String:
+	return str(EchoStateRigScript.get_spec(echo_tier)["name"])
+
+
+func set_echo_tier(tier: int, announce: bool = true) -> void:
+	var clamped: int = clampi(tier, 0, EchoStateRigScript.Tier.HYPER)
+	var changed: bool = clamped != echo_tier
+	echo_tier = clamped
+	EchoStateRigScript.apply_tier_visuals(
+		clamped, _tier_meshes, toon_mat, outline_mat, self, announce
+	)
+	if not announce:
+		return
+	var spec: Dictionary = EchoStateRigScript.get_spec(clamped)
+	if clamped == EchoStateRigScript.Tier.HYPER:
+		resonance = 100.0
+		if _echo_traversal:
+			_echo_traversal.set("resonance", 100.0)
+	_tier_fov_punch = float(spec["fov_punch"])
+	shake = maxf(shake, 0.28 + 0.14 * float(clamped))
+	_vfx.spawn_ring(global_position + Vector3.UP * 0.9, spec["ring"] as Color)
+	if changed and clamped == EchoStateRigScript.Tier.HYPER:
+		_slowmo(0.55, 0.16)
+	var sm := get_node_or_null("/root/SoundManager")
+	if sm and sm.has_method("play_sfx"):
+		sm.call("play_sfx", "echo", -6.0 + float(clamped) * 2.0)
+	_register_combo(str(spec["name"]))
+
+
 func _setup_character() -> void:
-	var use_hero: bool = KAI_HERO_SCENE != null
-	var anims := find_children("*", "AnimationPlayer", true, false)
-	if use_hero:
-		for c: Node in get_children():
-			if c.name == "parkour_moves" or c.name == "kai_hero":
-				remove_child(c)
-				c.free()
-		var hero := KAI_HERO_SCENE.instantiate() as Node3D
-		hero.name = "kai_hero"
-		add_child(hero)
-		model = hero
-		skel = hero.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-		skel.name = "Skeleton3D"
-		anim = AnimationPlayer.new()
-		anim.name = "AnimationPlayer"
-		skel.get_parent().add_child(anim)
-		anim.root_node = NodePath("..")
-		var src_pack := PARKOUR_MODEL_SCENE.instantiate()
-		var src_ap := src_pack.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
-		var lib := AnimationLibrary.new()
-		for aname: String in src_ap.get_animation_list():
-			var dup := src_ap.get_animation(aname).duplicate(true) as Animation
-			for ti in dup.get_track_count():
-				var pstr := str(dup.track_get_path(ti))
-				var ci := pstr.find(":")
-				if ci != -1:
-					dup.track_set_path(ti, NodePath("Skeleton3D" + pstr.substr(ci)))
-			lib.add_animation(aname, dup)
-		anim.add_animation_library("", lib)
-		src_pack.free()
-	else:
-		if anims.is_empty():
-			var spawned := PARKOUR_MODEL_SCENE.instantiate() as Node3D
-			spawned.name = "parkour_moves"
-			add_child(spawned)
-			anims = find_children("*", "AnimationPlayer", true, false)
-		anim = anims[0] as AnimationPlayer
-		model = anim.get_parent() as Node3D
-		skel = model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	toon_mat = ParkourVfxScript.make_shader(TOON)
+	toon_mat.set_shader_parameter("use_albedo_tex", false)
+	outline_mat = ParkourVfxScript.make_shader(OUTLINE)
+	var rig := EchoStateRigScript.build_rig(self, toon_mat, outline_mat)
+	model = rig["model"] as Node3D
+	skel = rig["skel"] as Skeleton3D
+	anim = rig["anim"] as AnimationPlayer
+	_tier_meshes = rig["tier_meshes"] as Array
 	model.rotation = Vector3(0.0, atan2(facing.x, facing.z), 0.0)
 	smooth = InertialSmootherScript.new()
 	smooth.name = "Smoother"
@@ -1471,22 +1532,7 @@ func _setup_character() -> void:
 	for n: String in LOOPS:
 		if anim.has_animation(n):
 			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
-	var toon := ParkourVfxScript.make_shader(TOON)
-	if use_hero and KAI_ALBEDO_TEX:
-		toon.set_shader_parameter("albedo_tex", KAI_ALBEDO_TEX)
-		toon.set_shader_parameter("use_albedo_tex", true)
-	outline_mat = ParkourVfxScript.make_shader(OUTLINE)
-	toon.next_pass = outline_mat
-	var named_runner: bool = false
-	for mi in model.find_children("*", "MeshInstance3D", true, false):
-		if mi is MeshInstance3D:
-			var mesh_inst := mi as MeshInstance3D
-			mesh_inst.material_override = toon
-			if use_hero and not named_runner:
-				mesh_inst.name = "Runner"
-				named_runner = true
-	if not use_hero:
-		_attach_courier_pack()
+	set_echo_tier(EchoStateRigScript.Tier.NORMAL, false)
 	_play("idle")
 
 

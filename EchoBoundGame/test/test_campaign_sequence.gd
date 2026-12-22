@@ -80,14 +80,6 @@ func _play_intro() -> bool:
 	current_scene.call("_leave_to_city")
 	await scene_changed
 	await process_frame
-	if not _expect(STAGE.TRAINING, ManagerScript.MOVEMENT_COURSE_SCENE):
-		return false
-	var interact := InputEventAction.new()
-	interact.action = "pk_interact"
-	interact.pressed = true
-	current_scene.call("_unhandled_input", interact)
-	await scene_changed
-	await process_frame
 	return _expect(STAGE.OPENING, ManagerScript.OPENING_CINEMATIC_SCENE)
 
 
@@ -170,6 +162,17 @@ func _play_chapter_selection() -> bool:
 		return false
 	if int(delivery.get("_step")) != 0 or _manager.saved_mission_step != 2:
 		_fail("Chapter selection changed or reused the saved campaign")
+		return false
+	# Verify Practice scene stays completely separate from the main campaign save
+	_manager.start_standalone(ManagerScript.MOVEMENT_COURSE_SCENE)
+	await scene_changed
+	await process_frame
+	if (
+		current_scene.scene_file_path != ManagerScript.MOVEMENT_COURSE_SCENE
+		or _manager.campaign_stage != STAGE.NONE
+		or _manager.saved_campaign_stage != STAGE.CITY
+	):
+		_fail("Practice scene leaked into main campaign state")
 		return false
 	return true
 

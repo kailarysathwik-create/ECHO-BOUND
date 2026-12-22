@@ -150,9 +150,25 @@ func _test_runner_rig_and_animations() -> void:
 		for anim_name: String in expected_anims:
 			_assert(player.anim.has_animation(anim_name), "Missing clip: " + anim_name)
 		_assert(
-			player.anim.get_animation_list().size() == 75,
-			"Expected 75 animations across the parkour and updated Flow/Echo sets"
+			player.anim.get_animation_list().size() >= 93,
+			"Expected >= 93 animations across Kai Normal/Moderate/Hyper + Flow/Echo sets"
 		)
+		for tier_clip: String in ["surge_sprint", "hover", "slam_dive", "slam_land"]:
+			_assert(
+				player.anim.has_animation(tier_clip),
+				"Missing Echo tier animation clip: %s" % tier_clip
+			)
+		for tier_act: String in ["echo_normal", "echo_moderate", "echo_hyper"]:
+			_assert(
+				InputMap.has_action(tier_act),
+				"Missing Echo tier input action: %s" % tier_act
+			)
+		player.call("set_echo_tier", 1, false)
+		_assert(int(player.get("echo_tier")) == 1, "Failed to switch to Moderate [M] Echo tier")
+		player.call("set_echo_tier", 2, false)
+		_assert(int(player.get("echo_tier")) == 2, "Failed to switch to Hyper [K] Echo tier")
+		player.call("set_echo_tier", 0, false)
+		_assert(int(player.get("echo_tier")) == 0, "Failed to switch back to Normal [N] Echo tier")
 		for loop_name: String in player.LOOPS:
 			var a: Animation = player.anim.get_animation(loop_name)
 			_assert(

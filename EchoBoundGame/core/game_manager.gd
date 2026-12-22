@@ -376,8 +376,6 @@ func advance_campaign(expected: CampaignStage) -> bool:
 	var next_stage: CampaignStage
 	match expected:
 		CampaignStage.DEN:
-			next_stage = CampaignStage.TRAINING
-		CampaignStage.TRAINING:
 			next_stage = CampaignStage.OPENING
 		CampaignStage.OPENING:
 			next_stage = CampaignStage.CITY
