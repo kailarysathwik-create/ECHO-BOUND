@@ -4,10 +4,10 @@ extends Node
 ## detailed, and linked by ramps, skybridges, balance beams, Echo bridges, and Low-G zones.
 
 const CelLib := preload("res://materials/cel_material_library.gd")
-const TURBINE_SCENE := preload("res://assets/city/rooftop_turbine.glb")
+const ResidentialHeightsScript := preload(
+	"res://levels/vertical_slice/residential_heights_district.gd"
+)
 const LAMP_SCENE := preload("res://assets/city/street_lamp.glb")
-const KIOSK_SCENE := preload("res://assets/city/cyber_kiosk.glb")
-const SCIFI_CRATE_SCENE := preload("res://assets/props/scifi_crate/SciFiCrate.tscn")
 const DISPLAY_FONT := preload("res://assets/fonts/Chillax-Bold.otf")
 
 
@@ -16,7 +16,7 @@ static func build_all(city: Node3D, box_fn: Callable, mat: ShaderMaterial) -> vo
 	root.name = "HeliosOuterDistricts"
 	city.add_child(root)
 
-	_build_residential_heights(root, box_fn, mat)
+	ResidentialHeightsScript.build(root, box_fn, mat)
 	_build_corporate_towers(root, box_fn, mat)
 	_build_industrial_harbor(root, box_fn, mat)
 	_build_district_connections(root, box_fn, mat)
@@ -123,108 +123,6 @@ static func _add_antigrav_zone(
 	vis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	area.add_child(vis)
 	parent.add_child(area)
-
-
-static func _build_residential_heights(
-	parent: Node3D, box_fn: Callable, mat: ShaderMaterial
-) -> void:
-	var grp := Node3D.new()
-	grp.name = "ResidentialHeights"
-	parent.add_child(grp)
-	var wall_a := Color(0.56, 0.58, 0.66)
-	var wall_b := Color(0.44, 0.48, 0.58)
-	var trim := Color(0.95, 0.68, 0.28)
-	var glass := Color(0.20, 0.34, 0.48)
-	var slate := Color(0.26, 0.30, 0.38)
-	var awning_cols: Array[Color] = [
-		Color(0.92, 0.54, 0.16), Color(0.16, 0.72, 0.78), Color(0.84, 0.28, 0.40)
-	]
-	var blocks: Array = [
-		[Vector3(-60.0, 0.0, 12.0), Vector3(14.0, 14.0, 16.0), wall_a],
-		[Vector3(-60.0, 0.0, -18.0), Vector3(16.0, 18.0, 14.0), wall_b],
-		[Vector3(-56.0, 0.0, -44.0), Vector3(14.0, 12.0, 14.0), wall_a],
-		[Vector3(-62.0, 0.0, 38.0), Vector3(12.0, 16.0, 16.0), wall_b],
-		[Vector3(-62.0, 0.0, -72.0), Vector3(14.0, 15.0, 16.0), wall_a],
-	]
-	for i in blocks.size():
-		var bp: Vector3 = blocks[i][0]
-		var sz: Vector3 = blocks[i][1]
-		var base_c: Color = blocks[i][2]
-		_box(grp, "ResBlock_%d" % i, sz, bp + Vector3(0, sz.y * 0.5, 0), base_c, box_fn, mat)
-		# Stepped penthouse box for richer skyline silhouette
-		_box(
-			grp, "ResPenthouse_%d" % i, Vector3(sz.x * 0.48, 2.2, sz.z * 0.42),
-			bp + Vector3(-1.5, sz.y + 1.1, -1.5), base_c.darkened(0.12), box_fn, mat
-		)
-		_box(
-			grp, "ResTrim_%d" % i, Vector3(sz.x + 0.35, 0.45, sz.z + 0.35),
-			bp + Vector3(0, sz.y + 0.22, 0), trim, box_fn, mat, 1.3, false
-		)
-		# Ground storefront awning + balcony ledges + rooftop antenna spire
-		_box(
-			grp, "ResAwning_%d" % i, Vector3(2.4, 0.24, sz.z * 0.65),
-			bp + Vector3(sz.x * 0.5 + 1.1, 3.6, 0.0),
-			awning_cols[i % awning_cols.size()], box_fn, mat, 0.45, false
-		)
-		var floors: int = maxi(2, int(sz.y / 3.8))
-		for fl in range(1, floors):
-			_box(
-				grp, "ResWin_%d_%d" % [i, fl], Vector3(0.18, 1.2, sz.z * 0.72),
-				bp + Vector3(sz.x * 0.5 + 0.08, float(fl) * 3.4, 0.0),
-				glass, box_fn, mat, 0.45, false
-			)
-			if fl % 2 == 1:
-				_box(
-					grp, "ResBalcony_%d_%d" % [i, fl], Vector3(1.1, 0.22, sz.z * 0.58),
-					bp + Vector3(sz.x * 0.5 + 0.5, float(fl) * 3.4 - 0.65, 0.0),
-					slate, box_fn, mat
-				)
-		if i % 2 == 0 and TURBINE_SCENE:
-			_spawn_prop(grp, TURBINE_SCENE, "ResTurbine_%d" % i, bp + Vector3(-1.5, sz.y + 2.2, -1.5))
-		else:
-			_box(
-				grp, "WaterTank_%d" % i, Vector3(3.2, 2.8, 3.2),
-				bp + Vector3(2.2, sz.y + 1.4, -2.0), Color(0.58, 0.38, 0.24), box_fn, mat
-			)
-			_box(
-				grp, "ResMast_%d" % i, Vector3(0.24, 5.5, 0.24),
-				bp + Vector3(-3.0, sz.y + 2.75, 2.5), slate, box_fn, mat, 0.0, false
-			)
-		if SCIFI_CRATE_SCENE and i < 3:
-			var crate := SCIFI_CRATE_SCENE.instantiate() as Node3D
-			if crate:
-				crate.position = bp + Vector3(2.8, sz.y, 3.2)
-				grp.add_child(crate)
-
-	# Streetlamps & cyber kiosk along West Residential avenue
-	for lz: float in [-32.0, -6.0, 22.0]:
-		_spawn_prop(grp, LAMP_SCENE, "ResLamp_%.0f" % lz, Vector3(-47.0, 0.0, lz), 90.0)
-	_spawn_prop(grp, KIOSK_SCENE, "ResKiosk", Vector3(-49.0, 0.0, 2.0), 90.0)
-
-	# Ground-to-rooftop maintenance ramp onto ResBlock_2 (-56, 12, -44)
-	_box(
-		grp, "ResAccessRamp", Vector3(4.2, 0.45, 22.8),
-		Vector3(-52.0, 6.0, -27.5), slate, box_fn, mat, 0.0, true, Vector3(31.5, 0.0, 0.0)
-	)
-	_box(
-		grp, "ResLandingDeck", Vector3(8.5, 0.5, 6.5),
-		Vector3(-50.5, 11.8, -38.5), slate, box_fn, mat
-	)
-	_box(
-		grp, "ResSkywalk", Vector3(4.5, 0.45, 16.0),
-		Vector3(-58.0, 14.2, -3.0), slate, box_fn, mat
-	)
-	var res_beam := _box(
-		grp, "ResBalanceBeam", Vector3(0.4, 0.26, 12.0),
-		Vector3(-60.0, 14.25, 25.0), trim, box_fn, mat, 0.35
-	)
-	_tag_group(res_beam, &"beam")
-	var res_bar := _box(
-		grp, "ResSwingBar", Vector3(4.0, 0.16, 0.16),
-		Vector3(-58.0, 16.6, -4.0), Color(0.18, 0.90, 1.0), box_fn, mat, 1.5
-	)
-	_tag_group(res_bar, &"flow_bar")
-	_sign(grp, "RESIDENTIAL HEIGHTS", Vector3(-52.5, 9.2, -34.0), 90.0, trim)
 
 
 static func _build_corporate_towers(
@@ -442,9 +340,9 @@ static func _build_district_connections(
 	grp.name = "DistrictConnections"
 	parent.add_child(grp)
 	var west_echo := _box(
-		grp, "WestEchoBridge", Vector3(26.0, 0.4, 3.2),
-		Vector3(-40.5, 10.7, 0.0), Color(0.22, 0.96, 0.90),
-		box_fn, mat, 0.9, true, Vector3(0.0, 0.0, -14.5)
+		grp, "WestEchoBridge", Vector3(37.0, 0.4, 3.2),
+		Vector3(-46.0, 10.75, 0.0), Color(0.157, 0.725, 0.910),
+		box_fn, mat, 0.9, true, Vector3(0.0, 0.0, -10.2)
 	)
 	_tag_group(west_echo, &"echo")
 	_add_antigrav_zone(

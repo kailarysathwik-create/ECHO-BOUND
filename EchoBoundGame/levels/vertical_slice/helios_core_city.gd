@@ -783,7 +783,7 @@ func _add_dispatch_terminals_and_npcs(dlg_ui: CanvasLayer) -> void:
 	foreman.add_child(_person_node(2, "idle"))
 	var res_npc := Interact.DialogueNPC.new()
 	res_npc.name = "ResidentialScoutNPC"
-	res_npc.position = Vector3(-48.0, 0.0, -14.0)
+	res_npc.position = Vector3(-62.0, 0.10, -14.0)
 	res_npc.reach = 3.0
 	res_npc.dialogue_ui = dlg_ui
 	res_npc.tree = {
@@ -843,8 +843,8 @@ func _walkers() -> void:
 		[Vector3(-10.5, 0.0, -28.0), Vector3(-10.5, 0.0, 28.0)],
 		[Vector3(13.2, 0.0, -10.0), Vector3(13.2, 0.0, 28.0)],
 		[Vector3(-31.0, 0.0, 10.0), Vector3(31.0, 0.0, 10.0)],
-		# Outer districts: Residential West walk, Corporate plaza promenade, Harbor pier apron
-		[Vector3(-46.0, 0.0, -30.0), Vector3(-46.0, 0.0, 32.0)],
+		# Outer districts: Residential West promenade, Corporate plaza promenade, Harbor pier apron
+		[Vector3(-62.2, 0.10, -14.0), Vector3(-62.2, 0.10, 42.0)],
 		[Vector3(68.0, 0.0, -36.0), Vector3(88.0, 0.0, -58.0)],
 		[Vector3(-24.0, 0.0, 88.0), Vector3(48.0, 0.0, 88.0)],
 		[Vector3(-12.0, 0.0, 146.0), Vector3(44.0, 0.0, 146.0)],

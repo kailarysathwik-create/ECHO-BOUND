@@ -377,21 +377,21 @@ static func build_boundaries_and_transit(
 	var warn_col := Color(1.0, 0.34, 0.20)
 	var quay_col := Color(0.34, 0.36, 0.40)
 
-	# Perimeter seawall / containment around playable bounds [-76..156, -136..186]
+	# Perimeter seawall / containment around playable bounds [-106..156, -136..186]
 	var segments: Array = [
-		["WestWall", Vector3(3.0, 14.0, 326.0), Vector3(-76.0, 7.0, 25.0), wall_col],
+		["WestWall", Vector3(3.0, 14.0, 326.0), Vector3(-106.0, 7.0, 25.0), wall_col],
 		["EastWall", Vector3(3.0, 14.0, 326.0), Vector3(156.0, 7.0, 25.0), wall_col],
-		["NorthWall", Vector3(236.0, 14.0, 3.0), Vector3(40.0, 7.0, -136.0), wall_col],
-		["SouthHarborQuay", Vector3(236.0, 10.0, 4.0), Vector3(40.0, 5.0, 186.0), quay_col],
+		["NorthWall", Vector3(266.0, 14.0, 3.0), Vector3(25.0, 7.0, -136.0), wall_col],
+		["SouthHarborQuay", Vector3(266.0, 10.0, 4.0), Vector3(25.0, 5.0, 186.0), quay_col],
 	]
 	for seg: Array in segments:
 		_box(seg[0], seg[1], seg[2], seg[3], bounds, box_fn, mat, 0.0, true)
 
 	for inv: Array in [
-		["WestSkyClip", Vector3(2.0, 140.0, 336.0), Vector3(-75.0, 68.0, 25.0)],
+		["WestSkyClip", Vector3(2.0, 140.0, 336.0), Vector3(-105.0, 68.0, 25.0)],
 		["EastSkyClip", Vector3(2.0, 140.0, 336.0), Vector3(155.0, 68.0, 25.0)],
-		["NorthSkyClip", Vector3(240.0, 140.0, 2.0), Vector3(40.0, 68.0, -135.0)],
-		["SouthSkyClip", Vector3(240.0, 140.0, 2.0), Vector3(40.0, 68.0, 185.0)],
+		["NorthSkyClip", Vector3(270.0, 140.0, 2.0), Vector3(25.0, 68.0, -135.0)],
+		["SouthSkyClip", Vector3(270.0, 140.0, 2.0), Vector3(25.0, 68.0, 185.0)],
 	]:
 		var sb := StaticBody3D.new()
 		sb.name = inv[0]
@@ -405,8 +405,8 @@ static func build_boundaries_and_transit(
 
 	# Sculta quarantine perimeter pylons + warning strips
 	var pylon_pts: Array[Vector3] = [
-		Vector3(-73.0, 0.0, -133.0), Vector3(153.0, 0.0, -133.0),
-		Vector3(-73.0, 0.0, 183.0), Vector3(153.0, 0.0, 183.0),
+		Vector3(-103.0, 0.0, -133.0), Vector3(153.0, 0.0, -133.0),
+		Vector3(-103.0, 0.0, 183.0), Vector3(153.0, 0.0, 183.0),
 		Vector3(38.0, 0.0, -133.0), Vector3(38.0, 0.0, 183.0),
 	]
 	for pi in pylon_pts.size():
@@ -417,7 +417,7 @@ static func build_boundaries_and_transit(
 		if bcn:
 			night_lamps.append(bcn)
 
-	for bx: float in [-55.0, -10.0, 35.0, 80.0, 125.0]:
+	for bx: float in [-85.0, -55.0, -10.0, 35.0, 80.0, 125.0]:
 		var beacon := _box(
 			"NorthBeacon_%d" % int(bx), Vector3(2.4, 0.55, 0.6),
 			Vector3(bx, 14.2, -135.2), warn_col, bounds, box_fn, mat, 1.8
@@ -497,8 +497,8 @@ static func build_boundaries_and_transit(
 	var hill_col := Color(0.22, 0.34, 0.42)
 	var ridge_col := Color(0.16, 0.25, 0.34)
 	var horizon_hills: Array = [
-		["WestRidge1", Vector3(48, 30, 120), Vector3(-140, 11, -20), ridge_col, 14.0],
-		["WestRidge2", Vector3(54, 38, 130), Vector3(-146, 15, 100), hill_col, -12.0],
+		["WestRidge1", Vector3(48, 30, 120), Vector3(-170, 11, -20), ridge_col, 14.0],
+		["WestRidge2", Vector3(54, 38, 130), Vector3(-176, 15, 100), hill_col, -12.0],
 		["NorthRange1", Vector3(135, 42, 52), Vector3(-12, 16, -205), ridge_col, 8.0],
 		["NorthRange2", Vector3(128, 34, 48), Vector3(115, 13, -200), hill_col, -9.0],
 		["BayIsland1", Vector3(88, 22, 54), Vector3(-95, 7, 295), hill_col, 18.0],
