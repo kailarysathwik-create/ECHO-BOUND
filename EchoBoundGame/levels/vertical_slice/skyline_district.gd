@@ -155,11 +155,38 @@ static func _add_antigrav_zone(
 static func _build_ground_and_podium(
 	grp: Node3D, box_fn: Callable, mat: ShaderMaterial
 ) -> void:
-	# Concrete corporate foundation apron spanning expanded east Skyline quarter
+	# Non-overlapping corporate foundation apron (x = +39..+178, z = -134..-10, top = +0.04)
 	_box(
-		grp, "SkylineDeck", Vector3(132.0, 0.24, 126.0),
-		Vector3(106.0, -0.10, -70.0), COL_CONCRETE.darkened(0.08), box_fn, mat
+		grp, "SkylineDeck", Vector3(139.0, 0.24, 124.0),
+		Vector3(108.5, -0.08, -72.0), COL_CONCRETE.darkened(0.08), box_fn, mat
 	)
+	# Illuminated futuristic plaza floor strips & east boulevard light arches
+	for gz: float in [-48.0, -66.0]:
+		_box(
+			grp, "SkyFloorStrip_%.0f" % gz, Vector3(110.0, 0.04, 0.45),
+			Vector3(106.0, 0.065, gz), COL_CYAN, box_fn, mat, 0.72, false
+		)
+	for az: float in [-32.0, -62.0, -96.0]:
+		for sx in [132.0, 146.0]:
+			_box(
+				grp, "SkyBlvdLeg_%.0f_%.0f" % [az, sx], Vector3(0.85, 8.2, 0.85),
+				Vector3(sx, 4.1, az), COL_GRAPHITE, box_fn, mat
+			)
+		_box(
+			grp, "SkyBlvdArch_%.0f" % az, Vector3(15.0, 0.7, 0.9),
+			Vector3(139.0, 8.1, az), COL_CYAN, box_fn, mat, 0.75, false
+		)
+	for gp: Vector3 in [
+		Vector3(108.0, 0.04, -56.0), Vector3(118.0, 0.04, -40.0), Vector3(104.0, 0.04, -108.0)
+	]:
+		_mount(
+			grp, GARDEN_SCENE, "SkyFillGarden_%.0f_%.0f" % [gp.x, gp.z],
+			gp, 0.0, Vector3(3.6, 1.1, 1.4), 0.7
+		)
+		_mount(
+			grp, TOTEM_SCENE, "SkyFillTotem_%.0f_%.0f" % [gp.x, gp.z],
+			gp + Vector3(3.2, 0.0, 0.0), -90.0, Vector3(0.8, 3.4, 1.1), 1.0
+		)
 	_box(
 		grp, "CorpPodiumPlaza", Vector3(26.0, 2.0, 24.0),
 		Vector3(78.0, 1.0, -48.0), COL_STEEL, box_fn, mat

@@ -669,16 +669,30 @@ func _step_air(
 		_rumble(0.25, 0.5, 0.15)
 		_register_combo("AIR DASH")
 		auto_grabbed = true
-	elif n != Vector3.ZERO and wall_cd <= 0.0 and flat.length() > 3.0:
+	elif (
+		n != Vector3.ZERO
+		and not current.begins_with("hurt")
+		and wall_cd <= 0.0
+		and not (not realistic_traversal and jump and coyote_t <= 0.0 and flips < 1)
+		and (flat.length() > 1.8 or (velocity.y < -2.0 and wish.length() > 0.1))
+		and velocity.y > -16.0
+	):
 		state = S.WALL
 		flips = 0
+		hang_cd = 0.0
 		wall_n = n
-		wall_entry_spd = clampf(flat.length(), 4.8, 6.8)
-		timer = 0.55
-		velocity.y = 1.35
+		wall_entry_spd = clampf(maxf(flat.length(), 4.2), 4.2, 6.8)
+		timer = 0.62
+		velocity.y = maxf(velocity.y * 0.25 + 1.8, 1.35)
 		_register_combo("WALL RUN")
 		auto_grabbed = true
-	elif hang_cd <= 0.0 and velocity.y <= 3.5 and velocity.y > -12.0 and _try_ledge_hang():
+	elif (
+		hang_cd <= 0.0
+		and not current.begins_with("hurt")
+		and velocity.y <= 3.8
+		and velocity.y > -16.0
+		and _try_ledge_hang()
+	):
 		auto_grabbed = true
 	elif climb_cd <= 0.0 and wish.length() > 0.2 and velocity.y > -6.5:
 		if _try_mantle():
@@ -728,13 +742,15 @@ func _step_wall(
 	right: Vector3,
 	dodge: int,
 ) -> void:
+	if hang_cd <= 0.0 and not jump and dodge == 0 and _try_ledge_hang():
+		return
 	var along := wall_n.cross(Vector3.UP)
 	if along.dot(facing) < 0.0:
 		along = -along
 	facing = facing.slerp(along, 1.0 - exp(-14.0 * delta)).normalized()
-	var vy: float = maxf(velocity.y - 9.5 * delta, -3.5)
+	var vy: float = maxf(velocity.y - 8.2 * delta, -2.6)
 	var wall_input: bool = wish.length() > 0.1
-	var wall_speed: float = clampf(wall_entry_spd, 4.8, 6.8) if wall_input else 1.8
+	var wall_speed: float = clampf(wall_entry_spd, 4.4, 6.8) if wall_input else 2.2
 	velocity = along * wall_speed - wall_n
 	velocity.y = vy
 	wall_right = (-wall_n).dot(right) > 0.0
@@ -822,23 +838,35 @@ func _step_hang(delta: float, wish: Vector3, jump: bool) -> void:
 
 
 func _try_ledge_hang() -> bool:
-	var hit := _ray(global_position + Vector3.UP * 1.55, facing * 1.05)
+	var probes: Array[Vector3] = [facing]
+	if wall_n != Vector3.ZERO:
+		probes.append((-wall_n).normalized())
+	var hit := {}
+	for dir_p: Vector3 in probes:
+		if dir_p.length_squared() < 0.01:
+			continue
+		var cand := _ray(global_position + Vector3.UP * 1.55, dir_p * 1.28)
+		if not cand.is_empty():
+			hit = cand
+			break
 	if hit.is_empty():
 		return false
 	var wn: Vector3 = hit.normal as Vector3
 	var into := Vector3(-wn.x, 0.0, -wn.z).normalized()
-	if absf(wn.y) > 0.35 or into.length() < 0.1 or facing.dot(into) < 0.45:
+	if absf(wn.y) > 0.35 or into.length() < 0.1:
+		return false
+	if state != S.WALL and facing.dot(into) < 0.20:
 		return false
 	var hp: Vector3 = hit.position as Vector3
 	var roof_hit := _ray(
-		Vector3(hp.x + into.x * 0.44, global_position.y + 2.85, hp.z + into.z * 0.44),
-		Vector3.DOWN * 1.65,
+		Vector3(hp.x + into.x * 0.44, global_position.y + 3.15, hp.z + into.z * 0.44),
+		Vector3.DOWN * 2.35,
 	)
 	if roof_hit.is_empty() or (roof_hit.normal as Vector3).y < 0.7:
 		return false
 	var roof_pt: Vector3 = roof_hit.position as Vector3
 	var dy: float = roof_pt.y - global_position.y
-	if dy < 1.35 or dy > 2.85:
+	if dy < 0.85 or dy > 3.10:
 		return false
 	if not _ray(roof_pt + Vector3.UP * 0.25, Vector3.UP * 1.55).is_empty():
 		return false
@@ -1207,9 +1235,13 @@ func _ray(from: Vector3, dir: Vector3) -> Dictionary:
 
 func _wall() -> Vector3:
 	var right := facing.cross(Vector3.UP)
-	for side in [right, -right]:
-		var hit := _ray(global_position + Vector3.UP, side * 0.85)
-		if not hit.is_empty() and absf((hit.normal as Vector3).y) < 0.2:
+	var dirs: Array[Vector3] = [right, -right]
+	if velocity.y < -0.5:
+		dirs.append((right + facing).normalized())
+		dirs.append((-right + facing).normalized())
+	for side: Vector3 in dirs:
+		var hit := _ray(global_position + Vector3.UP, side * 0.95)
+		if not hit.is_empty() and absf((hit.normal as Vector3).y) < 0.28:
 			return hit.normal as Vector3
 	return Vector3.ZERO
 

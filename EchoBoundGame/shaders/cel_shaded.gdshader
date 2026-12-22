@@ -37,7 +37,7 @@ void fragment() {
 	vec3 surface_rgb = clamp(tex_rgb * vtx_rgb * base_color.rgb * instance_tint.rgb, vec3(0.0), vec3(1.5));
 
 	if (use_box_edge_lines) {
-		vec2 uv_deriv = max(fwidth(UV), vec2(0.0001));
+		vec2 uv_deriv = clamp(fwidth(UV), vec2(0.0001), vec2(0.045));
 		vec2 edge_dist = max(min(UV, 1.0 - UV), vec2(0.0));
 		vec2 edge_aa = smoothstep(vec2(0.0), uv_deriv * edge_thickness, edge_dist);
 		float edge_mask = clamp((1.0 - min(edge_aa.x, edge_aa.y)) * edge_strength, 0.0, 1.0);

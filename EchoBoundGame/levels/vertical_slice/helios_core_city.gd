@@ -1036,7 +1036,7 @@ func _ready() -> void:
 	city_style.call("setup", self)
 	day_night = DayNightScript.new()
 	day_night.name = "DayNightCycle"
-	day_night.set("start_hour", 20.0)
+	day_night.set("start_hour", 17.6)
 	day_night.set("cycle_seconds", 3600.0)
 	add_child(day_night)
 	var root := get_parent()

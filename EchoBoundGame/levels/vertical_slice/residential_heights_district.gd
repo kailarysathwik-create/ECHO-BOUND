@@ -145,17 +145,16 @@ static func _sign(parent: Node3D, text: String, pos: Vector3, rot_y: float, col:
 static func _build_ground_and_drainage(
 	grp: Node3D, box_fn: Callable, mat: ShaderMaterial
 ) -> void:
-	# Continuous pedestrian concrete slab covering promenade, buildings, and back courtyard alley
+	# Non-overlapping decks: top = +0.04 across [-104.5..-60.5, -134..+58]
 	_box(
 		grp, "ResDistrictDeck", Vector3(44.0, 0.24, 152.0),
-		Vector3(-82.5, -0.10, -18.0), COL_CONCRETE.darkened(0.08), box_fn, mat
+		Vector3(-82.5, -0.08, -18.0), COL_CONCRETE.darkened(0.08), box_fn, mat
 	)
-	# North filler apron sealing ground cleanly out to NorthWall (z = -136)
 	_box(
-		grp, "ResNorthApron", Vector3(46.0, 0.24, 44.0),
-		Vector3(-83.0, -0.10, -114.0), COL_CONCRETE.darkened(0.14), box_fn, mat
+		grp, "ResNorthApron", Vector3(44.0, 0.24, 40.0),
+		Vector3(-82.5, -0.08, -114.0), COL_CONCRETE.darkened(0.14), box_fn, mat
 	)
-	# Slightly lighter raised front promenade sidewalk slabs (expansion-joint rhythm)
+	# Slightly lighter raised front promenade sidewalk slabs (top = +0.10, zero Z-fight)
 	for si in range(9):
 		var zc: float = -82.0 + float(si) * 16.0
 		var slab_col: Color = COL_CONCRETE if si % 2 == 0 else COL_CONCRETE.lightened(0.08)
@@ -465,20 +464,68 @@ static func _build_street_details(
 			grp, "ResDoorPkg_%.0f" % pz, Vector3(0.62, 0.44, 0.56),
 			Vector3(-63.4, 0.32, pz), COL_RUST, box_fn, mat, 0.0, false
 		)
+	# Fill empty north Residential plaza with a courier canopy stall, cargo crates & conduit arch
+	_box(
+		grp, "ResNorthStallBase", Vector3(12.0, 0.3, 8.0),
+		Vector3(-76.0, 0.18, -104.0), COL_STEEL, box_fn, mat
+	)
+	_box(
+		grp, "ResNorthStallRoof", Vector3(12.4, 0.32, 8.4),
+		Vector3(-76.0, 3.8, -104.0), COL_GRAPHITE, box_fn, mat, 0.0, false
+	)
+	_box(
+		grp, "ResNorthStallGlow", Vector3(10.0, 0.22, 0.22),
+		Vector3(-76.0, 3.55, -99.8), COL_AMBER, box_fn, mat, 0.85, false
+	)
+	for cz: float in [-56.0, -18.0, 12.0]:
+		_box(
+			grp, "ResBladeSign_%.0f" % cz, Vector3(0.24, 4.2, 1.35),
+			Vector3(-63.0, 7.6, cz), COL_CYAN if cz < -30.0 else COL_AMBER,
+			box_fn, mat, 0.72, false
+		)
+	# Overhead futuristic conduit arches linking front & courtyard apartment rows
+	for az: float in [-60.0, -28.0, 6.0]:
+		_box(
+			grp, "ResConduitArch_%.0f" % az, Vector3(10.0, 0.42, 0.48),
+			Vector3(-82.0, 9.5, az), COL_GRAPHITE, box_fn, mat, 0.0, false
+		)
+		_box(
+			grp, "ResConduitGlow_%.0f" % az, Vector3(9.6, 0.14, 0.56),
+			Vector3(-82.0, 9.4, az), COL_CYAN, box_fn, mat, 0.65, false
+		)
 	_sign(grp, "RESIDENTIAL HEIGHTS", Vector3(-61.5, 14.2, -38.5), 90.0, COL_AMBER)
 
 
 static func _build_parkour_network(
 	grp: Node3D, box_fn: Callable, mat: ShaderMaterial
 ) -> void:
-	# Ground-to-rooftop maintenance ramp rising cleanly onto ResBlock_2 (-70, 12, -44)
+	# Grounded maintenance ramp with entry pad, support bents & side rails onto ResBlock_2
+	_box(
+		grp, "ResRampEntryPad", Vector3(4.6, 0.16, 4.2),
+		Vector3(-61.8, 0.12, -16.8), COL_CONCRETE, box_fn, mat
+	)
 	_box(
 		grp, "ResAccessRamp", Vector3(3.4, 0.45, 22.8),
 		Vector3(-61.8, 6.0, -27.5), COL_STEEL, box_fn, mat, 0.0, true, Vector3(31.5, 0.0, 0.0)
 	)
+	for side_x in [-1.62, 1.62]:
+		_box(
+			grp, "ResRampRail_%.2f" % side_x, Vector3(0.14, 0.95, 22.8),
+			Vector3(-61.8 + side_x, 6.55, -27.5), COL_GRAPHITE,
+			box_fn, mat, 0.0, false, Vector3(31.5, 0.0, 0.0)
+		)
+	for bp: Array in [[-23.0, 3.0], [-28.0, 6.0], [-33.0, 9.2]]:
+		_box(
+			grp, "ResRampPier_%.0f" % bp[0], Vector3(3.2, float(bp[1]), 0.55),
+			Vector3(-61.8, float(bp[1]) * 0.5, float(bp[0])), COL_GRAPHITE, box_fn, mat
+		)
 	_box(
 		grp, "ResLandingDeck", Vector3(9.5, 0.5, 6.5),
 		Vector3(-63.5, 11.8, -38.5), COL_GRAPHITE, box_fn, mat
+	)
+	_box(
+		grp, "ResDeckLeg", Vector3(0.85, 11.6, 0.85),
+		Vector3(-59.5, 5.8, -36.0), COL_GRAPHITE, box_fn, mat
 	)
 	# Elevated rooftop skywalk linking ResBlock_0 (-71, 14, 12) and ResBlock_1 (-71, 18, -18)
 	_box(

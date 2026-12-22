@@ -137,21 +137,21 @@ static func _sign(parent: Node3D, text: String, pos: Vector3, rot_y: float, col:
 static func _build_quay_and_markings(
 	grp: Node3D, box_fn: Callable, mat: ShaderMaterial
 ) -> void:
-	# Concrete industrial pier deck covering warehouses, service yards, and waterfront
+	# Non-overlapping concrete industrial pier deck (z = +79..+163, top = +0.04)
 	_box(
-		grp, "HarborPierDeck", Vector3(212.0, 1.0, 88.0),
-		Vector3(36.0, -0.5, 118.0), COL_CONCRETE.darkened(0.16), box_fn, mat
+		grp, "HarborPierDeck", Vector3(248.0, 1.0, 84.0),
+		Vector3(54.0, -0.46, 121.0), COL_CONCRETE.darkened(0.16), box_fn, mat
 	)
-	# Painted loading bay aprons and drainage grate strip (zero emission)
+	# Painted loading bay aprons and drainage grate strip (top = +0.08, zero Z-fight)
 	for lx: float in [-34.0, 18.0, 76.0]:
 		_box(
 			grp, "LoadingPad_%.0f" % lx, Vector3(12.0, 0.05, 8.0),
-			Vector3(lx, 0.025, 98.5), COL_CONCRETE.lightened(0.08), box_fn, mat, 0.0, false
+			Vector3(lx, 0.06, 98.5), COL_CONCRETE.lightened(0.08), box_fn, mat, 0.0, false
 		)
 		for sx in [-5.8, 5.8]:
 			_box(
 				grp, "BayLine_%.0f_%.1f" % [lx, sx], Vector3(0.35, 0.06, 7.6),
-				Vector3(lx + sx, 0.03, 98.5), COL_AMBER, box_fn, mat, 0.0, false
+				Vector3(lx + sx, 0.07, 98.5), COL_AMBER, box_fn, mat, 0.0, false
 			)
 	_box(
 		grp, "QuayDrainStrip", Vector3(198.0, 0.06, 0.65),
@@ -288,6 +288,38 @@ static func _build_street_details(
 		grp, "IndEchoSeam", Vector3(2.8, 0.04, 0.35),
 		Vector3(61.5, 0.025, 112.0), COL_CYAN, box_fn, mat, 0.55, false
 	)
+	# Fill open east/west yards with fuel silos, floodlight towers & container lanes
+	for sx: float in [-54.0, 96.0, 142.0]:
+		_box(
+			grp, "IndSilo_%.0f" % sx, Vector3(6.2, 13.5, 6.2),
+			Vector3(sx, 6.75, 96.0), COL_MIST.darkened(0.14), box_fn, mat
+		)
+		_box(
+			grp, "IndSiloBand_%.0f" % sx, Vector3(6.5, 1.2, 6.5),
+			Vector3(sx, 10.2, 96.0), COL_RUST, box_fn, mat, 0.0, false
+		)
+		_box(
+			grp, "IndSiloBeacon_%.0f" % sx, Vector3(0.8, 0.5, 0.8),
+			Vector3(sx, 13.75, 96.0), COL_AMBER, box_fn, mat, 0.95, false
+		)
+	for fx: float in [-36.0, 62.0, 128.0]:
+		_box(
+			grp, "IndFloodPole_%.0f" % fx, Vector3(0.55, 14.0, 0.55),
+			Vector3(fx, 7.0, 140.0), COL_GRAPHITE, box_fn, mat
+		)
+		_box(
+			grp, "IndFloodHead_%.0f" % fx, Vector3(2.8, 0.7, 0.8),
+			Vector3(fx, 14.1, 140.0), COL_AMBER, box_fn, mat, 0.95, false
+		)
+	for cx: float in [132.0, 152.0]:
+		_box(
+			grp, "IndYardContA_%.0f" % cx, Vector3(7.0, 2.8, 3.0),
+			Vector3(cx, 1.4, 122.0), COL_RUST if cx < 140.0 else COL_STEEL, box_fn, mat
+		)
+		_box(
+			grp, "IndYardContB_%.0f" % cx, Vector3(7.0, 2.8, 3.0),
+			Vector3(cx, 4.2, 122.0), COL_GREEN, box_fn, mat
+		)
 	for lx: float in [-38.0, 4.0, 36.0, 82.0, 116.0]:
 		_mount(grp, LAMP_SCENE, "HarborLamp_%.0f" % lx, Vector3(lx, 0.0, 152.0), 0.0, Vector3.ZERO, 1.1)
 
@@ -295,11 +327,26 @@ static func _build_street_details(
 static func _build_pipelines_and_cranes(
 	grp: Node3D, box_fn: Callable, mat: ShaderMaterial
 ) -> void:
-	# Ground-to-roof warehouse ramp ascending onto HarborWhse_1 (18, 12, 118)
+	# Grounded warehouse ramp with entry pad, support piers & side safety rails
+	_box(
+		grp, "HarborRampEntry", Vector3(4.6, 0.16, 4.8),
+		Vector3(54.8, 0.12, 118.0), COL_CONCRETE, box_fn, mat
+	)
 	_box(
 		grp, "HarborRoofRamp", Vector3(24.0, 0.45, 4.4),
 		Vector3(43.5, 6.0, 118.0), COL_RUST, box_fn, mat, 0.0, true, Vector3(0.0, 0.0, -30.0)
 	)
+	for side_z in [-2.12, 2.12]:
+		_box(
+			grp, "HarborRampRail_%.2f" % side_z, Vector3(24.0, 0.9, 0.14),
+			Vector3(43.5, 6.55, 118.0 + side_z), COL_GRAPHITE,
+			box_fn, mat, 0.0, false, Vector3(0.0, 0.0, -30.0)
+		)
+	for hp: Array in [[48.5, 2.85], [43.5, 5.75], [38.0, 8.95]]:
+		_box(
+			grp, "HarborRampPier_%.1f" % hp[0], Vector3(0.65, float(hp[1]), 4.2),
+			Vector3(float(hp[0]), float(hp[1]) * 0.5, 118.0), COL_GRAPHITE, box_fn, mat
+		)
 	# Large collared horizontal pipelines running between processing zones (distinctive silhouette)
 	for px: float in [-49.0, -43.0, 56.0, 62.0]:
 		_mount(

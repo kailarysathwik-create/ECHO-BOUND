@@ -166,7 +166,6 @@ static func _build_kiosks_and_benches(
 		Vector3(16.0, 0.2, 9.8), Vector3(32.0, 0.2, 9.8), Vector3(54.0, 0.2, 9.8),
 		Vector3(-9.8, 0.2, 14.0), Vector3(-9.8, 0.2, 34.0), Vector3(9.8, 0.2, -16.0),
 		Vector3(9.8, 0.2, 46.0), Vector3(78.0, 0.2, 10.0), Vector3(26.0, 0.2, -9.8),
-		Vector3(-25.0, 10.0, 25.2),
 	]
 	for bi in bench_pts.size():
 		var b_node := Node3D.new()
@@ -227,27 +226,20 @@ static func _build_rooftop_catwalks_and_signs(
 	mat: ShaderMaterial,
 	night_lamps: Array[MeshInstance3D],
 ) -> void:
-	_box(
-		"CourierCatwalkW", Vector3(11.0, 0.4, 3.2), Vector3(-35.0, 12.2, 17.5),
-		Color(0.32, 0.36, 0.46), parent, box_fn, mat, 0.0, true
-	)
-	var b1 := _box(
-		"Billboard_Helios", Vector3(14.0, 5.0, 0.4), Vector3(30.0, 84.5, -10.5),
-		Color(0.08, 0.90, 1.0), parent, box_fn, mat, 1.8
-	)
-	var b2 := _box(
-		"Billboard_Corp1", Vector3(10.0, 3.6, 0.4), Vector3(75.0, 53.5, -15.5),
-		Color(0.98, 0.24, 0.78), parent, box_fn, mat, 1.8
-	)
-	var b3 := _box(
-		"SafehouseNeonSign", Vector3(4.5, 0.9, 0.25), Vector3(-25.0, 14.8, 16.0),
-		Color(0.18, 0.96, 0.88), parent, box_fn, mat, 2.0
-	)
-	night_lamps.append(b1)
-	night_lamps.append(b2)
-	night_lamps.append(b3)
+	# Grounded futuristic Central Core plaza light pylons & cyber crates (no floating sky props!)
+	for px: float in [-16.0, 16.0]:
+		var pylon := _box(
+			"PlazaArchPylon_%.0f" % px, Vector3(0.7, 7.2, 0.7),
+			Vector3(px, 3.6, -42.0), Color(0.125, 0.169, 0.208), parent, box_fn, mat, 0.0, true
+		)
+		var strip := _box(
+			"PlazaArchStrip_%.0f" % px, Vector3(0.24, 6.2, 0.82),
+			Vector3(px, 3.7, -42.0), Color(0.157, 0.725, 0.910), parent, box_fn, mat, 0.95
+		)
+		night_lamps.append(strip)
+		pylon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
-	for ci: Vector3 in [Vector3(-18.5, 10.0, 15.0), Vector3(-31.5, 10.0, 26.0)]:
+	for ci: Vector3 in [Vector3(-12.5, 0.0, -34.0), Vector3(12.0, 0.0, -28.0)]:
 		var crate := SCIFI_CRATE_SCENE.instantiate() as Node3D
 		if crate:
 			crate.position = ci
@@ -260,15 +252,16 @@ static func _build_city_improv_props(
 	mat: ShaderMaterial,
 	night_lamps: Array[MeshInstance3D],
 ) -> void:
-	# Sculta rooftop turbine units across courier & corporate roofs
-	for idx in 6:
-		var pts: Array[Vector3] = [
-			Vector3(-48.0, 14.0, 18.0), Vector3(-5.0, 20.0, 14.5),
-			Vector3(12.0, 22.0, 6.0), Vector3(52.0, 30.0, 36.0),
-			Vector3(82.0, 25.0, 62.0), Vector3(-42.0, 12.0, 112.0),
-		]
+	# Grounded Sculta rooftop turbines placed directly on real Central Core building roofs (A..G)
+	var roof_turb_pts: Array[Vector3] = [
+		Vector3(-23.0, 7.0, -23.0), Vector3(-17.0, 7.5, -3.0),
+		Vector3(-23.0, 8.5, 22.0), Vector3(5.0, 10.0, 22.0),
+		Vector3(27.0, 11.5, 22.0), Vector3(27.0, 9.0, -24.0),
+	]
+	for idx in roof_turb_pts.size():
 		var turb := _spawn_sculta_prop(
-			TURBINE_SCENE, "RoofTurbine_%d" % idx, pts[idx], parent, Color.WHITE, float(idx) * 45.0
+			TURBINE_SCENE, "RoofTurbine_%d" % idx, roof_turb_pts[idx],
+			parent, Color.WHITE, float(idx) * 45.0
 		)
 		var sb := StaticBody3D.new()
 		var cs := CollisionShape3D.new()
@@ -279,31 +272,13 @@ static func _build_city_improv_props(
 		sb.add_child(cs)
 		turb.add_child(sb)
 
-	# Elevated pedestrian corporate skybridges + avenue neon storefronts + parked cyber sedans
-	_box(
-		"SkybridgeCorpA", Vector3(28.0, 0.5, 3.6), Vector3(52.0, 34.0, -28.0),
-		Color(0.28, 0.34, 0.44), parent, box_fn, mat, 0.0, true
-	)
-	night_lamps.append(_box(
-		"SkybridgeTrimA", Vector3(27.5, 0.25, 3.8), Vector3(52.0, 33.7, -28.0),
-		Color(0.14, 0.92, 1.0), parent, box_fn, mat, 1.7
-	))
-	_box(
-		"SkybridgeCommB", Vector3(3.6, 0.5, 22.0), Vector3(85.0, 18.0, 40.0),
-		Color(0.28, 0.34, 0.44), parent, box_fn, mat, 0.0, true
-	)
-
-	var awnings: Array = [
-		[Vector3(10.0, 4.2, -1.0), Color(0.14, 0.94, 1.0)],
-		[Vector3(60.0, 4.2, 78.0), Color(0.98, 0.34, 0.72)],
-		[Vector3(86.0, 4.2, 49.0), Color(1.0, 0.68, 0.24)],
-	]
-	for ai in awnings.size():
-		var a_mi := _box(
-			"StoreAwning_%d" % ai, Vector3(12.0, 0.35, 2.8),
-			awnings[ai][0], awnings[ai][1], parent, box_fn, mat, 1.5
+	# Grounded avenue cyber bollards framing Central Core plaza approaches
+	for bx: float in [-30.0, -14.0, 14.0, 30.0]:
+		var bol := _box(
+			"CoreBollardN_%.0f" % bx, Vector3(0.32, 1.05, 0.32),
+			Vector3(bx, 0.525, -40.5), Color(0.157, 0.725, 0.910), parent, box_fn, mat, 0.85
 		)
-		night_lamps.append(a_mi)
+		night_lamps.append(bol)
 
 	var parked: Array = [
 		[Vector3(18.0, 0.0, 6.8), Color(0.18, 0.72, 0.92), 180.0],
@@ -323,17 +298,6 @@ static func _build_city_improv_props(
 		cs.position = Vector3(0.0, 0.65, 0.0)
 		sb.add_child(cs)
 		pk.add_child(sb)
-
-	# Sector-07 Phase E Facility Access Gate on CommPlaza1 (100, 15, 20)
-	_box(
-		"Sector07GateFrame", Vector3(0.6, 4.6, 5.2), Vector3(106.0, 17.3, 20.0),
-		Color(0.18, 0.22, 0.30), parent, box_fn, mat, 0.0, true
-	)
-	var gate_core := _box(
-		"Sector07GateBeacon", Vector3(0.4, 3.6, 3.8), Vector3(105.6, 17.0, 20.0),
-		Color(0.96, 0.22, 0.72), parent, box_fn, mat, 2.2
-	)
-	night_lamps.append(gate_core)
 
 
 static func _build_street_traffic(

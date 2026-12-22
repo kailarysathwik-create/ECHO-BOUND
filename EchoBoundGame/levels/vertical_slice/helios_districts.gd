@@ -16,6 +16,10 @@ const SkylineDistrictScript := preload(
 const EchoFringeScript := preload(
 	"res://levels/vertical_slice/echo_fringe_district.gd"
 )
+const LAMP_SCENE := preload("res://assets/city/street_lamp.glb")
+const KIOSK_SCENE := preload("res://assets/city/cyber_kiosk.glb")
+const SEDAN_SCENE := preload("res://assets/vehicles/cyber_sedan.glb")
+const CelLib := preload("res://materials/cel_material_library.gd")
 
 
 static func build_all(city: Node3D, box_fn: Callable, mat: ShaderMaterial) -> void:
@@ -116,25 +120,72 @@ static func _build_district_connections(
 		box_fn, mat, 0.85, true, Vector3(0.0, 0.0, -10.2)
 	)
 	_tag_group(west_echo, &"echo")
-	# Connector boulevard linking north avenue (-76..-134) straight into Echo Fringe checkpoint
+	# Non-overlapping North boulevard linking asphalt (-79) cleanly to Echo Fringe (-134)
 	_box(
-		grp, "NorthFringeConnector", Vector3(114.0, 0.24, 58.0),
-		Vector3(-18.0, -0.10, -105.0), Color(0.32, 0.35, 0.38), box_fn, mat
+		grp, "NorthFringeConnector", Vector3(99.5, 0.24, 55.0),
+		Vector3(-10.75, -0.08, -106.5), Color(0.28, 0.31, 0.36), box_fn, mat
 	)
 	for cz: float in [-86.0, -100.0, -114.0, -126.0]:
 		_box(
-			grp, "NorthDash_%.0f" % cz, Vector3(0.38, 0.04, 6.0),
-			Vector3(-18.0, 0.04, cz), Color(0.663, 0.718, 0.722), box_fn, mat, 0.0, false
+			grp, "NorthDash_%.0f" % cz, Vector3(0.38, 0.05, 6.0),
+			Vector3(-18.0, 0.065, cz), Color(0.663, 0.718, 0.722), box_fn, mat, 0.0, false
 		)
 	for side_x in [-27.5, -8.5]:
 		_box(
-			grp, "NorthCurb_%.1f" % side_x, Vector3(0.48, 0.16, 56.0),
-			Vector3(side_x, 0.08, -105.0), Color(0.467, 0.482, 0.482), box_fn, mat, 0.0, false
+			grp, "NorthCurb_%.1f" % side_x, Vector3(0.55, 0.18, 53.0),
+			Vector3(side_x, 0.09, -106.5), Color(0.467, 0.482, 0.482), box_fn, mat, 0.0, false
 		)
+	# Futuristic North Transit Arch pylons, glowing guide rails, kiosks, lamps & parked sedans
+	for az: float in [-92.0, -116.0]:
+		for sx in [-29.0, -7.0]:
+			_box(
+				grp, "NorthArchLeg_%.0f_%.0f" % [az, sx], Vector3(1.1, 8.8, 1.1),
+				Vector3(sx, 4.4, az), Color(0.125, 0.169, 0.208), box_fn, mat
+			)
+		_box(
+			grp, "NorthArchBeam_%.0f" % az, Vector3(23.0, 0.85, 1.2),
+			Vector3(-18.0, 8.6, az), Color(0.20, 0.26, 0.34), box_fn, mat
+		)
+		_box(
+			grp, "NorthArchNeon_%.0f" % az, Vector3(18.0, 0.24, 1.32),
+			Vector3(-18.0, 8.5, az), Color(0.157, 0.725, 0.910), box_fn, mat, 0.85, false
+		)
+	# Fill open west & east flanks of NorthFringeConnector with transit hubs & planters
+	for kx: float in [-48.0, -37.0, 4.0]:
+		_box(
+			grp, "NorthHubBase_%.0f" % kx, Vector3(6.8, 0.32, 9.0),
+			Vector3(kx, 0.16, -104.0), Color(0.325, 0.388, 0.416), box_fn, mat
+		)
+		_box(
+			grp, "NorthHubCanopy_%.0f" % kx, Vector3(6.4, 0.32, 7.2),
+			Vector3(kx, 3.8, -104.0), Color(0.125, 0.169, 0.208), box_fn, mat, 0.0, false
+		)
+		_box(
+			grp, "NorthHubTrim_%.0f" % kx, Vector3(5.6, 0.16, 7.4),
+			Vector3(kx, 3.65, -104.0), Color(0.157, 0.725, 0.910), box_fn, mat, 0.72, false
+		)
+	for px: float in [-44.0, -34.0, 2.0]:
+		var kiosk := KIOSK_SCENE.instantiate() as Node3D
+		if kiosk:
+			kiosk.position = Vector3(px, 0.06, -114.0)
+			grp.add_child(kiosk)
+			CelLib.apply_sculta_cel(kiosk, Color.WHITE, 1.2)
+		var lamp := LAMP_SCENE.instantiate() as Node3D
+		if lamp:
+			lamp.position = Vector3(px + 2.5, 0.06, -94.0)
+			grp.add_child(lamp)
+			CelLib.apply_sculta_cel(lamp, Color.WHITE, 1.1)
+	for car_pos: Vector3 in [Vector3(-42.0, 0.04, -124.0), Vector3(-2.0, 0.04, -124.0)]:
+		var car := SEDAN_SCENE.instantiate() as Node3D
+		if car:
+			car.position = car_pos
+			car.rotation_degrees.y = 90.0
+			grp.add_child(car)
+			CelLib.apply_sculta_cel(car, Color(0.28, 0.42, 0.56), 1.1)
 	# Pedestrian boulevard linking Skyline District podium east-west toward Central Core
 	_box(
 		grp, "EastDistrictWalk", Vector3(26.0, 0.24, 8.0),
-		Vector3(52.0, -0.06, -48.0), Color(0.467, 0.482, 0.482), box_fn, mat
+		Vector3(52.0, -0.05, -48.0), Color(0.467, 0.482, 0.482), box_fn, mat
 	)
 	for side_z in [-52.0, -44.0]:
 		_box(

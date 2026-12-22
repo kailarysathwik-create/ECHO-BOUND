@@ -9,6 +9,23 @@ var _collected: int = 0
 
 func build(box_fn: Callable, parkour_mat: ShaderMaterial, city_mat: ShaderMaterial) -> void:
 	name = "PhaseCRooftopCourse"
+	# Grounded parkour pillars anchoring West & Skyline express fixtures cleanly to ground
+	var steel := Color(0.20, 0.24, 0.30)
+	for gp: Array in [
+		["WestGapLegL", Vector3(-44.4, 7.8, 25.0), 15.6],
+		["WestGapLegR", Vector3(-40.6, 7.8, 26.5), 15.6],
+		["Block4Leg", Vector3(-13.8, 5.1, 14.2), 10.2],
+		["PlazaPadLeg", Vector3(95.0, 7.55, 20.0), 15.1],
+		["SkyBridgeLegA", Vector3(54.0, 9.2, 25.0), 18.4],
+		["SkyBridgeLegB", Vector3(82.0, 12.6, 25.0), 25.2],
+		["MonorailPlatLeg", Vector3(32.0, 13.1, 34.0), 26.2],
+	]:
+		_box(gp[0], Vector3(1.1, float(gp[2]), 1.1), gp[1], steel, box_fn, city_mat)
+	for sp: Array in [
+		["SkyWallLegL", Vector3(4.2, 11.4, 13.0), 22.8],
+		["SkyWallLegR", Vector3(6.2, 11.4, 16.8), 22.8],
+	]:
+		_box(sp[0], Vector3(0.75, float(sp[2]), 0.75), sp[1], steel, box_fn, city_mat)
 	_build_courier_west_route(box_fn, parkour_mat, city_mat)
 	_build_skyline_express_route(box_fn, parkour_mat, city_mat)
 	_spawn_flow_beacons(box_fn, parkour_mat)

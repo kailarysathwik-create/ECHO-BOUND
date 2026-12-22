@@ -122,16 +122,16 @@ static func _sign(parent: Node3D, text: String, pos: Vector3, rot_y: float, col:
 static func _build_outer_checkpoint(
 	grp: Node3D, box_fn: Callable, mat: ShaderMaterial
 ) -> void:
-	# Continuous cracked concrete ground spanning Echo Fringe north to NorthWall (z = -228)
+	# Non-overlapping cracked concrete deck (z = -227..-134, top = +0.04)
 	_box(
-		grp, "FringeGroundDeck", Vector3(286.0, 0.24, 98.0),
-		Vector3(38.0, -0.10, -178.0), COL_CONCRETE.darkened(0.20), box_fn, mat
+		grp, "FringeGroundDeck", Vector3(286.0, 0.24, 93.0),
+		Vector3(38.0, -0.08, -180.5), COL_CONCRETE.darkened(0.20), box_fn, mat
 	)
-	# Restricted access lane patches & sparse moss seams breaking up concrete expanse
+	# Restricted access lane patches (top = +0.075, zero Z-fight!)
 	for zi in [-144.0, -164.0, -184.0]:
 		_box(
 			grp, "FringeRoadPatch_%.0f" % zi, Vector3(16.0, 0.05, 14.0),
-			Vector3(-18.0, 0.025, zi), COL_GRAPHITE.lightened(0.08), box_fn, mat, 0.0, false
+			Vector3(-18.0, 0.05, zi), COL_GRAPHITE.lightened(0.08), box_fn, mat, 0.0, false
 		)
 	# Deactivated security checkpoint archway guarding the entrance road (z = -134)
 	_box(
@@ -238,11 +238,26 @@ static func _build_research_complex(
 		grp, "FringeBridgeBand", Vector3(22.0, 0.45, 6.0),
 		Vector3(-18.0, 10.6, -176.0), COL_CYAN, box_fn, mat, 0.42, false
 	)
-	# Walkable ramp climbing onto West Research Wing observation roof (y = 11.5)
+	# Grounded ramp with entry pad, support piers & side rails onto West Research Wing
+	_box(
+		grp, "FringeRampEntry", Vector3(4.8, 0.16, 4.4),
+		Vector3(-42.0, 0.12, -146.8), COL_CONCRETE.darkened(0.14), box_fn, mat
+	)
 	_box(
 		grp, "FringeRoofRamp", Vector3(4.2, 0.45, 21.0),
 		Vector3(-42.0, 5.75, -157.0), COL_STEEL, box_fn, mat, 0.0, true, Vector3(31.0, 0.0, 0.0)
 	)
+	for side_x in [-2.02, 2.02]:
+		_box(
+			grp, "FringeRampRail_%.2f" % side_x, Vector3(0.14, 0.9, 21.0),
+			Vector3(-42.0 + side_x, 6.28, -157.0), COL_GRAPHITE,
+			box_fn, mat, 0.0, false, Vector3(31.0, 0.0, 0.0)
+		)
+	for fp: Array in [[-152.5, 2.85], [-157.5, 5.75], [-162.5, 8.75]]:
+		_box(
+			grp, "FringeRampPier_%.1f" % fp[0], Vector3(3.8, float(fp[1]), 0.6),
+			Vector3(-42.0, float(fp[1]) * 0.5, float(fp[0])), COL_GRAPHITE, box_fn, mat
+		)
 	# Nearly-pristine contrasting white/mist annex sitting eerily undamaged to the east
 	_box(
 		grp, "FringePristineAnnex", Vector3(22.0, 14.0, 18.0),
@@ -294,14 +309,39 @@ static func _build_deep_fringe_monoliths(
 			grp, MONOLITH_SCENE, "EchoMonolith_%d" % i,
 			pts[i], float(i) * 35.0, Vector3(2.6, 5.8, 2.6), 1.05
 		)
-	# Subtle sunken plinth connecting the three containment pylons
+	# Fill empty east & west Fringe yards with abandoned bunkers, broken pylons & rubble slabs
+	for bx: float in [-84.0, -56.0, 74.0, 108.0, 146.0]:
+		var bz: float = -194.0 if bx < 0.0 else -168.0
+		_box(
+			grp, "FringeBunker_%.0f" % bx, Vector3(14.0, 6.2, 12.0),
+			Vector3(bx, 3.1, bz), COL_CONCRETE.darkened(0.16), box_fn, mat
+		)
+		_box(
+			grp, "FringeBunkerCap_%.0f" % bx, Vector3(14.6, 0.5, 12.6),
+			Vector3(bx, 6.3, bz), COL_GRAPHITE, box_fn, mat, 0.0, false
+		)
+		_mount(
+			grp, PLANTER_SCENE, "FringeBunkMoss_%.0f" % bx,
+			Vector3(bx + 8.0, 0.04, bz + 4.0), 30.0, Vector3(2.3, 0.9, 1.3), 0.0
+		)
+	for px: float in [-58.0, 20.0, 88.0, 124.0]:
+		_box(
+			grp, "FringePylon_%.0f" % px, Vector3(0.9, 9.5, 0.9),
+			Vector3(px, 4.75, -206.0), COL_GRAPHITE, box_fn, mat, 0.0, true,
+			Vector3(6.0, 0.0, -10.0 if px < 0.0 else 8.0)
+		)
+		_box(
+			grp, "FringePylonSeam_%.0f" % px, Vector3(0.32, 3.2, 1.0),
+			Vector3(px, 6.8, -206.0), COL_CYAN, box_fn, mat, 0.55, false,
+			Vector3(6.0, 0.0, -10.0 if px < 0.0 else 8.0)
+		)
 	_box(
 		grp, "FringeCorePad", Vector3(14.0, 0.22, 14.0),
-		Vector3(-18.0, 0.11, -202.0), COL_GRAPHITE, box_fn, mat
+		Vector3(-18.0, 0.14, -202.0), COL_GRAPHITE, box_fn, mat
 	)
 	_box(
 		grp, "FringeCoreSeam", Vector3(6.2, 0.06, 0.35),
-		Vector3(-18.0, 0.23, -202.0), COL_CYAN, box_fn, mat, 0.62, false
+		Vector3(-18.0, 0.28, -202.0), COL_CYAN, box_fn, mat, 0.72, false
 	)
 	var area := Area3D.new()
 	area.name = "FringeAnomalyField"
