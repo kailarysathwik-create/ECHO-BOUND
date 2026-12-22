@@ -5,8 +5,8 @@ extends Node
 
 const INCIDENT_CINEMATIC_SCENE := "res://levels/cinematics/IncidentCinematic.tscn"
 
-@export var bounds_min := Vector2(-102.0, -133.0)
-@export var bounds_max := Vector2(153.0, 183.0)
+@export var bounds_min := Vector2(-102.0, -224.0)
+@export var bounds_max := Vector2(178.0, 183.0)
 @export var sky_ceiling_y: float = 95.0
 @export var car_brake_dist: float = 8.0
 @export var train_alert_dist: float = 70.0

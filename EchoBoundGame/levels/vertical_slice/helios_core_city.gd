@@ -753,7 +753,7 @@ func _interactables() -> void:
 
 func _add_dispatch_terminals_and_npcs(dlg_ui: CanvasLayer) -> void:
 	for dp: Vector3 in [
-		Vector3(3.2, 0.0, -28.0), Vector3(-46.0, 0.0, -20.0), Vector3(0.0, 0.0, 96.0)
+		Vector3(3.2, 0.0, -28.0), Vector3(-62.5, 0.10, -16.5), Vector3(0.0, 0.0, 96.0)
 	]:
 		var board := Interact.Terminal.new()
 		board.name = "DispatchTerminal_%.0f" % dp.z
@@ -977,13 +977,23 @@ func _distant_skyline() -> void:
 	m.mesh = b
 	var n := 110
 	m.instance_count = n
-	for i in n:
-		var a := rng.randf() * TAU
-		var r := rng.randf_range(150, 270)
-		var s := Vector3(rng.randf_range(12, 26), rng.randf_range(30, 100), rng.randf_range(12, 26))
+	var placed := 0
+	var attempts := 0
+	while placed < n and attempts < 1200:
+		attempts += 1
+		var px := rng.randf_range(-340.0, 410.0)
+		var pz := rng.randf_range(-420.0, 140.0)
+		# Keep distant filler towers strictly outside all 4 playable districts & open south bay
+		if px > -128.0 and px < 208.0 and pz > -256.0 and pz < 210.0:
+			continue
+		if pz > 120.0 and px > -130.0 and px < 190.0:
+			continue
+		var s := Vector3(rng.randf_range(14, 28), rng.randf_range(34, 112), rng.randf_range(14, 28))
 		m.set_instance_transform(
-			i, Transform3D(Basis.from_scale(s), Vector3(cos(a) * r, s.y / 2, sin(a) * r))
+			placed, Transform3D(Basis.from_scale(s), Vector3(px, s.y * 0.5, pz))
 		)
+		placed += 1
+	m.visible_instance_count = placed
 	inst.multimesh = m
 	inst.material_override = mat("distant")
 	add_child(inst)

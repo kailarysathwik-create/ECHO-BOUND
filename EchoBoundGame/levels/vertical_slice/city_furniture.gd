@@ -377,21 +377,21 @@ static func build_boundaries_and_transit(
 	var warn_col := Color(1.0, 0.34, 0.20)
 	var quay_col := Color(0.34, 0.36, 0.40)
 
-	# Perimeter seawall / containment around playable bounds [-106..156, -136..186]
+	# Perimeter seawall / containment around playable bounds [-106..182, -228..186]
 	var segments: Array = [
-		["WestWall", Vector3(3.0, 14.0, 326.0), Vector3(-106.0, 7.0, 25.0), wall_col],
-		["EastWall", Vector3(3.0, 14.0, 326.0), Vector3(156.0, 7.0, 25.0), wall_col],
-		["NorthWall", Vector3(266.0, 14.0, 3.0), Vector3(25.0, 7.0, -136.0), wall_col],
-		["SouthHarborQuay", Vector3(266.0, 10.0, 4.0), Vector3(25.0, 5.0, 186.0), quay_col],
+		["WestWall", Vector3(3.0, 14.0, 418.0), Vector3(-106.0, 7.0, -21.0), wall_col],
+		["EastWall", Vector3(3.0, 14.0, 418.0), Vector3(182.0, 7.0, -21.0), wall_col],
+		["NorthWall", Vector3(292.0, 14.0, 3.0), Vector3(38.0, 7.0, -228.0), wall_col],
+		["SouthHarborQuay", Vector3(292.0, 10.0, 4.0), Vector3(38.0, 5.0, 186.0), quay_col],
 	]
 	for seg: Array in segments:
 		_box(seg[0], seg[1], seg[2], seg[3], bounds, box_fn, mat, 0.0, true)
 
 	for inv: Array in [
-		["WestSkyClip", Vector3(2.0, 140.0, 336.0), Vector3(-105.0, 68.0, 25.0)],
-		["EastSkyClip", Vector3(2.0, 140.0, 336.0), Vector3(155.0, 68.0, 25.0)],
-		["NorthSkyClip", Vector3(270.0, 140.0, 2.0), Vector3(25.0, 68.0, -135.0)],
-		["SouthSkyClip", Vector3(270.0, 140.0, 2.0), Vector3(25.0, 68.0, 185.0)],
+		["WestSkyClip", Vector3(2.0, 140.0, 428.0), Vector3(-105.0, 68.0, -21.0)],
+		["EastSkyClip", Vector3(2.0, 140.0, 428.0), Vector3(181.0, 68.0, -21.0)],
+		["NorthSkyClip", Vector3(296.0, 140.0, 2.0), Vector3(38.0, 68.0, -227.0)],
+		["SouthSkyClip", Vector3(296.0, 140.0, 2.0), Vector3(38.0, 68.0, 185.0)],
 	]:
 		var sb := StaticBody3D.new()
 		sb.name = inv[0]
@@ -405,9 +405,9 @@ static func build_boundaries_and_transit(
 
 	# Sculta quarantine perimeter pylons + warning strips
 	var pylon_pts: Array[Vector3] = [
-		Vector3(-103.0, 0.0, -133.0), Vector3(153.0, 0.0, -133.0),
-		Vector3(-103.0, 0.0, 183.0), Vector3(153.0, 0.0, 183.0),
-		Vector3(38.0, 0.0, -133.0), Vector3(38.0, 0.0, 183.0),
+		Vector3(-103.0, 0.0, -225.0), Vector3(179.0, 0.0, -225.0),
+		Vector3(-103.0, 0.0, 183.0), Vector3(179.0, 0.0, 183.0),
+		Vector3(38.0, 0.0, -225.0), Vector3(38.0, 0.0, 183.0),
 	]
 	for pi in pylon_pts.size():
 		var pyl := _spawn_sculta_prop(
@@ -417,15 +417,15 @@ static func build_boundaries_and_transit(
 		if bcn:
 			night_lamps.append(bcn)
 
-	for bx: float in [-85.0, -55.0, -10.0, 35.0, 80.0, 125.0]:
+	for bx: float in [-85.0, -55.0, -10.0, 35.0, 80.0, 125.0, 165.0]:
 		var beacon := _box(
 			"NorthBeacon_%d" % int(bx), Vector3(2.4, 0.55, 0.6),
-			Vector3(bx, 14.2, -135.2), warn_col, bounds, box_fn, mat, 1.8
+			Vector3(bx, 14.2, -227.2), warn_col, bounds, box_fn, mat, 1.4
 		)
 		night_lamps.append(beacon)
 	var arch_z: Array = [
-		["SectorGate_North", Vector3(0.0, 0.0, -46.0), Color(0.12, 0.90, 1.0)],
-		["SectorGate_Harbor", Vector3(0.0, 0.0, 92.0), Color(0.95, 0.52, 0.16)],
+		["SectorGate_North", Vector3(0.0, 0.0, -46.0), Color(0.157, 0.725, 0.910)],
+		["SectorGate_Harbor", Vector3(0.0, 0.0, 92.0), Color(0.914, 0.643, 0.373)],
 	]
 	for g: Array in arch_z:
 		var gp: Vector3 = g[1]
@@ -439,11 +439,12 @@ static func build_boundaries_and_transit(
 		)
 		var g_beam := _box(
 			g[0] + "_Top", Vector3(23.6, 1.4, 1.6),
-			gp + Vector3(0, 9.2, 0), g[2], bounds, box_fn, mat, 1.4
+			gp + Vector3(0, 9.2, 0), g[2], bounds, box_fn, mat, 0.45
 		)
 		night_lamps.append(g_beam)
 
-	# Crown HeliosPrime (30, 80, -30) with Iconic Twin-Pylon Halo Orbital Ring Spire
+	# Grounded Iconic Twin-Ring Helios Halo Spire rising cleanly from Skyline plaza
+	var spire_pos := Vector3(48.0, 0.0, -66.0)
 	var halo_ring := MeshInstance3D.new()
 	halo_ring.name = "HeliosHaloSpireRing"
 	var h_torus := TorusMesh.new()
@@ -453,20 +454,24 @@ static func build_boundaries_and_transit(
 	h_torus.ring_segments = 12
 	halo_ring.mesh = h_torus
 	halo_ring.material_override = mat
-	halo_ring.position = Vector3(30.0, 96.0, -30.0)
+	halo_ring.position = spire_pos + Vector3(0.0, 96.0, 0.0)
 	halo_ring.rotation_degrees = Vector3(12.0, 0.0, -10.0)
 	halo_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bounds.add_child(halo_ring)
 	if DisplayServer.get_name() != "headless":
-		halo_ring.set_instance_shader_parameter("instance_tint", Color(0.70, 0.84, 0.98))
-		halo_ring.set_instance_shader_parameter("instance_emission", 1.35)
+		halo_ring.set_instance_shader_parameter("instance_tint", Color(0.66, 0.78, 0.88))
+		halo_ring.set_instance_shader_parameter("instance_emission", 0.52)
 	_box(
-		"HaloSpireCore", Vector3(4.5, 42.0, 4.5), Vector3(30.0, 98.0, -30.0),
+		"HaloSpireBase", Vector3(10.0, 12.0, 10.0), spire_pos + Vector3(0.0, 6.0, 0.0),
+		wall_col, bounds, box_fn, mat, 0.0, true
+	)
+	_box(
+		"HaloSpireCore", Vector3(4.5, 118.0, 4.5), spire_pos + Vector3(0.0, 59.0, 0.0),
 		wall_col, bounds, box_fn, mat
 	)
 	var spire_beacon := _box(
-		"HaloSpireBeacon", Vector3(1.2, 16.0, 1.2), Vector3(30.0, 126.0, -30.0),
-		trim_col, bounds, box_fn, mat, 2.2
+		"HaloSpireBeacon", Vector3(1.2, 16.0, 1.2), spire_pos + Vector3(0.0, 126.0, 0.0),
+		trim_col, bounds, box_fn, mat, 1.35
 	)
 	night_lamps.append(spire_beacon)
 
@@ -499,8 +504,8 @@ static func build_boundaries_and_transit(
 	var horizon_hills: Array = [
 		["WestRidge1", Vector3(48, 30, 120), Vector3(-170, 11, -20), ridge_col, 14.0],
 		["WestRidge2", Vector3(54, 38, 130), Vector3(-176, 15, 100), hill_col, -12.0],
-		["NorthRange1", Vector3(135, 42, 52), Vector3(-12, 16, -205), ridge_col, 8.0],
-		["NorthRange2", Vector3(128, 34, 48), Vector3(115, 13, -200), hill_col, -9.0],
+		["NorthRange1", Vector3(145, 42, 52), Vector3(-12, 16, -295), ridge_col, 8.0],
+		["NorthRange2", Vector3(138, 34, 48), Vector3(120, 13, -290), hill_col, -9.0],
 		["BayIsland1", Vector3(88, 22, 54), Vector3(-95, 7, 295), hill_col, 18.0],
 		["BayIsland2", Vector3(96, 28, 58), Vector3(72, 10, 310), ridge_col, -16.0],
 	]

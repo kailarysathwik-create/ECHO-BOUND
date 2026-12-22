@@ -50,8 +50,8 @@ const CONTRACTS: Array = [
 		],
 		"points": [
 			Vector3(2.2, 0.1, -34.0),
-			Vector3(-50.5, 12.1, -38.5),
-			Vector3(-58.0, 14.5, -3.0),
+			Vector3(-63.5, 12.1, -38.5),
+			Vector3(-66.5, 14.5, -3.0),
 			Vector3(0.0, 0.1, 88.0),
 		],
 	},
@@ -70,7 +70,7 @@ const CONTRACTS: Array = [
 			Vector3(-6.0, 0.1, 96.0),
 			Vector3(18.0, 12.1, 118.0),
 			Vector3(78.0, 2.2, -48.0),
-			Vector3(62.0, 28.2, -48.0),
+			Vector3(62.0, 37.2, -48.0),
 		],
 	},
 	{
@@ -86,7 +86,7 @@ const CONTRACTS: Array = [
 		],
 		"points": [
 			Vector3(10.0, 0.1, -26.0),
-			Vector3(-40.5, 11.4, 0.0),
+			Vector3(-46.0, 11.2, 0.0),
 			Vector3(78.0, 2.2, -48.0),
 			Vector3(79.0, 28.5, -34.0),
 		],

@@ -1057,7 +1057,7 @@ func _test_level_and_perf_optimizations() -> void:
 		level_player.global_position = Vector3(240.0, 1.0, 0.0)
 		await physics_frame
 		_assert(
-			level_player.global_position.x <= 154.0,
+			level_player.global_position.x <= 179.0,
 			"Player escaped Helios eastern perimeter containment"
 		)
 		var walkers := level.get_tree().get_nodes_in_group("walkers")
