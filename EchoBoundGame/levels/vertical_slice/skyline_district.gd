@@ -164,6 +164,12 @@ static func _build_ground_and_podium(
 		grp, "CorpPodiumPlaza", Vector3(26.0, 2.0, 24.0),
 		Vector3(78.0, 1.0, -48.0), COL_STEEL, box_fn, mat
 	)
+	for st: int in range(3):
+		_box(
+			grp, "CorpStep_%d" % st, Vector3(1.2, 0.65 * float(3 - st), 8.0),
+			Vector3(64.4 - float(st) * 1.15, 0.32 * float(3 - st), -48.0),
+			COL_CONCRETE, box_fn, mat
+		)
 	_box(
 		grp, "CorpPlazaBasin", Vector3(7.0, 0.55, 7.0),
 		Vector3(78.0, 2.25, -48.0), COL_GLASS.lightened(0.18), box_fn, mat, 0.28
@@ -219,6 +225,12 @@ static func _build_tower(
 		grp, "CorpBase_%d" % i, Vector3(sz.x + 0.6, 5.2, sz.z + 0.6),
 		tp + Vector3(0, 2.6, 0), COL_GRAPHITE, box_fn, mat, 0.0, false
 	)
+	# Sleek vertical curtain-wall mullions giving high-rise architectural scale
+	for mx in [-sz.x * 0.25, sz.x * 0.25]:
+		_box(
+			grp, "CorpMullX_%d_%.1f" % [i, mx], Vector3(0.45, sz.y, sz.z + 0.34),
+			tp + Vector3(mx, sz.y * 0.5, 0.0), COL_GRAPHITE, box_fn, mat, 0.0, false
+		)
 	# All-around glazed window bands so no tower side ever looks blank
 	var bands: int = maxi(3, int(sz.y / 11.0))
 	for bi in range(1, bands):
@@ -328,6 +340,10 @@ static func _build_skybridges_and_transit(
 			grp, "SkyTransitPillar_%.0f" % pz, Vector3(1.8, 26.0, 1.8),
 			Vector3(38.0, 13.0, pz), COL_GRAPHITE, box_fn, mat
 		)
+	_box(
+		grp, "SkyTransitRailE", Vector3(0.24, 1.05, 25.8),
+		Vector3(40.95, 27.05, -68.0), COL_GRAPHITE, box_fn, mat, 0.0, false
+	)
 	_mount(
 		grp, SHELTER_SCENE, "SkyTransitCanopyA",
 		Vector3(39.4, 26.55, -62.0), -90.0, Vector3(2.1, 2.9, 5.8), 1.0

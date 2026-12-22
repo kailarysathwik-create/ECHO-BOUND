@@ -438,9 +438,18 @@ static func build_boundaries_and_transit(
 			gp + Vector3(11.0, 4.5, 0), wall_col, bounds, box_fn, mat, 0.0, true
 		)
 		var g_beam := _box(
-			g[0] + "_Top", Vector3(23.6, 1.4, 1.6),
-			gp + Vector3(0, 9.2, 0), g[2], bounds, box_fn, mat, 0.45
+			g[0] + "_Top", Vector3(23.6, 1.15, 1.5),
+			gp + Vector3(0, 9.1, 0), g[2], bounds, box_fn, mat, 0.28
 		)
+		_box(
+			g[0] + "_Cap", Vector3(24.6, 0.55, 1.95),
+			gp + Vector3(0, 9.9, 0), wall_col, bounds, box_fn, mat, 0.0, false
+		)
+		for sx in [-10.8, 10.8]:
+			_box(
+				g[0] + "_Collar_%d" % int(sx), Vector3(2.0, 1.6, 2.0),
+				gp + Vector3(sx, 8.9, 0), wall_col, bounds, box_fn, mat, 0.0, false
+			)
 		night_lamps.append(g_beam)
 
 	# Grounded Iconic Twin-Ring Helios Halo Spire rising cleanly from Skyline plaza
@@ -460,7 +469,27 @@ static func build_boundaries_and_transit(
 	bounds.add_child(halo_ring)
 	if DisplayServer.get_name() != "headless":
 		halo_ring.set_instance_shader_parameter("instance_tint", Color(0.66, 0.78, 0.88))
-		halo_ring.set_instance_shader_parameter("instance_emission", 0.52)
+		halo_ring.set_instance_shader_parameter("instance_emission", 0.38)
+	var inner_ring := MeshInstance3D.new()
+	inner_ring.name = "HeliosHaloInnerRing"
+	var i_torus := TorusMesh.new()
+	i_torus.inner_radius = 11.0
+	i_torus.outer_radius = 13.0
+	i_torus.rings = 24
+	i_torus.ring_segments = 10
+	inner_ring.mesh = i_torus
+	inner_ring.material_override = mat
+	inner_ring.position = spire_pos + Vector3(0.0, 82.0, 0.0)
+	inner_ring.rotation_degrees = Vector3(-8.0, 0.0, 6.0)
+	inner_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bounds.add_child(inner_ring)
+	if DisplayServer.get_name() != "headless":
+		inner_ring.set_instance_shader_parameter("instance_tint", trim_col)
+		inner_ring.set_instance_shader_parameter("instance_emission", 0.55)
+	_box(
+		"HaloSpirePlinth", Vector3(15.0, 2.2, 15.0), spire_pos + Vector3(0.0, 1.1, 0.0),
+		quay_col, bounds, box_fn, mat, 0.0, true
+	)
 	_box(
 		"HaloSpireBase", Vector3(10.0, 12.0, 10.0), spire_pos + Vector3(0.0, 6.0, 0.0),
 		wall_col, bounds, box_fn, mat, 0.0, true
@@ -469,6 +498,15 @@ static func build_boundaries_and_transit(
 		"HaloSpireCore", Vector3(4.5, 118.0, 4.5), spire_pos + Vector3(0.0, 59.0, 0.0),
 		wall_col, bounds, box_fn, mat
 	)
+	for fin_dir: Vector2 in [
+		Vector2(1.0, 0.0), Vector2(-1.0, 0.0), Vector2(0.0, 1.0), Vector2(0.0, -1.0)
+	]:
+		_box(
+			"HaloSpireFin_%d_%d" % [int(fin_dir.x), int(fin_dir.y)],
+			Vector3(2.8, 74.0, 0.9) if absf(fin_dir.x) > 0.5 else Vector3(0.9, 74.0, 2.8),
+			spire_pos + Vector3(fin_dir.x * 3.1, 39.0, fin_dir.y * 3.1),
+			quay_col, bounds, box_fn, mat, 0.0, false
+		)
 	var spire_beacon := _box(
 		"HaloSpireBeacon", Vector3(1.2, 16.0, 1.2), spire_pos + Vector3(0.0, 126.0, 0.0),
 		trim_col, bounds, box_fn, mat, 1.35

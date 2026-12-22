@@ -116,16 +116,31 @@ static func _build_district_connections(
 		box_fn, mat, 0.85, true, Vector3(0.0, 0.0, -10.2)
 	)
 	_tag_group(west_echo, &"echo")
-	# Connector road slab linking north avenue (-60..-134) straight into Echo Fringe checkpoint
+	# Connector boulevard linking north avenue (-76..-134) straight into Echo Fringe checkpoint
 	_box(
 		grp, "NorthFringeConnector", Vector3(114.0, 0.24, 58.0),
-		Vector3(-18.0, -0.10, -105.0), Color(0.36, 0.38, 0.40), box_fn, mat
+		Vector3(-18.0, -0.10, -105.0), Color(0.32, 0.35, 0.38), box_fn, mat
 	)
-	# Subtle pedestrian bridge linking Skyline District podium east-west toward Central Core
+	for cz: float in [-86.0, -100.0, -114.0, -126.0]:
+		_box(
+			grp, "NorthDash_%.0f" % cz, Vector3(0.38, 0.04, 6.0),
+			Vector3(-18.0, 0.04, cz), Color(0.663, 0.718, 0.722), box_fn, mat, 0.0, false
+		)
+	for side_x in [-27.5, -8.5]:
+		_box(
+			grp, "NorthCurb_%.1f" % side_x, Vector3(0.48, 0.16, 56.0),
+			Vector3(side_x, 0.08, -105.0), Color(0.467, 0.482, 0.482), box_fn, mat, 0.0, false
+		)
+	# Pedestrian boulevard linking Skyline District podium east-west toward Central Core
 	_box(
 		grp, "EastDistrictWalk", Vector3(26.0, 0.24, 8.0),
 		Vector3(52.0, -0.06, -48.0), Color(0.467, 0.482, 0.482), box_fn, mat
 	)
+	for side_z in [-52.0, -44.0]:
+		_box(
+			grp, "EastWalkCurb_%.0f" % side_z, Vector3(26.0, 0.18, 0.42),
+			Vector3(52.0, 0.09, side_z), Color(0.125, 0.169, 0.208), box_fn, mat, 0.0, false
+		)
 	_add_antigrav_zone(
 		grp, "PlazaEchoUplift", Vector3(18.0, 6.5, 38.0), Vector3(8.5, 12.0, 8.5), 0.25
 	)

@@ -194,6 +194,11 @@ static func _build_warehouses_and_towers(
 			box_fn, mat, 0.0, false
 		)
 		_box(
+			grp, "HarborBayCanopy_%d" % i, Vector3(7.4, 0.35, 2.0),
+			wp + Vector3(0.0, 5.45, -sz.z * 0.5 - 0.95), COL_GRAPHITE,
+			box_fn, mat, 0.0, false
+		)
+		_box(
 			grp, "HarborClerestory_%d" % i, Vector3(sz.x * 0.72, 1.15, 0.18),
 			wp + Vector3(0.0, sz.y * 0.62, -sz.z * 0.5 - 0.08),
 			COL_GLASS_DARK, box_fn, mat, 0.0, false
@@ -317,7 +322,13 @@ static func _build_pipelines_and_cranes(
 			cw_root, CATWALK_SCENE, "CatMod_%.1f" % cx,
 			Vector3(cx, 0.0, 0.0), 0.0, Vector3(4.8, 0.25, 1.95), 0.0
 		)
-	# Heavy harbor gantry cranes (muted steel-blue/graphite legs + amber booms)
+	# Grounded dark-graphite support legs under HarborCatwalk so it never floats
+	for lx: float in [-20.0, -14.0, -6.0, -0.5]:
+		_box(
+			grp, "CatwalkLeg_%.1f" % lx, Vector3(0.55, 6.2, 0.55),
+			Vector3(lx, 3.1, 102.0), COL_GRAPHITE, box_fn, mat
+		)
+	# Heavy harbor gantry cranes (muted steel-blue/graphite legs + cross-braces + amber booms)
 	for cx: float in [-18.0, 48.0]:
 		_box(
 			grp, "CraneLegL_%.0f" % cx, Vector3(1.6, 26.0, 1.6),
@@ -327,6 +338,11 @@ static func _build_pipelines_and_cranes(
 			grp, "CraneLegR_%.0f" % cx, Vector3(1.6, 26.0, 1.6),
 			Vector3(cx + 5.0, 13.0, 144.0), COL_GRAPHITE, box_fn, mat
 		)
+		for cy: float in [8.5, 16.5]:
+			_box(
+				grp, "CraneBrace_%.0f_%.1f" % [cx, cy], Vector3(10.0, 0.75, 0.75),
+				Vector3(cx, cy, 144.0), COL_STEEL, box_fn, mat, 0.0, false
+			)
 		_box(
 			grp, "CraneBoom_%.0f" % cx, Vector3(14.0, 2.0, 22.0),
 			Vector3(cx, 25.5, 148.0), COL_AMBER.darkened(0.18), box_fn, mat

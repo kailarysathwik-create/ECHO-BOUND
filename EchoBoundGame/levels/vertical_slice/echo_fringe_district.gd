@@ -146,6 +146,21 @@ static func _build_outer_checkpoint(
 		grp, "FringeGateBeam", Vector3(20.6, 1.8, 2.6),
 		Vector3(-18.0, 8.8, -134.0), COL_RUST, box_fn, mat
 	)
+	_box(
+		grp, "FringeGateCap", Vector3(21.4, 0.52, 3.0),
+		Vector3(-18.0, 9.85, -134.0), COL_GRAPHITE, box_fn, mat, 0.0, false
+	)
+	for gx in [-23.0, -18.0, -13.0]:
+		_box(
+			grp, "FringeGateRib_%.0f" % gx, Vector3(0.55, 1.95, 2.85),
+			Vector3(gx, 8.8, -134.0), COL_GRAPHITE, box_fn, mat, 0.0, false
+		)
+	# Sparse urban moss strips creeping along the cracked entrance lane
+	for mz: float in [-139.0, -152.0, -166.0]:
+		_box(
+			grp, "FringeMoss_%.0f" % mz, Vector3(2.4, 0.06, 0.9),
+			Vector3(-10.8, 0.04, mz), COL_GREEN, box_fn, mat, 0.0, false
+		)
 	_sign(grp, "ECHO FRINGE  —  RESTRICTED", Vector3(-18.0, 10.6, -132.4), 0.0, COL_MIST)
 	# Tilted concrete barriers, overgrowth planters, dead streetlamps, abandoned service car
 	for bp: Array in [
@@ -192,15 +207,27 @@ static func _build_research_complex(
 			grp, "FringeLabWing_%.0f" % side_s, Vector3(20.0, 11.5, 22.0),
 			Vector3(wx, 5.75, -176.0), COL_CONCRETE.darkened(0.10), box_fn, mat
 		)
-		# Darkened observation windows & vertical steel buttresses
+		# Darkened observation windows & vertical steel buttresses on front AND rear/side walls
 		_box(
 			grp, "FringeLabWin_%.0f" % side_s, Vector3(15.0, 2.8, 0.22),
 			Vector3(wx, 7.6, -164.9), COL_GLASS_DARK, box_fn, mat, 0.0, false
+		)
+		_box(
+			grp, "FringeLabBackWin_%.0f" % side_s, Vector3(14.0, 2.4, 0.22),
+			Vector3(wx, 7.6, -187.1), COL_GLASS_DARK, box_fn, mat, 0.0, false
+		)
+		_box(
+			grp, "FringeLabVent_%.0f" % side_s, Vector3(4.2, 1.6, 3.2),
+			Vector3(wx - side_s * 3.0, 12.3, -176.0), COL_GRAPHITE, box_fn, mat
 		)
 		for rx in [-7.5, 0.0, 7.5]:
 			_box(
 				grp, "FringeLabRib_%.0f_%.1f" % [side_s, rx], Vector3(1.2, 11.8, 1.2),
 				Vector3(wx + rx, 5.9, -164.6), COL_GRAPHITE, box_fn, mat, 0.0, false
+			)
+			_box(
+				grp, "FringeLabBackRib_%.0f_%.1f" % [side_s, rx], Vector3(1.2, 11.8, 1.2),
+				Vector3(wx + rx, 5.9, -187.4), COL_GRAPHITE, box_fn, mat, 0.0, false
 			)
 	# Elevated reinforced skybridge linking both research wings overhead
 	_box(
@@ -228,6 +255,14 @@ static func _build_research_complex(
 	_box(
 		grp, "FringePristineGlass", Vector3(14.0, 8.2, 0.22),
 		Vector3(38.0, 6.8, -168.9), COL_GLASS_DARK, box_fn, mat, 0.0, false
+	)
+	_box(
+		grp, "FringePristineBackGlass", Vector3(14.0, 6.0, 0.22),
+		Vector3(38.0, 7.2, -187.1), COL_GLASS_DARK, box_fn, mat, 0.0, false
+	)
+	_box(
+		grp, "FringePristineSideGlass", Vector3(0.22, 6.0, 12.0),
+		Vector3(26.9, 7.2, -178.0), COL_GLASS_DARK, box_fn, mat, 0.0, false
 	)
 	# Disconnected old research access terminals flanking the atrium courtyard
 	_mount(

@@ -20,19 +20,19 @@ const PHASE_KEYS: Array = [
 		Color(1.0, 0.80, 0.56), 2.35, 0.32, 0.15,
 	],
 	[
-		10.0, Color(0.12, 0.50, 0.94), Color(0.58, 0.88, 1.0), Color(0.14, 0.16, 0.22),
-		Color(0.64, 0.78, 0.96), 0.82, Color(0.68, 0.84, 0.96),
-		Color(1.0, 0.97, 0.86), 2.85, 0.22, 0.0,
+		10.0, Color(0.16, 0.48, 0.86), Color(0.62, 0.82, 0.94), Color(0.14, 0.16, 0.22),
+		Color(0.60, 0.72, 0.86), 0.72, Color(0.663, 0.718, 0.722),
+		Color(1.0, 0.96, 0.88), 1.95, 0.18, 0.0,
 	],
 	[
-		14.8, Color(0.08, 0.36, 0.86), Color(0.46, 0.72, 0.94), Color(0.10, 0.14, 0.22),
-		Color(0.56, 0.68, 0.88), 0.72, Color(0.54, 0.72, 0.90),
-		Color(1.0, 0.94, 0.80), 2.45, 0.20, 0.0,
+		14.8, Color(0.14, 0.38, 0.78), Color(0.54, 0.74, 0.88), Color(0.10, 0.14, 0.22),
+		Color(0.52, 0.64, 0.80), 0.66, Color(0.62, 0.70, 0.76),
+		Color(1.0, 0.92, 0.82), 1.72, 0.18, 0.0,
 	],
 	[
 		18.0, Color(0.24, 0.16, 0.52), Color(1.0, 0.46, 0.22), Color(0.10, 0.07, 0.16),
-		Color(0.58, 0.42, 0.62), 0.70, Color(0.95, 0.48, 0.30),
-		Color(1.0, 0.68, 0.34), 2.05, 0.36, 0.36,
+		Color(0.54, 0.40, 0.58), 0.66, Color(0.90, 0.48, 0.32),
+		Color(1.0, 0.68, 0.36), 1.65, 0.30, 0.36,
 	],
 	[
 		19.8, Color(0.10, 0.08, 0.24), Color(0.88, 0.26, 0.38), Color(0.05, 0.04, 0.10),
@@ -63,7 +63,7 @@ var _fill: DirectionalLight3D
 var _env: Environment
 var _sky_mat: ProceduralSkyMaterial
 var _city_mat: ShaderMaterial
-var _cloud_mat: ShaderMaterial
+var _cloud_std_mat: StandardMaterial3D
 var _cloud_root: Node3D
 var _clouds: Array[Node3D] = []
 var _cloud_parts: Array[MeshInstance3D] = []
@@ -154,11 +154,11 @@ func _process(delta: float) -> void:
 
 
 func _build_sky_clouds() -> void:
-	var sh := load("res://materials/cel_architecture.tres") as ShaderMaterial
-	_cloud_mat = sh.duplicate() as ShaderMaterial if sh else null
-	if _cloud_mat:
-		_cloud_mat.set_shader_parameter("use_box_edge_lines", false)
-		_cloud_mat.set_shader_parameter("rim_strength", 0.15)
+	# Clean flat-lit matte cloud bands high above the Halo Spire (zero halftone ceiling dots)
+	_cloud_std_mat = StandardMaterial3D.new()
+	_cloud_std_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_cloud_std_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_cloud_std_mat.albedo_color = Color(0.95, 0.96, 0.98, 0.78)
 	_cloud_root = Node3D.new()
 	_cloud_root.name = "SkyClouds"
 	add_child(_cloud_root)
@@ -167,26 +167,26 @@ func _build_sky_clouds() -> void:
 	base_box.size = Vector3(1.0, 1.0, 1.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4049
-	for ci in range(22):
+	for ci in range(18):
 		var cluster := Node3D.new()
 		cluster.name = "Cloud_%d" % ci
 		cluster.position = Vector3(
-			rng.randf_range(-230.0, 250.0),
-			rng.randf_range(74.0, 108.0),
-			rng.randf_range(-230.0, 230.0),
+			rng.randf_range(-280.0, 320.0),
+			rng.randf_range(148.0, 192.0),
+			rng.randf_range(-340.0, 220.0),
 		)
 		_cloud_root.add_child(cluster)
 		_clouds.append(cluster)
 		for pi in range(3):
 			var puff := MeshInstance3D.new()
 			puff.mesh = base_box
-			puff.material_override = _cloud_mat
+			puff.material_override = _cloud_std_mat
 			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var w: float = rng.randf_range(18.0, 36.0)
-			var h: float = rng.randf_range(4.0, 8.0)
-			var d: float = rng.randf_range(14.0, 26.0)
+			var w: float = rng.randf_range(26.0, 48.0)
+			var h: float = rng.randf_range(2.6, 5.2)
+			var d: float = rng.randf_range(12.0, 22.0)
 			puff.scale = Vector3(w, h, d)
-			puff.position = Vector3((float(pi) - 1.0) * 13.0, rng.randf_range(-1.5, 2.5), 0.0)
+			puff.position = Vector3((float(pi) - 1.0) * 18.0, rng.randf_range(-1.2, 2.2), 0.0)
 			cluster.add_child(puff)
 			_cloud_parts.append(puff)
 
@@ -264,12 +264,10 @@ func _apply_cycle(force_props: bool) -> void:
 			if is_instance_valid(ol):
 				ol.visible = night_factor > 0.2
 				ol.light_energy = maxf(0.0, (night_factor - 0.15) * 4.2)
-		var day_cloud := Color(0.98, 0.96, 0.94)
-		var eve_cloud := Color(1.0, 0.64, 0.56)
-		var night_cloud := Color(0.24, 0.30, 0.48)
+		var day_cloud := Color(0.95, 0.96, 0.98, 0.78)
+		var eve_cloud := Color(0.98, 0.64, 0.54, 0.80)
+		var night_cloud := Color(0.20, 0.26, 0.42, 0.62)
 		var c_tint: Color = day_cloud.lerp(eve_cloud, clampf(night_factor * 1.6, 0.0, 1.0))
 		c_tint = c_tint.lerp(night_cloud, clampf((night_factor - 0.45) * 1.85, 0.0, 1.0))
-		for cp: MeshInstance3D in _cloud_parts:
-			if is_instance_valid(cp):
-				cp.set_instance_shader_parameter("instance_tint", c_tint)
-				cp.set_instance_shader_parameter("instance_emission", lerpf(0.18, 0.04, night_factor))
+		if _cloud_std_mat:
+			_cloud_std_mat.albedo_color = c_tint
