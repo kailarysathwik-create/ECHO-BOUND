@@ -60,6 +60,8 @@ func _ready() -> void:
 	_comic_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_comic_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_comic_layer)
+	if controls_sheet:
+		move_child(_comic_layer, controls_sheet.get_index())
 
 	if minimap_viewport:
 		minimap_viewport.msaa_3d = Viewport.MSAA_DISABLED
@@ -222,12 +224,14 @@ func _populate_controls_sheet() -> void:
 			"G / Ground %s      : Interact" % btn_d,
 			"1-5 / %s,D-Pad       : Expressions (Wave..Dance)" % btn_e,
 			"T / D-Pad Up           : Advance Day/Night (+2.5h)",
-			"Z / X                  : Sprint / Crouch",
+			"Z / X                  : Alt Sprint / Crouch Toggle",
 			"Chain leaps, wall rebounds, and vaults smoothly to maintain momentum",
-			"H / %s    : Toggle Controls Sheet" % menu_b,
+			"H / F1 / %s : Toggle Controls Sheet" % menu_b,
 			"B / D-Pad Left         : Echo Pulse Radar Wave",
+			"Y                      : Transform Echo Tier (cycle)",
+			"F6                     : Preview Move Showcase",
 			"Left Ctrl (hold)       : Attune Echo Layer (solidify bridges)",
-			"N / M / K              : Echo Tier (Normal / Active / Overpower)",
+			"N / M / K              : Echo Tier (Normal / Active / Hyper)",
 		])
 	if combos_label:
 		var pj: String = "Space/%s" % btn_j
@@ -243,7 +247,7 @@ func _populate_controls_sheet() -> void:
 			"Air + S + %s            : Back Flip (slow-mo peak)" % pj,
 			"Air + A/D or Q/E        : Side Flip / Butterfly Twist",
 			"Air + Side Wall         : Brief Wall Run -> Wall Kick / Leap",
-			"Air + Ledge Edge        : Ledge Hang (A/D Shimmy, Space/W Pull-Up, C/S Drop)",
+			"Air + Ledge Edge        : Grab & Hang (A/D Shimmy, Space/W Pull-Up, C/S Drop)",
 			"V                       : Focus Slow-Mo / Zero-G Echo Pulse",
 			"Left Ctrl + Bridge      : Cross Translucent Echo Paths",
 			"M / K + Sprint          : Surge Sprint (boosted speed)",
@@ -253,11 +257,11 @@ func _populate_controls_sheet() -> void:
 			"Sprint + Wall + %s  : Directional Wall Rebound" % pj,
 			"Wall + no movement      : Wall Slide; move to Wall Run",
 			"Narrow beams            : Balance Walk; jump under bars to swing",
-			"Grapple                 : Hook solid city surfaces; Space releases",
+			"Grapple                 : Reach, Catch, Swing & Release; Space launches",
 			"Vehicle contact         : Street car stops; Kai takes damage",
-			"Drop > 10 m/s           : Light impact damage",
-			"Drop > 17 m/s           : Fall damage; >24 locks for recovery",
-			"Drop > 36 m/s           : Fatal impact / respawn",
+			"Drop > 9 m/s            : Light impact damage",
+			"Drop > 17 m/s           : Stumble & fall damage; >20 locks",
+			"Drop > 40 m/s           : Fatal impact / respawn",
 		])
 
 
@@ -350,7 +354,7 @@ func _process(delta: float) -> void:
 				res_label.text = "ACTIVE [M]"
 				res_label.modulate = Color(0.18, 0.92, 1.0)
 			else:
-				res_label.text = "NORMAL [N] %d" % int(round(res_val))
+				res_label.text = "NORMAL [N]"
 				res_label.modulate = Color(0.70, 0.82, 0.96)
 	if gait_label:
 		gait_label.text = "SPRINT" if _player.sprinting else "WALK"

@@ -104,6 +104,10 @@ static func build_rig(
 		var mesh_inst := node as MeshInstance3D
 		if meshes.is_empty():
 			mesh_inst.name = "Runner"
+			var material := mesh_inst.get_active_material(0) as BaseMaterial3D
+			if material and material.albedo_texture:
+				toon_mat.set_shader_parameter("albedo_tex", material.albedo_texture)
+				toon_mat.set_shader_parameter("use_albedo_tex", true)
 		mesh_inst.material_override = toon_mat
 		meshes.append(mesh_inst)
 	var anim := AnimationPlayer.new()

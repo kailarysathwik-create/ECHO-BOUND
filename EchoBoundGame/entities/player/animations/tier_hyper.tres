@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="KaiTierConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://entities/player/kai_tier_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+speed_multiplier = 1.38
+jump_multiplier = 1.24
+gravity_multiplier = 0.78
+damage_multiplier = 0.3
+focus_speed_multiplier = 1.4
+allow_air_abilities = true
+allow_hover = true
+allow_slam = true
+ambient_effects = true
+trail_effects = true

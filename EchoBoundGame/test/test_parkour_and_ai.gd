@@ -204,7 +204,8 @@ func _test_runner_rig_and_animations() -> void:
 				"LAND_AT out of bounds for clip: " + clip_key
 			)
 
-	# Verify default stylized traversal allows double jump, air dash, and ground side flip
+	# Moderate permits double jump and air dash. Ground side flips remain contextual.
+	player.set_echo_tier(1, false)
 	player.state = Player.S.AIR
 	player.coyote_t = 0.0
 	player.flips = 0
@@ -212,7 +213,7 @@ func _test_runner_rig_and_animations() -> void:
 	player._step_air(0.016, Vector3.FORWARD, Vector3(0.0, 0.0, -7.0), true, Vector3.RIGHT, 0.0, 0)
 	_assert(
 		player.flips == 1 and player.velocity.y >= player.jump_force - 0.1,
-		"Default traversal failed to trigger double jump flip"
+		"Moderate traversal failed to trigger double jump flip"
 	)
 	# Verify brief/basic wall run cap (not full marathon wall run)
 	host.add_child(_make_static_box(Vector3(0.4, 5.0, 12.0), Vector3(-0.7, 2.5, 10.0)))
@@ -236,10 +237,15 @@ func _test_runner_rig_and_animations() -> void:
 	player.velocity = Vector3(0.0, 1.0, -2.0)
 	var hung: bool = player._try_ledge_hang()
 	_assert(
-		hung and player.state == Player.S.HANG and player.current == "ledge_hang",
-		"Jumping near a 2.3m ledge did not catch into ledge_hang"
+		hung and player.state == Player.S.HANG and player.current == "ledge_grab",
+		"Jumping near a 2.3m ledge did not catch into ledge_grab"
 	)
 	if hung:
+		player._step_hang(0.35, Vector3.ZERO, false)
+		_assert(
+			player.current == "ledge_hang",
+			"ledge_grab did not settle into ledge_hang after catch"
+		)
 		player._step_hang(0.016, Vector3.RIGHT, false)
 		_assert(
 			player.current == "ledge_shimmy_right",
@@ -259,7 +265,7 @@ func _test_runner_rig_and_animations() -> void:
 	Input.action_press("pk_air_dash")
 	await physics_frame
 	await physics_frame
-	_assert(player.state == Player.S.DASH, "Default traversal failed to trigger air dash")
+	_assert(player.state == Player.S.DASH, "Moderate traversal failed to trigger air dash")
 	Input.action_release("pk_air_dash")
 	player.global_position = Vector3.ZERO
 	await physics_frame
@@ -638,6 +644,43 @@ func _test_parkour_physics_and_probes() -> void:
 		player.velocity.length() <= player.walk_speed + 0.5,
 		"Default WASD without Shift should use walk_speed, not sprint"
 	)
+	_assert(
+		InputMap.has_action("sprint") and not InputMap.action_get_events("sprint").is_empty(),
+		"Shift sprint binding must remain intact after KaiInputMap.configure()"
+	)
+	for clip_req: String in [
+		"slide_left", "ledge_grab", "grapple_reach", "grapple_catch", "grapple_swing",
+		"grapple_release", "grapple_land", "echo_pulse", "transform",
+		"zerog_pulse_back", "zerog_pulse_left", "zerog_pulse_right",
+		"zerog_pulse_up", "zerog_pulse_down",
+	]:
+		_assert(player.anim.has_animation(clip_req), "Missing wired Kai clip: " + clip_req)
+	var echo_node := player.get_node_or_null("EchoTraversal")
+	if echo_node:
+		_assert(
+			str(echo_node.call("_pulse_clip", Vector3.UP)) == "zerog_pulse_up"
+			and str(echo_node.call("_pulse_clip", Vector3.DOWN)) == "zerog_pulse_down",
+			"Directional zero-G pulse clips failed to map"
+		)
+	var powers_node := player.get_node_or_null("KaiPowers")
+	if powers_node:
+		player.state = Player.S.GROUND
+		powers_node.call("trigger_transform_sequence", 1)
+		_assert(
+			player.state == Player.S.EMOTE and player.current == "transform"
+			and int(player.get("echo_tier")) == 1,
+			"Transform sequence should switch tier and enter S.EMOTE (not S.MANTLE)"
+		)
+		player.set_echo_tier(0, false)
+		player.state = Player.S.GROUND
+		player.timer = 0.0
+	player.velocity = Vector3.ZERO
+	player._echo_cd = 0.0
+	player.trigger_echo_pulse()
+	_assert(player.current == "echo_pulse", "Grounded idle echo pulse should play echo_pulse clip")
+	player._echo_cd = 0.0
+	player.timer = 0.0
+	player.state = Player.S.GROUND
 	Input.action_press("pk_jump")
 	player.state = Player.S.AIR
 	player.velocity = Vector3(0.0, -4.0, 0.0)
@@ -663,6 +706,7 @@ func _test_parkour_physics_and_probes() -> void:
 		player.get_node("PlayerHUD")._toggle_controls_sheet()
 
 	# 7b. Double-jump while sprinting + holding WASD & Health impact fall damage & Gamepad config
+	player.set_echo_tier(1, false)
 	player.state = Player.S.AIR
 	player.flips = 0
 	player.climb_cd = 0.0

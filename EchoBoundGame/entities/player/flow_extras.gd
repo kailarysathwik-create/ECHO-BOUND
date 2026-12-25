@@ -1,11 +1,11 @@
 extends Node
 ## Loads Flow moves and selects them from normal traversal, sprint, and landing events.
 
-const FLOW_SCENE: PackedScene = preload("res://entities/player/flow_moves.glb")
+const GrappleAnchors := preload("res://entities/player/kai_grapple_anchors.gd")
 const LOOP_CLIPS: PackedStringArray = [
 	"sprint", "crouch_walk", "crouch_idle", "balance_walk", "ledge_hang",
 	"ledge_shimmy_right", "ledge_shimmy_left", "bar_swing", "wall_slide",
-	"lie_dazed", "fall", "zerog_drift",
+	"lie_dazed", "fall", "zerog_drift", "grapple_swing",
 ]
 const FLOW_INPUTS: Dictionary = {
 	"flow_sprint": KEY_Z,
@@ -20,6 +20,8 @@ var _bar_swinging: bool = false
 var _bar_anchor: Vector3 = Vector3.ZERO
 var _bar_phase: float = 0.0
 var _grapple_active: bool = false
+var _grapple_phase: int = 0
+var _grapple_phase_t: float = 0.0
 var _grapple_anchor: Vector3 = Vector3.ZERO
 var _grapple_body: Object
 var _grapple_length: float = 0.0
@@ -53,20 +55,24 @@ func cancel_traversal() -> void:
 
 
 func before_step(delta: float, wish: Vector3, flat: Vector3) -> bool:
-	if not _loaded or not is_instance_valid(_player) or int(_player.get("state")) == 9:
+	if (
+		not _loaded
+		or not is_instance_valid(_player)
+		or int(_player.get("state")) == Player.S.RECOVER
+	):
 		return false
 	if _bar_swinging:
 		return _step_bar_swing(delta)
 	_grapple_cooldown = maxf(0.0, _grapple_cooldown - delta)
 	if _grapple_active:
 		return _step_grapple(delta, wish)
-	if Input.is_action_just_pressed("pk_grapple") and _try_grapple():
+	if Input.is_action_pressed("pk_grapple") and _try_grapple():
 		return true
 	if Input.is_action_just_pressed("pk_jump") and _try_auto_bar_swing():
 		return true
 
 	var ground_state: int = int(_player.get("state"))
-	if Input.is_action_just_pressed("flow_crouch") and ground_state == 0:
+	if Input.is_action_just_pressed("flow_crouch") and ground_state == Player.S.GROUND:
 		if not _crouching:
 			_crouching = true
 			_player.call("_height", 1.1)
@@ -95,7 +101,7 @@ func before_step(delta: float, wish: Vector3, flat: Vector3) -> bool:
 		or Input.is_action_just_pressed("flow_sprint")
 		or Input.is_action_just_pressed("pk_dash")
 	)
-	if ground_state == 0 and float(_player.get("timer")) <= 0.0:
+	if ground_state == Player.S.GROUND and float(_player.get("timer")) <= 0.0:
 		if _flow_sprinting and started and speed < 3.0:
 			if str(_player.get("current")) in ["idle", "idle_relaxed"]:
 				_player.call("_play", "sprint_start")
@@ -109,7 +115,9 @@ func before_step(delta: float, wish: Vector3, flat: Vector3) -> bool:
 			var alignment: float = velocity.normalized().dot(wish.normalized())
 			if velocity.length_squared() > 0.001 and alignment < -0.57:
 				var facing: Vector3 = _player.get("facing")
-				var clip: String = "turn_180_left" if facing.cross(wish).y > 0.0 else "turn_180_right"
+				var clip: String = (
+					"turn_180_left" if facing.cross(wish).y > 0.0 else "turn_180_right"
+				)
 				_player.call("_play", clip)
 				_player.set("timer", 0.5)
 				_start_skid(0.55, 34.0)
@@ -139,33 +147,41 @@ func _start_skid(duration: float, acceleration: float) -> void:
 
 
 func _try_grapple() -> bool:
-	if _grapple_cooldown > 0.0 or int(_player.get("state")) not in [0, 1]:
+	if _grapple_cooldown > 0.0 or int(_player.get("state")) not in [Player.S.GROUND, Player.S.AIR]:
 		return false
 	var camera: Camera3D = _player.get("cam") as Camera3D
 	if not camera or not camera.current:
 		return false
-	var origin: Vector3 = camera.global_position
-	var direction: Vector3 = -camera.global_basis.z
-	var hit: Dictionary = _player.call("_ray", origin, direction * 38.0)
+	var hit: Dictionary = GrappleAnchors.select(_player, camera)
 	if hit.is_empty():
 		return false
 	var collider: Object = hit.get("collider")
-	if not collider is StaticBody3D or collider.is_in_group(&"grapple_forbidden"):
-		return false
-	var normal: Vector3 = hit.get("normal", Vector3.UP)
 	var anchor: Vector3 = hit.get("position", Vector3.ZERO)
 	var chest_position: Vector3 = _player.global_position + Vector3.UP * 0.85
 	var distance: float = chest_position.distance_to(anchor)
-	if normal.y > 0.62 or distance < 3.0 or distance > 38.0:
+	if distance < 3.0 or distance > 38.0:
 		return false
 	_grapple_anchor = anchor
 	_grapple_body = collider
 	_grapple_length = distance
 	_grapple_time = 0.0
 	_grapple_active = true
-	_player.set("state", 1)
+	_grapple_phase = 1
+	_grapple_phase_t = 0.20
+	if _player.anim and _player.anim.has_animation("grapple_reach"):
+		_grapple_phase_t = minf(_player.anim.get_animation("grapple_reach").length, 0.28)
+		_player.call("_play", "grapple_reach", 0.04)
+	else:
+		_grapple_phase = 2
+		_grapple_phase_t = 0.24
+		_player.call("_play", "grapple_catch", 0.06)
+	_player.set("state", Player.S.AIR)
 	_player.set("timer", 0.0)
-	_player.call("_play", "grapple_catch", 0.06)
+	var to_anchor := Vector3(
+		anchor.x - _player.global_position.x, 0.0, anchor.z - _player.global_position.z
+	)
+	if to_anchor.length_squared() > 0.01:
+		_player.set("facing", to_anchor.normalized())
 	_create_grapple_rope()
 	_update_grapple_rope()
 	_player.call("_register_combo", "GRAPPLE CATCH")
@@ -184,6 +200,29 @@ func _step_grapple(delta: float, wish: Vector3) -> bool:
 		_release_grapple(Input.is_action_just_pressed("pk_jump"))
 		return true
 	_grapple_time += delta
+	if _grapple_phase == 1:
+		_grapple_phase_t -= delta
+		_player.velocity = _player.velocity.move_toward(Vector3.ZERO, 12.0 * delta)
+		_player.velocity.y = maxf(_player.velocity.y - 6.0 * delta, -2.0)
+		_player.move_and_slide()
+		if _grapple_phase_t <= 0.0:
+			_grapple_phase = 2
+			_grapple_phase_t = 0.26
+			if _player.anim and _player.anim.has_animation("grapple_catch"):
+				_grapple_phase_t = minf(_player.anim.get_animation("grapple_catch").length, 0.30)
+			_player.call("_play", "grapple_catch", 0.06)
+		_update_grapple_rope()
+		return true
+	if _grapple_phase == 2:
+		_grapple_phase_t -= delta
+		var chest_pull: Vector3 = _player.global_position + Vector3.UP * 1.15
+		_player.velocity += (_grapple_anchor - chest_pull).normalized() * 14.0 * delta
+		_player.move_and_slide()
+		if _grapple_phase_t <= 0.0:
+			_grapple_phase = 3
+			_player.call("_play", "grapple_swing", 0.08)
+		_update_grapple_rope()
+		return true
 	var flat := Vector3(_player.velocity.x, 0.0, _player.velocity.z)
 	if wish.length_squared() > 0.01:
 		flat = flat.move_toward(wish.normalized() * 4.5, 5.5 * delta)
@@ -201,25 +240,43 @@ func _step_grapple(delta: float, wish: Vector3) -> bool:
 	var distance: float = rope_vector.length()
 	if distance > _grapple_length and distance > 0.001:
 		var outward: Vector3 = rope_vector / distance
-		_player.global_position -= outward * (distance - _grapple_length)
+		_player.move_and_collide(-outward * (distance - _grapple_length))
 		var outward_speed: float = _player.velocity.dot(outward)
 		if outward_speed > 0.0:
 			_player.velocity -= outward * outward_speed
-	_player.set("state", 1)
+	_player.set("state", Player.S.AIR)
 	_player.call("_play", "grapple_swing")
 	_update_grapple_rope()
 	return true
 
 
+func finish_grapple_landing() -> bool:
+	if not _grapple_active:
+		return false
+	_grapple_active = false
+	_grapple_phase = 0
+	_grapple_body = null
+	_grapple_cooldown = 0.28
+	if _grapple_rope:
+		_grapple_rope.visible = false
+	_player.call("_play", "grapple_land", 0.08)
+	return true
+
+
+func get_grapple_anchor() -> Vector3:
+	return _grapple_anchor if _grapple_active else Vector3.INF
+
+
 func _release_grapple(jump_release: bool) -> void:
 	_grapple_active = false
+	_grapple_phase = 0
 	_grapple_body = null
 	_grapple_cooldown = 0.28
 	if _grapple_rope:
 		_grapple_rope.visible = false
 	if not is_instance_valid(_player):
 		return
-	_player.set("state", 1)
+	_player.set("state", Player.S.AIR)
 	_player.set("timer", 0.18)
 	if jump_release:
 		_player.velocity.y = maxf(_player.velocity.y, 2.1)
@@ -276,10 +333,14 @@ func get_desired_loco_clip(flat: Vector3, wish: Vector3) -> String:
 	return ""
 
 
+func is_crouching() -> bool:
+	return _crouching
+
+
 func after_step(_wish: Vector3, traversal_locked: bool) -> void:
 	if traversal_locked or _bar_swinging or not _loaded or not is_instance_valid(_player):
 		return
-	if int(_player.get("state")) != 0 or float(_player.get("timer")) > 0.0:
+	if int(_player.get("state")) != Player.S.GROUND or float(_player.get("timer")) > 0.0:
 		return
 	var cur: String = str(_player.get("current"))
 	if cur in ["sprint", "crouch_walk", "balance_walk"]:
@@ -309,9 +370,11 @@ func _load_animations() -> void:
 		_player.anim.has_animation("sprint")
 		and _player.anim.has_animation("front_handspring")
 		and _player.anim.has_animation("echo_attune")
+		and _player.anim.has_animation("grapple_reach")
 	)
 	if not _loaded:
 		push_warning("Kai's retargeted Flow clips are incomplete.")
+
 
 func _try_auto_bar_swing() -> bool:
 	var ray_origin: Vector3 = _player.global_position + Vector3.UP * 1.2
@@ -326,7 +389,7 @@ func _try_auto_bar_swing() -> bool:
 	_bar_phase = 0.0
 	_bar_swinging = true
 	_player.velocity = Vector3.ZERO
-	_player.set("state", 1)
+	_player.set("state", Player.S.AIR)
 	_player.call("_play", "bar_swing")
 	return true
 
@@ -336,7 +399,7 @@ func _step_bar_swing(delta: float) -> bool:
 		_bar_swinging = false
 		var facing: Vector3 = _player.get("facing")
 		_player.velocity = facing * 7.0 + Vector3.UP * 6.0
-		_player.set("state", 1)
+		_player.set("state", Player.S.AIR)
 		_player.set("timer", 0.65)
 		_player.call("_play", "swing_release")
 		return true
@@ -348,7 +411,7 @@ func _step_bar_swing(delta: float) -> bool:
 	).rotated(Vector3.UP, yaw)
 	_player.global_position = _bar_anchor + swing_offset
 	_player.velocity = Vector3.ZERO
-	_player.set("state", 1)
+	_player.set("state", Player.S.AIR)
 	_player.call("_play", "bar_swing")
 	return true
 

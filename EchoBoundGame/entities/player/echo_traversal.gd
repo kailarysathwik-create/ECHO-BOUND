@@ -153,9 +153,7 @@ func _physics_process(delta: float) -> void:
 	_player.set("field_g", field_g)
 
 	_pulse_cd = maxf(0.0, _pulse_cd - delta)
-	var pulse_pressed: bool = (
-		Input.is_action_just_pressed("pk_pulse") or Input.is_action_just_pressed("pk_slowmo")
-	)
+	var pulse_pressed: bool = Input.is_action_just_pressed("pk_pulse")
 	if pulse_pressed and field_g < 0.6 and s == Player.S.AIR:
 		if resonance >= PULSE_COST and _pulse_cd <= 0.0:
 			_fire_zerog_pulse()
@@ -213,14 +211,31 @@ func _fire_zerog_pulse() -> void:
 	resonance = maxf(0.0, resonance - PULSE_COST)
 	_pulse_cd = 0.55
 	_player.set("shake", 0.35)
-	if _player.anim and _player.anim.has_animation("zerog_pulse"):
-		_player.call("_play", "zerog_pulse", 0.05)
+	var pulse_clip: String = _pulse_clip(dir)
+	if _player.anim and _player.anim.has_animation(pulse_clip):
+		_player.call("_play", pulse_clip, 0.05)
 	var sm := get_node_or_null("/root/SoundManager")
 	if sm and sm.has_method("play_sfx"):
 		sm.call("play_sfx", "echo", -3.0)
 	_player.call("_register_combo", "ZERO-G PULSE")
 	if DisplayServer.get_name() != "headless" and _player.get_parent():
 		_spawn_pulse_ring(dir)
+
+
+func _pulse_clip(dir: Vector3) -> String:
+	var facing: Vector3 = _player.get("facing") as Vector3
+	var side: float = dir.dot(facing.cross(Vector3.UP))
+	if dir.y > 0.6:
+		return "zerog_pulse_up"
+	if dir.y < -0.6:
+		return "zerog_pulse_down"
+	if dir.dot(facing) < -0.5:
+		return "zerog_pulse_back"
+	if side > 0.5:
+		return "zerog_pulse_right"
+	if side < -0.5:
+		return "zerog_pulse_left"
+	return "zerog_pulse"
 
 
 func _spawn_pulse_ring(dir: Vector3) -> void:

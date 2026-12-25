@@ -19,8 +19,13 @@ const FlowExtrasScript := preload("res://entities/player/flow_extras.gd")
 const EchoTraversalScript := preload("res://entities/player/echo_traversal.gd")
 const EchoStateRigScript := preload("res://entities/player/echo_state_rig.gd")
 const FocusManagerScript := preload("res://core/focus_manager.gd")
+const KaiInputMap := preload("res://entities/player/kai_input_map.gd")
+const KaiPowers := preload("res://entities/player/kai_powers.gd")
+const KaiContactIK := preload("res://entities/player/kai_contact_ik.gd")
+const KaiVfx := preload("res://entities/player/kai_vfx.gd")
+const TierConfig := preload("res://entities/player/kai_tier_config.gd")
 const LOOPS: PackedStringArray = [
-	"idle", "idle_relaxed", "run", "wall_run", "wall_run_left",
+	"idle", "idle_relaxed", "walk", "run", "wall_run", "wall_run_left",
 	"wall_climb", "antigrav_float", "run_back", "strafe_left", "strafe_right",
 	"sprint", "surge_sprint", "crouch_walk", "crouch_idle", "balance_walk", "ledge_hang",
 	"ledge_shimmy_right", "ledge_shimmy_left", "bar_swing", "wall_slide",
@@ -32,13 +37,6 @@ const LAND_AT: Dictionary = {
 	"air_dash": 1.0, "dash_left": 0.65, "dash_right": 0.65,
 	"side_flip_left": 0.86, "side_flip_right": 0.86, "back_flip": 0.92,
 	"wall_leap_left": 0.56, "wall_leap_right": 0.56, "wall_leap_back": 0.56,
-}
-const HIT_TIMES: Dictionary = {
-	"vault": 0.80, "side_vault_right": 0.80, "side_vault_left": 0.80,
-	"roll_land": 0.22, "roll_land_left": 0.22, "corkscrew": 1.0,
-	"corkscrew_left": 1.0, "antigrav_flip": 0.96, "wall_kick": 0.90,
-	"wall_kick_left": 0.90, "air_dash": 0.12, "dash_left": 0.12,
-	"dash_right": 0.12, "mantle": 0.88,
 }
 const BT_WINDOWS: Dictionary = {
 	"corkscrew": Vector2(0.34, 0.74), "corkscrew_left": Vector2(0.34, 0.74),
@@ -101,6 +99,24 @@ const STATE_NAMES: PackedStringArray = [
 @export var roll_impact: float = 12.5
 @export var climb_speed: float = 4.4
 @export var echo_trails_enabled: bool = false
+@export var tier_configs: Array[TierConfig] = [
+	preload("res://entities/player/animations/tier_normal.tres"),
+	preload("res://entities/player/animations/tier_moderate.tres"),
+	preload("res://entities/player/animations/tier_hyper.tres"),
+]
+@export_group("Ambient animation")
+@export var ambient_enabled: bool = true
+@export_range(0.5, 30.0) var emote_delay: float = 4.0
+@export_range(0.0, 30.0) var min_seconds_between_emotes: float = 5.0
+@export var emote_weights: PackedFloat32Array = PackedFloat32Array([1, 1, 1, 1, 1])
+@export var tier_ambient_enabled: Array[bool] = [true, true, true]
+@export_group("")
+@export_group("Kai VFX")
+@export var kai_vfx_enabled: bool = true
+@export_range(0.25, 8.0) var vfx_frame_budget_ms: float = 2.0
+@export_range(0, 256) var vfx_particle_cap: int = 64
+@export var tier_vfx_enabled: Array[bool] = [true, true, true]
+@export_group("")
 var ground_accel: float = 45.0
 var turn_rate: float = 14.0
 
@@ -122,6 +138,7 @@ var climb_cd: float = 0.0
 var hang_cd: float = 0.0
 var hang_n: Vector3 = Vector3.ZERO
 var hang_top_y: float = 0.0
+var _hang_grab_t: float = 0.0
 var wall_entry_spd: float = 6.0
 var shake: float = 0.0
 var echo_t: float = 0.0
@@ -182,6 +199,9 @@ var _tier_meshes: Array = [[], [], []]
 var _slam_diving: bool = false
 var _tier_fov_punch: float = 0.0
 var _vehicle_hit_cd: float = 0.0
+var _powers: Node
+var _contact_ik: Node
+var _kai_vfx: Node3D
 
 func _ready() -> void:
 	add_to_group(&"player")
@@ -190,6 +210,18 @@ func _ready() -> void:
 	col = ParkourVfxScript.setup_collider(self, col, shape)
 	shape = col.shape as CapsuleShape3D
 	_setup_character()
+	_contact_ik = KaiContactIK.new()
+	_contact_ik.name = "KaiContacts"
+	add_child(_contact_ik)
+	_contact_ik.call("setup", self, skel)
+	_kai_vfx = KaiVfx.new()
+	_kai_vfx.name = "KaiVfx"
+	add_child(_kai_vfx)
+	_kai_vfx.set("enabled", kai_vfx_enabled)
+	_kai_vfx.set("frame_budget_ms", vfx_frame_budget_ms)
+	_kai_vfx.set("particle_cap", vfx_particle_cap)
+	_kai_vfx.set("tier_enabled", tier_vfx_enabled)
+	_kai_vfx.call("setup")
 	_flow_extras = FlowExtrasScript.new()
 	_flow_extras.name = "FlowExtras"
 	add_child(_flow_extras)
@@ -198,6 +230,15 @@ func _ready() -> void:
 	_echo_traversal.name = "EchoTraversal"
 	add_child(_echo_traversal)
 	_echo_traversal.call("setup", self)
+	_powers = KaiPowers.new()
+	_powers.name = "KaiPowers"
+	add_child(_powers)
+	_powers.call("setup", self)
+	_powers.set("ambient_enabled", ambient_enabled)
+	_powers.set("emote_delay", emote_delay)
+	_powers.set("min_seconds_between_emotes", min_seconds_between_emotes)
+	_powers.set("emote_weights", emote_weights)
+	_powers.set("tier_ambient_enabled", tier_ambient_enabled)
 	ParkourVfxScript.setup_camera(self, cam)
 	cam.near = 0.08
 	_cam_sphere = SphereShape3D.new()
@@ -251,6 +292,7 @@ func respawn() -> void:
 	climb_cd = 0.0
 	hang_cd = 0.0
 	hang_n = Vector3.ZERO
+	_hang_grab_t = 0.0
 	_vehicle_hit_cd = 0.0
 	shake = 0.0
 	combo_count = 0
@@ -363,13 +405,15 @@ func _physics_process(delta: float) -> void:
 	var i := Input.get_vector("pk_left", "pk_right", "pk_fwd", "pk_back")
 	var wish := Vector3(i.x, 0.0, i.y).rotated(Vector3.UP, yaw)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	if _powers:
+		_powers.call("step", delta, wish)
 	var jump := Input.is_action_just_pressed("pk_jump")
 	if jump:
 		jump_buf_t = 0.12
 	timer -= delta
 	_echo_cd = maxf(0.0, _echo_cd - delta)
 	_vehicle_hit_cd = maxf(0.0, _vehicle_hit_cd - delta)
-	if InputMap.has_action("pk_echo") and Input.is_action_just_pressed("pk_echo"):
+	if state != S.RECOVER and Input.is_action_just_pressed("pk_echo"):
 		trigger_echo_pulse()
 	if InputMap.has_action("echo_normal") and Input.is_action_just_pressed("echo_normal"):
 		set_echo_tier(EchoStateRigScript.Tier.NORMAL)
@@ -393,18 +437,17 @@ func _physics_process(delta: float) -> void:
 		if combo_timer <= 0.0:
 			combo_count = 0
 			combo_label = ""
-	if Input.is_action_just_pressed("pk_lock"):
+	if state != S.RECOVER and Input.is_action_just_pressed("pk_lock"):
 		strafing = not strafing
-	if Input.is_action_just_pressed("pk_slowmo") and not realistic_traversal and field_g >= 0.6:
-		if manual_slowmo:
-			manual_slowmo = false
-		elif not _focus or float(_focus.get("current_focus")) > 8.0:
-			manual_slowmo = true
-			_register_combo("FOCUS SLOW-MO")
-	elif realistic_traversal:
-		manual_slowmo = false
+	manual_slowmo = (
+		Input.is_action_pressed("pk_slowmo") and not realistic_traversal
+		and state != S.RECOVER and echo_tier > 0 and field_g >= 0.6
+		and _focus != null and float(_focus.get("current_focus")) > 1.0
+	)
 	if _focus and not bool(_focus.call("drain", delta, manual_slowmo)):
 		manual_slowmo = false
+	elif _focus and not manual_slowmo:
+		_focus.call("gain", delta * 10.0)
 	sprinting = Input.is_action_pressed("pk_dash") or Input.is_action_pressed("sprint")
 	var flow_locked: bool = false
 	if _flow_extras:
@@ -439,17 +482,22 @@ func _physics_process(delta: float) -> void:
 
 	if not state in [S.VAULT, S.MANTLE, S.HANG]:
 		var impact: float = -velocity.y
-		move_and_slide()
-		if state == S.GROUND and is_on_floor() and flat.length() > 1.8:
-			var sm := get_node_or_null("/root/SoundManager")
-			if sm and sm.has_method("play_step"):
-				sm.call("play_step", sprinting)
+		if not flow_locked:
+			move_and_slide()
 		if state == S.AIR and is_on_floor():
 			_land(impact)
 		elif state == S.CLIMB and is_on_floor() and velocity.y < -0.5:
 			_land(0.0)
 	if _flow_extras:
 		_flow_extras.call("after_step", wish, flow_locked)
+	if _powers:
+		_powers.call("after_step")
+	if _contact_ik:
+		_contact_ik.call("update_contacts")
+	if _kai_vfx:
+		_kai_vfx.call(
+			"set_motion", _tier_config().trail_effects and velocity.length() > 5.0
+		)
 
 	model.rotation.y = lerp_angle(
 		model.rotation.y, atan2(facing.x, facing.z), 1.0 - exp(-15.0 * delta)
@@ -518,9 +566,7 @@ func _step_state(
 				state = S.AIR
 		S.VAULT:
 			var k: float = clampf(1.0 - timer / vault_time, 0.0, 1.0)
-			global_position = (
-				vault_from + facing * 3.0 * k + Vector3.UP * sin(PI * k) * 0.9
-			)
+			global_position = vault_from + facing * 3.0 * k + Vector3.UP * sin(PI * k) * 0.9
 			if timer <= 0.0:
 				col.disabled = false
 				flips = 0
@@ -560,12 +606,12 @@ func _step_state(
 				elif _recover_phase == 1:
 					_recover_phase = 2
 					var recover_clip: String = "kip_up"
-					if _health and float(_health.current_health) < 45.0:
+					if _health and float(_health.current_health) <= 45.0:
 						recover_clip = "get_up_slow"
 					if not anim.has_animation(recover_clip):
 						recover_clip = "kip_up" if anim.has_animation("kip_up") else "stumble_recover"
 					_play(recover_clip, 0.05)
-					timer = clampf(anim.get_animation(recover_clip).length, 0.45, 1.6)
+					timer = clampf(anim.get_animation(recover_clip).length, 0.45, 1.8)
 				else:
 					_recover_phase = 0
 					_height(1.8)
@@ -583,10 +629,13 @@ func _step_ground(
 	dodge: int,
 	lead: String,
 ) -> void:
-	var tier_spec: Dictionary = EchoStateRigScript.get_spec(echo_tier)
+	var tier_spec: Dictionary = _tier_spec()
 	var spd_mult: float = float(tier_spec["speed_mult"])
 	var jmp_mult: float = float(tier_spec["jump_mult"])
-	var target_spd: float = (run_speed if sprinting else walk_speed) * spd_mult
+	var crouching: bool = _flow_extras and bool(_flow_extras.call("is_crouching"))
+	var target_spd: float = (run_speed if sprinting and not crouching else walk_speed) * spd_mult
+	if manual_slowmo:
+		target_spd *= _tier_config().focus_speed_multiplier
 	flat = flat.move_toward(wish * target_spd, ground_accel * delta)
 	velocity = Vector3(flat.x, -1.0, flat.z)
 	if is_on_floor():
@@ -628,7 +677,10 @@ func _step_ground(
 		state = S.SLIDE
 		timer = 0.75
 		_height(0.9)
-		_play("slide" + lead, 0.14)
+		var slide_clip: String = (
+			"slide_left" if lead == "_left" and anim.has_animation("slide_left") else "slide"
+		)
+		_play(slide_clip, 0.14)
 		_register_combo("POWER SLIDE")
 	elif emote_idx >= 0 and flat.length() < 1.2:
 		_start_emote(emote_idx)
@@ -661,8 +713,10 @@ func _step_air(
 	side: float,
 	dodge: int,
 ) -> void:
-	var tier_spec: Dictionary = EchoStateRigScript.get_spec(echo_tier)
-	var target_spd: float = (run_speed if sprinting else walk_speed) * float(tier_spec["speed_mult"])
+	var tier_spec: Dictionary = _tier_spec()
+	var target_spd: float = run_speed * float(tier_spec["speed_mult"])
+	if manual_slowmo:
+		target_spd *= _tier_config().focus_speed_multiplier
 	if wish != Vector3.ZERO:
 		var air_rate: float = (40.0 if flat.length() > target_spd else 14.0) * air_ctrl
 		flat = flat.move_toward(wish * target_spd, air_rate * delta)
@@ -677,16 +731,15 @@ func _step_air(
 	velocity.y -= gravity * grav_scale * grav_mult * delta
 	if (
 		echo_tier == EchoStateRigScript.Tier.HYPER
-		and not realistic_traversal
+		and _tier_config().allow_hover and not realistic_traversal
 		and Input.is_action_pressed("pk_jump")
 		and velocity.y < -1.2
-		and flips >= 1
 	):
 		velocity.y = maxf(velocity.y, -1.6)
 		_play("hover", 0.1)
 	if (
 		echo_tier == EchoStateRigScript.Tier.HYPER
-		and not realistic_traversal
+		and _tier_config().allow_slam and not realistic_traversal
 		and Input.is_action_just_pressed("pk_slide")
 		and velocity.y < 2.5
 	):
@@ -697,8 +750,9 @@ func _step_air(
 		return
 
 	var n: Vector3 = _wall()
-	var dash_pressed: bool = not realistic_traversal and (
-		Input.is_action_just_pressed("pk_dash") or Input.is_action_just_pressed("pk_air_dash")
+	var dash_pressed: bool = (
+		not realistic_traversal and _tier_config().allow_air_abilities
+		and Input.is_action_just_pressed("pk_air_dash")
 	)
 	var auto_grabbed: bool = false
 	if dash_pressed and can_dash:
@@ -753,7 +807,10 @@ func _step_air(
 		jump_buf_t = 0.0
 		velocity.y = jump_force
 		_play("jump", 0.14)
-	elif not realistic_traversal and not auto_grabbed and (jump or dodge != 0) and flips < 1:
+	elif (
+		not realistic_traversal and _tier_config().allow_air_abilities
+		and not auto_grabbed and jump and flips < 1
+	):
 		jump_buf_t = 0.0
 		flips += 1
 		var trick: String = TRICK_CLIPS[tricks % 3]
@@ -777,7 +834,7 @@ func _step_air(
 		anim.speed_scale = clampf(
 			(catch_t - 0.06 - anim.current_animation_position) / 0.2, 0.0, 1.0
 		)
-	if field_g < 0.6 and state == S.AIR and current != "zerog_pulse" and current != "zerog_drift":
+	if field_g < 0.6 and state == S.AIR and not current.begins_with("zerog_pulse") and current != "zerog_drift":
 		_play("zerog_drift", 0.14)
 	elif state == S.AIR and velocity.y < -10.0 and not LAND_AT.has(current) and current != fall_clip:
 		_play(fall_clip, 0.12)
@@ -849,11 +906,11 @@ func _step_hang(delta: float, wish: Vector3, jump: bool) -> void:
 		var top_hit := _ray(global_position + facing * 0.78 + Vector3.UP * 2.5, Vector3.DOWN * 2.0)
 		if not top_hit.is_empty() and (top_hit.normal as Vector3).y >= 0.7:
 			state = S.MANTLE
+			col.disabled = true
 			mantle_from = global_position
 			mantle_to = (top_hit.position as Vector3) + Vector3.UP * 0.05
 			mantle_time = 0.62
 			timer = mantle_time
-			col.disabled = true
 			_play("ledge_pullup", 0.05)
 			if anim.has_animation("ledge_pullup"):
 				anim.speed_scale = maxf(anim.get_animation("ledge_pullup").length / mantle_time, 0.8)
@@ -879,10 +936,44 @@ func _step_hang(delta: float, wish: Vector3, jump: bool) -> void:
 			Vector3.DOWN * 1.2,
 		)
 		if not wall_probe.is_empty() and not ledge_probe.is_empty():
-			global_position += move_dir * 2.1 * delta
+			move_and_collide(move_dir * 2.1 * delta)
 			_play("ledge_shimmy_right" if side_amt > 0.0 else "ledge_shimmy_left")
 			return
+		if _turn_hang_corner(move_dir, delta):
+			return
+	if _hang_grab_t > 0.0:
+		_hang_grab_t = maxf(0.0, _hang_grab_t - delta)
+		if _hang_grab_t > 0.0:
+			_play("ledge_grab")
+			return
 	_play("ledge_hang")
+
+func _turn_hang_corner(direction: Vector3, delta: float) -> bool:
+	for angle: float in [PI * 0.25, PI * 0.5, -PI * 0.25, -PI * 0.5]:
+		var toward := facing.rotated(Vector3.UP, angle)
+		var probe := _ray(global_position + direction * 0.4 + Vector3.UP * 1.5, toward * 1.1)
+		if probe.is_empty():
+			continue
+		var normal: Vector3 = probe.normal
+		if absf(normal.y) > 0.3:
+			continue
+		var point: Vector3 = probe.position
+		var top := _ray(
+			point - normal * 0.35 + Vector3.UP * (hang_top_y - point.y + 0.25),
+			Vector3.DOWN * 0.55
+		)
+		if top.is_empty():
+			continue
+		var destination := Vector3(point.x, global_position.y, point.z) + normal * 0.37
+		var motion := (destination - global_position).limit_length(2.1 * delta)
+		if move_and_collide(motion):
+			return false
+		hang_n = normal
+		facing = Vector3(-normal.x, 0, -normal.z).normalized()
+		var rightward := direction.dot(facing.cross(Vector3.UP)) > 0.0
+		_play("ledge_shimmy_right" if rightward else "ledge_shimmy_left")
+		return true
+	return false
 
 
 # gdlint: disable=max-returns
@@ -927,17 +1018,21 @@ func _try_ledge_hang() -> bool:
 	can_dash = true
 	velocity = Vector3.ZERO
 	global_position = Vector3(hp.x + wn.x * 0.34, roof_pt.y - 1.72, hp.z + wn.z * 0.34)
-	_play("ledge_hang", 0.06)
+	if anim and anim.has_animation("ledge_grab"):
+		_hang_grab_t = 0.28
+		_play("ledge_grab", 0.04)
+	else:
+		_hang_grab_t = 0.0
+		_play("ledge_hang", 0.06)
 	_register_combo("LEDGE HANG")
 	return true
 
 
 # gdlint: enable=max-returns
 func _step_climb(_delta: float, _wish: Vector3, _jump: bool) -> void:
-	# Vertical sheer-wall climbing removed per design; return cleanly to air state
+	# Vertical sheer-wall climbing removed per design; return cleanly to air state.
 	state = S.AIR
 	climb_cd = 0.25
-
 
 func _land(impact: float) -> void:
 	state = S.GROUND
@@ -946,6 +1041,10 @@ func _land(impact: float) -> void:
 	can_dash = true
 	anim.speed_scale = 1.0
 	timer = 0.18
+	if _flow_extras and bool(_flow_extras.call("finish_grapple_landing")):
+		if impact < 9.0:
+			timer = 0.35
+			return
 	if _slam_diving:
 		_slam_diving = false
 		_play("slam_land" if anim.has_animation("slam_land") else "heavy_land", 0.05)
@@ -956,100 +1055,78 @@ func _land(impact: float) -> void:
 		_rumble(0.45, 0.78, 0.22)
 		_register_combo("SLAM IMPACT")
 		return
-	var is_rolling: bool = impact > roll_impact
-	if impact > 24.0:
+	if impact > 20.0:
+		begin_kai_recovery(impact)
+		return
+	var moving := Vector2(velocity.x, velocity.z).length() > 2.0
+	if impact >= 17.0:
 		state = S.RECOVER
-		_recover_phase = 0
-		var impact_clip: String = "heavy_land" if anim.has_animation("heavy_land") else "roll_land"
-		_play(impact_clip, 0.12)
-		timer = clampf(anim.get_animation(impact_clip).length * 0.7, 0.55, 1.25)
-		velocity.x = 0.0
-		velocity.z = 0.0
-		shake = 0.9
-		_spawn_impact_dust(impact)
-		if not realistic_traversal:
-			_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 0.72, 1.0))
-		_rumble(0.42, 0.7, 0.2)
-		_register_combo("HARD LANDING")
-	elif impact > 17.0 and anim.has_animation("hard_land"):
-		_play("hard_land", 0.08)
-		shake = maxf(shake, 0.55)
-		_spawn_impact_dust(impact)
-	elif is_rolling:
+		_recover_phase = 2
+		_play("stumble_recover", 0.08)
+		timer = 0.65
+		shake = 0.65
+	elif impact >= roll_impact and moving:
 		state = S.ROLL
 		timer = 0.7
-		shake = 0.8
-		_play("roll_land" + ("" if tricks % 2 == 0 else "_left"), 0.2)
-		_spawn_impact_dust(impact)
-		if not realistic_traversal:
-			_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 1.0, 0.94))
-		_rumble(0.3, 0.55, 0.16)
+		shake = 0.65
+		_play("roll_land" if tricks % 2 == 0 else "roll_land_left", 0.14)
 		_register_combo("ROLL LANDING")
+	elif impact >= 9.0:
+		_play("hard_land", 0.08)
+		shake = clampf(impact / 30.0, 0.0, 0.55)
 	elif LAND_AT.has(current):
 		smooth.kick(0.14)
 		anim.seek(float(LAND_AT[current]), true)
-		shake = clampf(impact / 16.0, 0.0, 0.7)
-		if impact > 5.0 and not realistic_traversal:
-			_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 1.0, 0.94))
-			_rumble(0.15, 0.25, 0.08)
-	elif impact > 3.0 and anim.has_animation("land_soft"):
+	elif impact > 3.0:
 		_play("land_soft", 0.08)
+	if impact >= 9.0:
+		_spawn_impact_dust(impact)
+		var damage := clampf((impact - 9.0) * 1.2, 1.0, 14.0)
+		apply_impact_damage(damage, Vector3.ZERO, "LANDING IMPACT")
 
-	if impact > 17.0 and _health:
-		var mit: float = 0.5 if (is_rolling or Input.is_action_pressed("pk_slide")) else 1.0
-		var dmg: float = 100.0 if impact > 36.0 else clampf((impact - 17.0) * 4.5 * mit, 6.0, 95.0)
-		apply_impact_damage(dmg, Vector3.ZERO, "HARD IMPACT -%d HP" % int(round(dmg)))
-	elif impact > 10.0 and _health:
-		var light_damage: float = clampf((impact - 10.0) * 1.2, 1.0, 7.0)
-		_health.take_damage(light_damage)
-		_regen_cd = 0.0
-		damage_flash = maxf(damage_flash, 0.35)
-		shake = maxf(shake, 0.18)
-		_register_combo("ROUGH LANDING")
-		if _health.is_dead:
-			trigger_death_reload()
 
+func begin_kai_recovery(impact: float) -> void:
+	var damage := 100.0 if impact > 40.0 else clampf((impact - 17.0) * 1.6, 6.0, 75.0)
+	apply_impact_damage(damage, Vector3.ZERO, "HEAVY IMPACT")
+	if is_reloading:
+		return
+	if _flow_extras:
+		_flow_extras.call("cancel_traversal")
+	col.disabled = false
+	state = S.RECOVER
+	_recover_phase = 0
+	velocity = Vector3.ZERO
+	manual_slowmo = false
+	_play("heavy_land", 0.08)
+	timer = clampf(anim.get_animation("heavy_land").length * 0.7, 0.55, 1.25)
+	shake = 0.9
+	_spawn_impact_dust(impact)
+	_rumble(0.42, 0.7, 0.2)
 
 func _spawn_impact_dust(impact: float) -> void:
-	if DisplayServer.get_name() == "headless" or not get_parent():
-		return
-	var dust := CPUParticles3D.new()
-	dust.one_shot = true
-	dust.emitting = true
-	dust.amount = clampi(roundi(impact * 1.5), 8, 36)
-	dust.lifetime = 0.65
-	dust.explosiveness = 0.95
-	dust.direction = Vector3.UP
-	dust.spread = 65.0
-	dust.initial_velocity_min = 0.7
-	dust.initial_velocity_max = 2.5
-	dust.gravity = Vector3(0.0, -3.0, 0.0)
-	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	dust.emission_sphere_radius = 0.22
-	var particle_mesh := SphereMesh.new()
-	particle_mesh.radius = 0.07
-	particle_mesh.height = 0.14
-	var particle_material := StandardMaterial3D.new()
-	particle_material.albedo_color = Color(0.52, 0.47, 0.40, 0.58)
-	particle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	particle_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	particle_mesh.material = particle_material
-	dust.mesh = particle_mesh
-	get_parent().add_child(dust)
-	dust.global_position = global_position + Vector3.UP * 0.05
-	get_tree().create_timer(1.0).timeout.connect(dust.queue_free)
-
+	if _kai_vfx:
+		_kai_vfx.call("spawn_impact", impact)
 
 func apply_impact_damage(dmg: float, knock_vel: Vector3, combo_tag: String) -> void:
 	if is_reloading or not _health or _health.is_dead:
 		return
-	_health.take_damage(dmg)
+	_health.take_damage(dmg * _tier_config().damage_multiplier)
 	_regen_cd = 0.0
 	damage_flash = 1.0
 	shake = maxf(shake, 0.85)
 	_rumble(0.5, 0.9, 0.28)
 	if knock_vel.length_squared() > 0.1:
 		velocity += knock_vel
+		if state in [S.GROUND, S.AIR] and anim:
+			var side_k: float = knock_vel.normalized().dot(facing.cross(Vector3.UP))
+			var hit_k: String = "hurt_light"
+			if side_k > 0.35:
+				hit_k = "hurt_light_right"
+			elif side_k < -0.35:
+				hit_k = "hurt_light_left"
+			if anim.has_animation(hit_k):
+				_play(hit_k, 0.04)
+				timer = 0.45
 	if not combo_tag.is_empty():
 		_register_combo(combo_tag)
 	var parent_n := get_parent()
@@ -1190,14 +1267,34 @@ func _check_clip_hits() -> void:
 	if not anim or not anim.is_playing():
 		_prev_clip_t = 0.0
 		return
-	var pos_t: float = anim.current_animation_position
-	if HIT_TIMES.has(current):
-		var hit_t: float = float(HIT_TIMES[current])
-		if _prev_clip_t < hit_t and pos_t >= hit_t and not realistic_traversal:
-			shake = maxf(shake, 0.55)
-			_vfx.spawn_ring(global_position + Vector3.UP * 0.05, Color(0.5, 1.0, 0.94))
-	_prev_clip_t = pos_t
+	var clip := anim.get_animation(current)
+	if not clip:
+		return
+	var pos := anim.current_animation_position
+	for marker: StringName in clip.get_marker_names():
+		var at := clip.get_marker_time(marker)
+		var crossed := _prev_clip_t < at and pos >= at
+		if pos < _prev_clip_t:
+			crossed = at > _prev_clip_t or at <= pos
+		if crossed:
+			_dispatch_clip_event(marker)
+	_prev_clip_t = pos
 
+func _dispatch_clip_event(marker: StringName) -> void:
+	var sound := get_node_or_null("/root/SoundManager")
+	match marker:
+		&"foot_left", &"foot_right":
+			if sound and state == S.GROUND and is_on_floor():
+				sound.call("play_step", sprinting)
+		&"impact", &"contact":
+			shake = maxf(shake, 0.4 if marker == &"impact" else 0.2)
+			if sound:
+				sound.call("play_sfx", "step", -5.0)
+			if not realistic_traversal and _kai_vfx:
+				_kai_vfx.call("spawn_impact", 12.0)
+		&"release", &"pulse":
+			if sound:
+				sound.call("play_sfx", "echo", -8.0)
 
 func _slowmo(amount: float, seconds: float) -> void:
 	if realistic_traversal:
@@ -1266,6 +1363,8 @@ func _loco(flat: Vector3, flow_override: String = "") -> void:
 		_play("idle")
 		return
 	var n: String = flow_override if not flow_override.is_empty() else "run"
+	if flow_override.is_empty() and not strafing and flat.length() < 5.5:
+		n = "walk"
 	if (
 		echo_tier >= EchoStateRigScript.Tier.MODERATE
 		and sprinting
@@ -1285,12 +1384,26 @@ func _loco(flat: Vector3, flow_override: String = "") -> void:
 	if n == "crouch_idle" or n == "idle" or n == "idle_relaxed":
 		anim.speed_scale = 1.0
 	else:
-		anim.speed_scale = clampf(flat.length() / maxf(run_speed, 0.1), 0.55, 1.18)
+		var reference_speed := 4.6 if n == "walk" else run_speed
+		anim.speed_scale = clampf(flat.length() / maxf(reference_speed, 0.1), 0.55, 1.35)
 
 
 func _height(h: float) -> void:
 	shape.height = h
 	col.position.y = h * 0.5
+
+func _tier_config() -> TierConfig:
+	if echo_tier < tier_configs.size() and tier_configs[echo_tier]:
+		return tier_configs[echo_tier]
+	return tier_configs[0] if not tier_configs.is_empty() else TierConfig.new()
+
+func _tier_spec() -> Dictionary:
+	var spec := EchoStateRigScript.get_spec(echo_tier).duplicate()
+	var config := _tier_config()
+	spec["speed_mult"] = config.speed_multiplier
+	spec["jump_mult"] = config.jump_multiplier
+	spec["grav_mult"] = config.gravity_multiplier
+	return spec
 
 
 func _ray(from: Vector3, dir: Vector3) -> Dictionary:
@@ -1320,11 +1433,14 @@ func _try_vault() -> bool:
 	if low_hit.is_empty() or not high_hit.is_empty():
 		return false
 	state = S.VAULT
+	col.disabled = true
 	vault_time = clampf(3.0 / maxf(velocity.length(), 5.0), 0.4, 0.65)
 	timer = vault_time
 	vault_from = global_position
-	col.disabled = true
-	var clip: String = VAULT_CLIPS[tricks % 3]
+	var approach := facing.cross(-(low_hit.normal as Vector3)).y
+	var clip := "vault"
+	if absf(approach) > 0.18:
+		clip = "side_vault_right" if approach > 0.0 else "side_vault_left"
 	tricks += 1
 	_play(clip, 0.1)
 	anim.speed_scale = 0.8 / vault_time
@@ -1352,11 +1468,11 @@ func _try_mantle() -> bool:
 
 	facing = into
 	state = S.MANTLE
+	col.disabled = true
 	mantle_from = global_position
 	mantle_to = roof_pt + Vector3.UP * 0.05
 	mantle_time = clampf(0.48 + dy * 0.12, 0.55, 0.8)
 	timer = mantle_time
-	col.disabled = true
 	velocity = Vector3.ZERO
 	_play("ledge_pullup" if from_climb else "mantle", 0.06)
 	anim.speed_scale = 1.0 / mantle_time
@@ -1364,9 +1480,8 @@ func _try_mantle() -> bool:
 
 
 func _try_climb(_wish: Vector3, _from_jump_press: bool) -> bool:
-	# Vertical wall climbing intentionally removed; keep wall-run and ledge mantle only
+	# Vertical wall climbing intentionally removed; keep wall-run and ledge mantle only.
 	return false
-
 
 func _poll_emote_index() -> int:
 	for idx in EMOTE_CLIPS.size():
@@ -1404,6 +1519,15 @@ func trigger_echo_pulse() -> void:
 	if _echo_cd > 0.0 or is_reloading:
 		return
 	_echo_cd = 2.6
+	if (
+		state == S.GROUND
+		and timer <= 0.0
+		and Vector2(velocity.x, velocity.z).length() < 2.2
+		and anim
+		and anim.has_animation("echo_pulse")
+	):
+		_play("echo_pulse", 0.06)
+		timer = minf(anim.get_animation("echo_pulse").length, 0.85)
 	if _vfx and _vfx.has_method("spawn_echo_sonar"):
 		_vfx.call("spawn_echo_sonar", global_position)
 	var sm := get_node_or_null("/root/SoundManager")
@@ -1414,10 +1538,33 @@ func trigger_echo_pulse() -> void:
 	for n: Node in get_tree().get_nodes_in_group(&"interactable"):
 		if n is Node3D and global_position.distance_to((n as Node3D).global_position) < 55.0:
 			beacons += 1
+			_spawn_sonar_ping(n as Node3D)
 	var hud := get_node_or_null("PlayerHUD")
 	if hud and hud.has_method("show_alert"):
 		var txt := "ECHO PULSE ACTIVE — %d NEARBY SIGNALS DETECTED" % beacons
 		hud.show_alert(txt, false, 2.0)
+
+
+func _spawn_sonar_ping(target: Node3D) -> void:
+	if DisplayServer.get_name() == "headless" or not is_instance_valid(target):
+		return
+	var ping := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.18
+	sphere.height = 0.36
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.24, 1.0, 0.94, 0.9)
+	sphere.material = mat
+	ping.mesh = sphere
+	ping.position = Vector3(0.0, 1.4, 0.0)
+	target.add_child(ping)
+	var tw := ping.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(ping, "scale", Vector3.ONE * 1.9, 1.2)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 3.2)
+	tw.chain().tween_callback(ping.queue_free)
 
 
 func _register_combo(title: String) -> void:
@@ -1490,6 +1637,7 @@ func _poll_keyboard_look(delta: float) -> void:
 
 func _ensure_inputs() -> void:
 	ParkourVfxScript.ensure_inputs()
+	KaiInputMap.configure()
 
 
 func get_echo_tier_name() -> String:
@@ -1500,6 +1648,8 @@ func set_echo_tier(tier: int, announce: bool = true) -> void:
 	var clamped: int = clampi(tier, 0, EchoStateRigScript.Tier.HYPER)
 	var changed: bool = clamped != echo_tier
 	echo_tier = clamped
+	if _kai_vfx:
+		_kai_vfx.call("set_tier", clamped, _tier_config().ambient_effects)
 	if changed and anim:
 		var previous_clip := current
 		EchoStateRigScript.activate_library(anim, clamped)
