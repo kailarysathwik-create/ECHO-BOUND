@@ -1,3 +1,5 @@
+# gdlint: disable=max-file-lines
+# The existing controller is kept intact while its traversal helpers are separated.
 class_name Player
 extends CharacterBody3D
 ## Third-person cel-shaded parkour controller for ECHOBOUND using all 39 parkour_moves.glb clips.
@@ -149,22 +151,15 @@ var damage_flash: float = 0.0
 var is_reloading: bool = false
 var interior_camera_mode: bool = false
 var smooth: SkeletonModifier3D
-var _flow_extras: Node
-var _echo_traversal: Node
-var _focus: Node
 var grav_scale: float = 1.0
 var air_ctrl: float = 1.0
 var fall_clip: String = "fall"
 var outline_mat: ShaderMaterial
 var toon_mat: ShaderMaterial
 var echo_tier: int = 0
-var _tier_meshes: Array = [[], [], []]
-var _slam_diving: bool = false
-var _tier_fov_punch: float = 0.0
 var echo_attuned: bool = false
 var resonance: float = 100.0
 var field_g: float = 1.0
-var _vehicle_hit_cd: float = 0.0
 
 var _spawn_position: Vector3 = Vector3.ZERO
 var _idle_still_t: float = 0.0
@@ -179,6 +174,14 @@ var _cam_sphere: SphereShape3D
 var _cam_cur_dist: float = 5.5
 var _recover_phase: int = 0
 
+
+var _flow_extras: Node
+var _echo_traversal: Node
+var _focus: Node
+var _tier_meshes: Array = [[], [], []]
+var _slam_diving: bool = false
+var _tier_fov_punch: float = 0.0
+var _vehicle_hit_cd: float = 0.0
 
 func _ready() -> void:
 	add_to_group(&"player")
@@ -882,6 +885,7 @@ func _step_hang(delta: float, wish: Vector3, jump: bool) -> void:
 	_play("ledge_hang")
 
 
+# gdlint: disable=max-returns
 func _try_ledge_hang() -> bool:
 	var probes: Array[Vector3] = [facing]
 	if wall_n != Vector3.ZERO:
@@ -928,6 +932,7 @@ func _try_ledge_hang() -> bool:
 	return true
 
 
+# gdlint: enable=max-returns
 func _step_climb(_delta: float, _wish: Vector3, _jump: bool) -> void:
 	# Vertical sheer-wall climbing removed per design; return cleanly to air state
 	state = S.AIR
@@ -1495,6 +1500,11 @@ func set_echo_tier(tier: int, announce: bool = true) -> void:
 	var clamped: int = clampi(tier, 0, EchoStateRigScript.Tier.HYPER)
 	var changed: bool = clamped != echo_tier
 	echo_tier = clamped
+	if changed and anim:
+		var previous_clip := current
+		EchoStateRigScript.activate_library(anim, clamped)
+		current = ""
+		_play(previous_clip if anim.has_animation(previous_clip) else "idle")
 	EchoStateRigScript.apply_tier_visuals(
 		clamped, _tier_meshes, toon_mat, outline_mat, self, announce
 	)

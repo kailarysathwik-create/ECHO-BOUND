@@ -1,17 +1,15 @@
 class_name EchoStateRig
 extends RefCounted
-## Manages Kai's three Echo power models sharing the unified 20-bone Root skeleton:
-##   NORMAL   [N]: kai_normal.glb   — restrained Echo, crisp ink outline
-##   MODERATE [M]: kai_moderate.glb — active Echo, cyan rim, surge_sprint_loop
-##   HYPER    [K]: kai_hyper.glb    — overpowered Echo, blazing rim, hover & slam dive
+## One 41-bone KaiArmature, with a retargeted animation library for each power tier.
 
 enum Tier { NORMAL = 0, MODERATE = 1, HYPER = 2 }
 
-const NORMAL_SCENE := preload("res://entities/player/kai_normal.glb")
-const MODERATE_SCENE := preload("res://entities/player/kai_moderate.glb")
-const HYPER_SCENE := preload("res://entities/player/kai_hyper.glb")
-const PARKOUR_FALLBACK_SCENE := preload("res://entities/player/parkour_moves.glb")
-
+const KAI_MODEL := preload("res://entities/player/kai_refined.glb")
+const LIBRARIES := {
+	"normal": preload("res://entities/player/animations/kai_normal.res"),
+	"moderate": preload("res://entities/player/animations/kai_moderate.res"),
+	"hyper": preload("res://entities/player/animations/kai_hyper.res"),
+}
 const TIER_SPECS: Array[Dictionary] = [
 	{
 		"name": "NORMAL",
@@ -93,104 +91,38 @@ static func get_spec(tier: int) -> Dictionary:
 static func build_rig(
 	player: Node3D, toon_mat: ShaderMaterial, outline_mat: ShaderMaterial
 ) -> Dictionary:
-	for c: Node in player.get_children():
-		if c.name in ["parkour_moves", "kai_hero", "kai_normal"]:
-			player.remove_child(c)
-			c.free()
-
-	var root_inst := NORMAL_SCENE.instantiate() as Node3D
-	root_inst.name = "kai_normal"
+	for child: Node in player.get_children():
+		if child.name in ["parkour_moves", "kai_hero", "kai_normal"]:
+			player.remove_child(child)
+			child.free()
+	var root_inst := KAI_MODEL.instantiate() as Node3D
+	root_inst.name = "Kai"
 	player.add_child(root_inst)
-
 	var skel := root_inst.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	skel.name = "Skeleton3D"
-
-	var anim := root_inst.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
-	anim.name = "AnimationPlayer"
-	_merge_animations(anim, HYPER_SCENE, skel.get_parent())
-	_merge_animations(anim, PARKOUR_FALLBACK_SCENE, skel.get_parent())
-
-	# Collect normal meshes and re-bind moderate/hyper skinned meshes onto the single Skeleton3D
-	var tier_meshes: Array = [[], [], []]
-	var runner_named: bool = false
-	for mi in root_inst.find_children("*", "MeshInstance3D", true, false):
-		var mesh_inst := mi as MeshInstance3D
-		if not mesh_inst:
-			continue
-		mesh_inst.material_override = toon_mat
-		if not runner_named:
+	var meshes: Array = []
+	for node: Node in root_inst.find_children("*", "MeshInstance3D", true, false):
+		var mesh_inst := node as MeshInstance3D
+		if meshes.is_empty():
 			mesh_inst.name = "Runner"
-			runner_named = true
-		tier_meshes[Tier.NORMAL].append(mesh_inst)
-
-	for entry: Array in [[Tier.MODERATE, MODERATE_SCENE, "Mod"], [Tier.HYPER, HYPER_SCENE, "Hyp"]]:
-		var tier_idx: int = int(entry[0])
-		var scene: PackedScene = entry[1]
-		var pfx: String = str(entry[2])
-		var src := scene.instantiate() as Node3D
-		var count: int = 0
-		for smi in src.find_children("*", "MeshInstance3D", true, false):
-			var orig := smi as MeshInstance3D
-			if not orig or not orig.mesh:
-				continue
-			var copy := MeshInstance3D.new()
-			copy.name = "%sMesh_%d" % [pfx, count]
-			copy.mesh = orig.mesh
-			copy.skin = orig.skin
-			copy.transform = orig.transform
-			copy.material_override = toon_mat
-			copy.visible = false
-			skel.add_child(copy)
-			copy.skeleton = NodePath("..")
-			tier_meshes[tier_idx].append(copy)
-			count += 1
-		src.free()
-
+		mesh_inst.material_override = toon_mat
+		meshes.append(mesh_inst)
+	var anim := AnimationPlayer.new()
+	anim.name = "AnimationPlayer"
+	root_inst.add_child(anim)
+	anim.root_node = NodePath("..")
+	for tier: String in ["moderate", "hyper"]:
+		var library: AnimationLibrary = LIBRARIES[tier]
+		anim.add_animation_library(tier, library.duplicate() as AnimationLibrary)
+	anim.add_animation_library("", (LIBRARIES["normal"] as AnimationLibrary).duplicate())
 	toon_mat.next_pass = outline_mat
-	return {
-		"model": root_inst,
-		"skel": skel,
-		"anim": anim,
-		"tier_meshes": tier_meshes,
-	}
+	return {"model": root_inst, "skel": skel, "anim": anim, "tier_meshes": [meshes, [], []]}
 
-
-static func _merge_animations(
-	target_ap: AnimationPlayer, src_scene: PackedScene, anim_root: Node
-) -> void:
-	if not src_scene:
-		return
-	var src_node := src_scene.instantiate()
-	var aps := src_node.find_children("*", "AnimationPlayer", true, false)
-	if not aps.is_empty():
-		var src_ap := aps[0] as AnimationPlayer
-		var lib: AnimationLibrary = target_ap.get_animation_library("")
-		if not lib:
-			lib = AnimationLibrary.new()
-			target_ap.add_animation_library("", lib)
-		for aname: String in src_ap.get_animation_list():
-			if not lib.has_animation(aname):
-				var dup := src_ap.get_animation(aname).duplicate(true) as Animation
-				_retarget_tracks(dup)
-				lib.add_animation(aname, dup)
-		# Add short loop-stripped aliases (e.g. idle_loop -> idle, surge_sprint_loop -> surge_sprint)
-		for full_name: String in LOOP_ALIASES:
-			var short_name: String = str(LOOP_ALIASES[full_name])
-			if lib.has_animation(full_name) and not lib.has_animation(short_name):
-				var aliased := lib.get_animation(full_name).duplicate(true) as Animation
-				aliased.loop_mode = Animation.LOOP_LINEAR
-				lib.add_animation(short_name, aliased)
-	src_node.free()
-	target_ap.root_node = target_ap.get_path_to(anim_root)
-
-
-static func _retarget_tracks(anim: Animation) -> void:
-	for ti in anim.get_track_count():
-		var pstr := str(anim.track_get_path(ti))
-		var ci := pstr.find(":")
-		if ci != -1:
-			anim.track_set_path(ti, NodePath("Skeleton3D" + pstr.substr(ci)))
-
+static func activate_library(anim: AnimationPlayer, tier: int) -> void:
+	var tier_name: String = ["normal", "moderate", "hyper"][clampi(tier, 0, 2)]
+	anim.stop()
+	if anim.has_animation_library(""):
+		anim.remove_animation_library("")
+	anim.add_animation_library("", (LIBRARIES[tier_name] as AnimationLibrary).duplicate())
 
 static func apply_tier_visuals(
 	tier: int,
@@ -202,7 +134,7 @@ static func apply_tier_visuals(
 ) -> void:
 	var clamped: int = clampi(tier, 0, TIER_SPECS.size() - 1)
 	for t_i in tier_meshes.size():
-		var show: bool = t_i == clamped
+		var show: bool = true
 		for mi in tier_meshes[t_i]:
 			if is_instance_valid(mi):
 				(mi as MeshInstance3D).visible = show

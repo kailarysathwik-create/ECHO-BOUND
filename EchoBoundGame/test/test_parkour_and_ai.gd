@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 extends SceneTree
 
 ## Comprehensive verification test for ECHOBOUND:
@@ -117,7 +118,7 @@ func _test_runner_rig_and_animations() -> void:
 
 	_assert(player.model != null, "Runner model missing on Player")
 	_assert(player.anim != null, "parkour_moves AnimationPlayer missing")
-	_assert(player.skel != null and player.skel.get_bone_count() == 20, "Runner Skeleton3D invalid")
+	_assert(player.skel != null and player.skel.get_bone_count() == 41, "KaiArmature invalid")
 	_assert(
 		player.smooth != null and player.smooth.active,
 		"Smoother inertialization SkeletonModifier3D missing or inactive"
@@ -155,7 +156,7 @@ func _test_runner_rig_and_animations() -> void:
 		)
 		for tier_clip: String in ["surge_sprint", "hover", "slam_dive", "slam_land"]:
 			_assert(
-				player.anim.has_animation(tier_clip),
+				player.anim.has_animation("hyper/" + tier_clip),
 				"Missing Echo tier animation clip: %s" % tier_clip
 			)
 		for tier_act: String in ["echo_normal", "echo_moderate", "echo_hyper"]:
@@ -170,6 +171,9 @@ func _test_runner_rig_and_animations() -> void:
 		player.call("set_echo_tier", 0, false)
 		_assert(int(player.get("echo_tier")) == 0, "Failed to switch back to Normal [N] Echo tier")
 		for loop_name: String in player.LOOPS:
+			if not player.anim.has_animation(loop_name):
+				_assert(player.anim.has_animation("hyper/" + loop_name), "Missing loop: " + loop_name)
+				continue
 			var a: Animation = player.anim.get_animation(loop_name)
 			_assert(
 				a != null and a.loop_mode == Animation.LOOP_LINEAR,

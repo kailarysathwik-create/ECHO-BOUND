@@ -1,0 +1,1676 @@
+{
+ "normal": {
+  "locomotion": [
+   {
+    "name": "idle_loop",
+    "seconds": 1.2,
+    "loop": true,
+    "frames": 73
+   },
+   {
+    "name": "run_loop",
+    "seconds": 0.5,
+    "loop": true,
+    "frames": 31
+   },
+   {
+    "name": "run_back_loop",
+    "seconds": 0.5,
+    "loop": true,
+    "frames": 31
+   },
+   {
+    "name": "strafe_right_loop",
+    "seconds": 0.5,
+    "loop": true,
+    "frames": 31
+   },
+   {
+    "name": "strafe_left_loop",
+    "seconds": 0.5,
+    "loop": true,
+    "frames": 31
+   },
+   {
+    "name": "idle_relaxed_loop",
+    "seconds": 3.0,
+    "loop": true,
+    "frames": 181
+   },
+   {
+    "name": "emote_wave",
+    "seconds": 2.0,
+    "loop": false,
+    "frames": 121
+   },
+   {
+    "name": "emote_stretch",
+    "seconds": 3.0,
+    "loop": false,
+    "frames": 181
+   },
+   {
+    "name": "emote_look",
+    "seconds": 2.8,
+    "loop": false,
+    "frames": 169
+   },
+   {
+    "name": "emote_box",
+    "seconds": 2.2,
+    "loop": false,
+    "frames": 133
+   },
+   {
+    "name": "emote_dance",
+    "seconds": 2.4,
+    "loop": false,
+    "frames": 145
+   },
+   {
+    "name": "sprint_loop",
+    "seconds": 0.42,
+    "loop": true,
+    "frames": 26
+   },
+   {
+    "name": "sprint_start",
+    "seconds": 0.75,
+    "loop": false,
+    "frames": 46
+   },
+   {
+    "name": "skid_stop",
+    "seconds": 0.9,
+    "loop": false,
+    "frames": 55
+   },
+   {
+    "name": "turn_180_left",
+    "seconds": 0.55,
+    "loop": false,
+    "frames": 34
+   },
+   {
+    "name": "turn_180_right",
+    "seconds": 0.55,
+    "loop": false,
+    "frames": 34
+   },
+   {
+    "name": "crouch_walk_loop",
+    "seconds": 1.0,
+    "loop": true,
+    "frames": 61
+   },
+   {
+    "name": "crouch_idle_loop",
+    "seconds": 2.4,
+    "loop": true,
+    "frames": 145
+   },
+   {
+    "name": "balance_walk_loop",
+    "seconds": 1.1,
+    "loop": true,
+    "frames": 67
+   },
+   {
+    "name": "skid_turn_left",
+    "seconds": 0.6,
+    "loop": false,
+    "frames": 37
+   },
+   {
+    "name": "skid_turn_right",
+    "seconds": 0.6,
+    "loop": false,
+    "frames": 37
+   },
+   {
+    "name": "walk_loop",
+    "seconds": 1.1,
+    "loop": true,
+    "frames": 67
+   }
+  ],
+  "traversal": [
+   {
+    "name": "jump",
+    "seconds": 1.25,
+    "loop": false,
+    "frames": 76
+   },
+   {
+    "name": "wall_kick",
+    "seconds": 1.1,
+    "loop": false,
+    "frames": 67
+   },
+   {
+    "name": "vault",
+    "seconds": 1.0,
+    "loop": false,
+    "frames": 61
+   },
+   {
+    "name": "wall_run_loop",
+    "seconds": 0.5,
+    "loop": true,
+    "frames": 31
+   },
+   {
+    "name": "wall_run_left_loop",
+    "seconds": 0.5,
+    "loop": true,
+    "frames": 31
+   },
+   {
+    "name": "slide",
+    "seconds": 1.15,
+    "loop": false,
+    "frames": 70
+   },
+   {
+    "name": "side_vault_right",
+    "seconds": 1.0,
+    "loop": false,
+    "frames": 61
+   },
+   {
+    "name": "side_vault_left",
+    "seconds": 1.0,
+    "loop": false,
+    "frames": 61
+   },
+   {
+    "name": "jump_left",
+    "seconds": 1.25,
+    "loop": false,
+    "frames": 76
+   },
+   {
+    "name": "slide_left",
+    "seconds": 1.15,
+    "loop": false,
+    "frames": 70
+   },
+   {
+    "name": "wall_kick_left",
+    "seconds": 1.1,
+    "loop": false,
+    "frames": 67
+   },
+   {
+    "name": "wall_climb_loop",
+    "seconds": 0.4,
+    "loop": true,
+    "frames": 25
+   },
+   {
+    "name": "mantle",
+    "seconds": 1.0,
+    "loop": false,
+    "frames": 61
+   },
+   {
+    "name": "wall_leap_left",
+    "seconds": 0.6,
+    "loop": false,
+    "frames": 37
+   },
+   {
+    "name": "wall_leap_right",
+    "seconds": 0.6,
+    "loop": false,
+    "frames": 37
+   },
+   {
+    "name": "wall_leap_back",
+    "seconds": 0.6,
+    "loop": false,
+    "frames": 37
+   },
+   {
+    "name": "bar_swing_loop",
+    "seconds": 1.8,
+    "loop": true,
+    "frames": 109
+   },
+   {
+    "name": "swing_release",
+    "seconds": 1.2,
+    "loop": false,
+    "frames": 73
+   },
+   {
+    "name": "wall_slide_loop",
+    "seconds": 1.0,
+    "loop": true,
+    "frames": 61
+   },
+   {
+    "name": "tic_tac",
+    "seconds": 0.95,
+    "loop": false,
+    "frames": 58
+   },
+   {
+    "name": "tic_tac_left",
+    "seconds": 0.95,
+    "loop": false,
+    "frames": 58
+   },
+   {
+    "name": "cat_leap",
+    "seconds": 1.1,
+    "loop": false,
+    "frames": 67
+   },
+   {
+    "name": "front_handspring",
+    "seconds": 1.05,
+    "loop": false,
+    "frames": 64
+   },
+   {
+    "name": "butterfly_twist",
+    "seconds": 1.15,
+    "loop": false,
+    "frames": 70
+   },
+   {
+    "name": "stumble_recover",
+    "seconds": 1.1,
+    "loop": false,
+    "frames": 67
+   },
+   {
+    "name": "fall_loop",
+    "seconds": 0.9,
+    "loop": true,
+    "frames": 55
+   }
+  ],
+  "powers": [
+   {
+    "name": "antigrav_flip",
+    "seconds": 1.2,
+    "loop": false,
+    "frames": 73
+   },
+   {
+    "name": "corkscrew",
+    "seconds": 1.25,
+    "loop": false,
+    "frames": 76
+   },
+   {
+    "name": "air_dash",
+    "seconds": 1.2,
+    "loop": false,
+    "frames": 73
+   },
+   {
+    "name": "antigrav_float_loop",
+    "seconds": 1.8,
+    "loop": true,
+    "frames": 109
+   },
+   {
+    "name": "side_flip_right",
+    "seconds": 1.1,
+    "loop": false,
+    "frames": 67
+   },
+   {
+    "name": "back_flip",
+    "seconds": 1.15,
+    "loop": false,
+    "frames": 70
+   },
+   {
+    "name": "dash_right",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "side_flip_left",
+    "seconds": 1.1,
+    "loop": false,
+    "frames": 67
+   },
+   {
+    "name": "dash_left",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "corkscrew_left",
+    "seconds": 1.25,
+    "loop": false,
+    "frames": 76
+   },
+   {
+    "name": "echo_attune",
+    "seconds": 0.9,
+    "loop": false,
+    "frames": 55
+   },
+   {
+    "name": "zerog_drift_loop",
+    "seconds": 3.2,
+    "loop": true,
+    "frames": 193
+   },
+   {
+    "name": "zerog_pulse",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "echo_pulse",
+    "seconds": 1.0,
+    "loop": false,
+    "frames": 61
+   },
+   {
+    "name": "zerog_pulse_back",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "zerog_pulse_left",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "zerog_pulse_right",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "zerog_pulse_up",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "zerog_pulse_down",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "transform",
+    "seconds": 2.6,
+    "loop": false,
+    "frames": 157
+   }
+  ],
+  "recovery": [
+   {
+    "name": "roll_land",
+    "seconds": 1.15,
+    "loop": false,
+    "frames": 70
+   },
+   {
+    "name": "roll_land_left",
+    "seconds": 1.15,
+    "loop": false,
+    "frames": 70
+   },
+   {
+    "name": "kip_up",
+    "seconds": 1.5,
+    "loop": false,
+    "frames": 91
+   },
+   {
+    "name": "land_soft",
+    "seconds": 0.55,
+    "loop": false,
+    "frames": 34
+   },
+   {
+    "name": "hard_land",
+    "seconds": 0.95,
+    "loop": false,
+    "frames": 58
+   },
+   {
+    "name": "heavy_land",
+    "seconds": 1.3,
+    "loop": false,
+    "frames": 79
+   },
+   {
+    "name": "lie_dazed_loop",
+    "seconds": 2.4,
+    "loop": true,
+    "frames": 145
+   },
+   {
+    "name": "get_up_slow",
+    "seconds": 1.8,
+    "loop": false,
+    "frames": 109
+   },
+   {
+    "name": "hurt_light",
+    "seconds": 0.75,
+    "loop": false,
+    "frames": 46
+   },
+   {
+    "name": "hurt_light_right",
+    "seconds": 0.75,
+    "loop": false,
+    "frames": 46
+   },
+   {
+    "name": "hurt_light_left",
+    "seconds": 0.75,
+    "loop": false,
+    "frames": 46
+   }
+  ],
+  "ledges": [
+   {
+    "name": "ledge_hang_loop",
+    "seconds": 2.6,
+    "loop": true,
+    "frames": 157
+   },
+   {
+    "name": "ledge_shimmy_right_loop",
+    "seconds": 0.9,
+    "loop": true,
+    "frames": 55
+   },
+   {
+    "name": "ledge_shimmy_left_loop",
+    "seconds": 0.9,
+    "loop": true,
+    "frames": 55
+   },
+   {
+    "name": "ledge_pullup",
+    "seconds": 1.3,
+    "loop": false,
+    "frames": 79
+   },
+   {
+    "name": "ledge_grab",
+    "seconds": 0.7,
+    "loop": false,
+    "frames": 43
+   }
+  ],
+  "grapple": [
+   {
+    "name": "grapple_reach",
+    "seconds": 0.45,
+    "loop": false,
+    "frames": 28
+   },
+   {
+    "name": "grapple_catch",
+    "seconds": 0.5,
+    "loop": false,
+    "frames": 31
+   },
+   {
+    "name": "grapple_swing_loop",
+    "seconds": 1.6,
+    "loop": true,
+    "frames": 97
+   },
+   {
+    "name": "grapple_release",
+    "seconds": 0.55,
+    "loop": false,
+    "frames": 34
+   },
+   {
+    "name": "grapple_land",
+    "seconds": 0.7,
+    "loop": false,
+    "frames": 43
+   }
+  ]
+ },
+ "moderate": {
+  "locomotion": [
+   {
+    "name": "idle_loop",
+    "seconds": 1.2,
+    "loop": true,
+    "frames": 73
+   },
+   {
+    "name": "run_loop",
+    "seconds": 0.465,
+    "loop": true,
+    "frames": 29
+   },
+   {
+    "name": "run_back_loop",
+    "seconds": 0.465,
+    "loop": true,
+    "frames": 29
+   },
+   {
+    "name": "strafe_right_loop",
+    "seconds": 0.465,
+    "loop": true,
+    "frames": 29
+   },
+   {
+    "name": "strafe_left_loop",
+    "seconds": 0.465,
+    "loop": true,
+    "frames": 29
+   },
+   {
+    "name": "idle_relaxed_loop",
+    "seconds": 3.0,
+    "loop": true,
+    "frames": 181
+   },
+   {
+    "name": "emote_wave",
+    "seconds": 2.0,
+    "loop": false,
+    "frames": 121
+   },
+   {
+    "name": "emote_stretch",
+    "seconds": 3.0,
+    "loop": false,
+    "frames": 181
+   },
+   {
+    "name": "emote_look",
+    "seconds": 2.8,
+    "loop": false,
+    "frames": 169
+   },
+   {
+    "name": "emote_box",
+    "seconds": 2.2,
+    "loop": false,
+    "frames": 133
+   },
+   {
+    "name": "emote_dance",
+    "seconds": 2.4,
+    "loop": false,
+    "frames": 145
+   },
+   {
+    "name": "sprint_loop",
+    "seconds": 0.391,
+    "loop": true,
+    "frames": 24
+   },
+   {
+    "name": "sprint_start",
+    "seconds": 0.698,
+    "loop": false,
+    "frames": 43
+   },
+   {
+    "name": "skid_stop",
+    "seconds": 0.837,
+    "loop": false,
+    "frames": 51
+   },
+   {
+    "name": "turn_180_left",
+    "seconds": 0.512,
+    "loop": false,
+    "frames": 32
+   },
+   {
+    "name": "turn_180_right",
+    "seconds": 0.512,
+    "loop": false,
+    "frames": 32
+   },
+   {
+    "name": "crouch_walk_loop",
+    "seconds": 1.0,
+    "loop": true,
+    "frames": 61
+   },
+   {
+    "name": "crouch_idle_loop",
+    "seconds": 2.4,
+    "loop": true,
+    "frames": 145
+   },
+   {
+    "name": "balance_walk_loop",
+    "seconds": 1.1,
+    "loop": true,
+    "frames": 67
+   },
+   {
+    "name": "skid_turn_left",
+    "seconds": 0.558,
+    "loop": false,
+    "frames": 34
+   },
+   {
+    "name": "skid_turn_right",
+    "seconds": 0.558,
+    "loop": false,
+    "frames": 34
+   },
+   {
+    "name": "walk_loop",
+    "seconds": 1.1,
+    "loop": true,
+    "frames": 67
+   },
+   {
+    "name": "surge_sprint_loop",
+    "seconds": 0.335,
+    "loop": true,
+    "frames": 21
+   }
+  ],
+  "traversal": [
+   {
+    "name": "jump",
+    "seconds": 1.163,
+    "loop": false,
+    "frames": 71
+   },
+   {
+    "name": "wall_kick",
+    "seconds": 1.023,
+    "loop": false,
+    "frames": 62
+   },
+   {
+    "name": "vault",
+    "seconds": 0.93,
+    "loop": false,
+    "frames": 57
+   },
+   {
+    "name": "wall_run_loop",
+    "seconds": 0.465,
+    "loop": true,
+    "frames": 29
+   },
+   {
+    "name": "wall_run_left_loop",
+    "seconds": 0.465,
+    "loop": true,
+    "frames": 29
+   },
+   {
+    "name": "slide",
+    "seconds": 1.069,
+    "loop": false,
+    "frames": 65
+   },
+   {
+    "name": "side_vault_right",
+    "seconds": 0.93,
+    "loop": false,
+    "frames": 57
+   },
+   {
+    "name": "side_vault_left",
+    "seconds": 0.93,
+    "loop": false,
+    "frames": 57
+   },
+   {
+    "name": "jump_left",
+    "seconds": 1.163,
+    "loop": false,
+    "frames": 71
+   },
+   {
+    "name": "slide_left",
+    "seconds": 1.069,
+    "loop": false,
+    "frames": 65
+   },
+   {
+    "name": "wall_kick_left",
+    "seconds": 1.023,
+    "loop": false,
+    "frames": 62
+   },
+   {
+    "name": "wall_climb_loop",
+    "seconds": 0.372,
+    "loop": true,
+    "frames": 23
+   },
+   {
+    "name": "mantle",
+    "seconds": 0.93,
+    "loop": false,
+    "frames": 57
+   },
+   {
+    "name": "wall_leap_left",
+    "seconds": 0.558,
+    "loop": false,
+    "frames": 34
+   },
+   {
+    "name": "wall_leap_right",
+    "seconds": 0.558,
+    "loop": false,
+    "frames": 34
+   },
+   {
+    "name": "wall_leap_back",
+    "seconds": 0.558,
+    "loop": false,
+    "frames": 34
+   },
+   {
+    "name": "bar_swing_loop",
+    "seconds": 1.674,
+    "loop": true,
+    "frames": 101
+   },
+   {
+    "name": "swing_release",
+    "seconds": 1.116,
+    "loop": false,
+    "frames": 68
+   },
+   {
+    "name": "wall_slide_loop",
+    "seconds": 0.93,
+    "loop": true,
+    "frames": 57
+   },
+   {
+    "name": "tic_tac",
+    "seconds": 0.883,
+    "loop": false,
+    "frames": 54
+   },
+   {
+    "name": "tic_tac_left",
+    "seconds": 0.883,
+    "loop": false,
+    "frames": 54
+   },
+   {
+    "name": "cat_leap",
+    "seconds": 1.023,
+    "loop": false,
+    "frames": 62
+   },
+   {
+    "name": "front_handspring",
+    "seconds": 0.977,
+    "loop": false,
+    "frames": 60
+   },
+   {
+    "name": "butterfly_twist",
+    "seconds": 1.069,
+    "loop": false,
+    "frames": 65
+   },
+   {
+    "name": "stumble_recover",
+    "seconds": 1.023,
+    "loop": false,
+    "frames": 62
+   },
+   {
+    "name": "fall_loop",
+    "seconds": 0.837,
+    "loop": true,
+    "frames": 51
+   }
+  ],
+  "powers": [
+   {
+    "name": "antigrav_flip",
+    "seconds": 1.116,
+    "loop": false,
+    "frames": 68
+   },
+   {
+    "name": "corkscrew",
+    "seconds": 1.163,
+    "loop": false,
+    "frames": 71
+   },
+   {
+    "name": "air_dash",
+    "seconds": 1.116,
+    "loop": false,
+    "frames": 68
+   },
+   {
+    "name": "antigrav_float_loop",
+    "seconds": 1.674,
+    "loop": true,
+    "frames": 101
+   },
+   {
+    "name": "side_flip_right",
+    "seconds": 1.023,
+    "loop": false,
+    "frames": 62
+   },
+   {
+    "name": "back_flip",
+    "seconds": 1.069,
+    "loop": false,
+    "frames": 65
+   },
+   {
+    "name": "dash_right",
+    "seconds": 0.744,
+    "loop": false,
+    "frames": 46
+   },
+   {
+    "name": "side_flip_left",
+    "seconds": 1.023,
+    "loop": false,
+    "frames": 62
+   },
+   {
+    "name": "dash_left",
+    "seconds": 0.744,
+    "loop": false,
+    "frames": 46
+   },
+   {
+    "name": "corkscrew_left",
+    "seconds": 1.163,
+    "loop": false,
+    "frames": 71
+   },
+   {
+    "name": "echo_attune",
+    "seconds": 0.9,
+    "loop": false,
+    "frames": 55
+   },
+   {
+    "name": "zerog_drift_loop",
+    "seconds": 3.2,
+    "loop": true,
+    "frames": 193
+   },
+   {
+    "name": "zerog_pulse",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "echo_pulse",
+    "seconds": 1.0,
+    "loop": false,
+    "frames": 61
+   },
+   {
+    "name": "zerog_pulse_back",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "zerog_pulse_left",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "zerog_pulse_right",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "zerog_pulse_up",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "zerog_pulse_down",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "transform",
+    "seconds": 3.4,
+    "loop": false,
+    "frames": 205
+   }
+  ],
+  "recovery": [
+   {
+    "name": "roll_land",
+    "seconds": 1.069,
+    "loop": false,
+    "frames": 65
+   },
+   {
+    "name": "roll_land_left",
+    "seconds": 1.069,
+    "loop": false,
+    "frames": 65
+   },
+   {
+    "name": "kip_up",
+    "seconds": 1.5,
+    "loop": false,
+    "frames": 91
+   },
+   {
+    "name": "land_soft",
+    "seconds": 0.55,
+    "loop": false,
+    "frames": 34
+   },
+   {
+    "name": "hard_land",
+    "seconds": 0.95,
+    "loop": false,
+    "frames": 58
+   },
+   {
+    "name": "heavy_land",
+    "seconds": 1.3,
+    "loop": false,
+    "frames": 79
+   },
+   {
+    "name": "lie_dazed_loop",
+    "seconds": 2.4,
+    "loop": true,
+    "frames": 145
+   },
+   {
+    "name": "get_up_slow",
+    "seconds": 1.8,
+    "loop": false,
+    "frames": 109
+   },
+   {
+    "name": "hurt_light",
+    "seconds": 0.75,
+    "loop": false,
+    "frames": 46
+   },
+   {
+    "name": "hurt_light_right",
+    "seconds": 0.75,
+    "loop": false,
+    "frames": 46
+   },
+   {
+    "name": "hurt_light_left",
+    "seconds": 0.75,
+    "loop": false,
+    "frames": 46
+   }
+  ],
+  "ledges": [
+   {
+    "name": "ledge_hang_loop",
+    "seconds": 2.6,
+    "loop": true,
+    "frames": 157
+   },
+   {
+    "name": "ledge_shimmy_right_loop",
+    "seconds": 0.9,
+    "loop": true,
+    "frames": 55
+   },
+   {
+    "name": "ledge_shimmy_left_loop",
+    "seconds": 0.9,
+    "loop": true,
+    "frames": 55
+   },
+   {
+    "name": "ledge_pullup",
+    "seconds": 1.3,
+    "loop": false,
+    "frames": 79
+   },
+   {
+    "name": "ledge_grab",
+    "seconds": 0.7,
+    "loop": false,
+    "frames": 43
+   }
+  ],
+  "grapple": [
+   {
+    "name": "grapple_reach",
+    "seconds": 0.419,
+    "loop": false,
+    "frames": 26
+   },
+   {
+    "name": "grapple_catch",
+    "seconds": 0.465,
+    "loop": false,
+    "frames": 29
+   },
+   {
+    "name": "grapple_swing_loop",
+    "seconds": 1.6,
+    "loop": true,
+    "frames": 97
+   },
+   {
+    "name": "grapple_release",
+    "seconds": 0.512,
+    "loop": false,
+    "frames": 32
+   },
+   {
+    "name": "grapple_land",
+    "seconds": 0.651,
+    "loop": false,
+    "frames": 40
+   }
+  ]
+ },
+ "hyper": {
+  "locomotion": [
+   {
+    "name": "idle_loop",
+    "seconds": 1.2,
+    "loop": true,
+    "frames": 73
+   },
+   {
+    "name": "run_loop",
+    "seconds": 0.43,
+    "loop": true,
+    "frames": 27
+   },
+   {
+    "name": "run_back_loop",
+    "seconds": 0.43,
+    "loop": true,
+    "frames": 27
+   },
+   {
+    "name": "strafe_right_loop",
+    "seconds": 0.43,
+    "loop": true,
+    "frames": 27
+   },
+   {
+    "name": "strafe_left_loop",
+    "seconds": 0.43,
+    "loop": true,
+    "frames": 27
+   },
+   {
+    "name": "idle_relaxed_loop",
+    "seconds": 3.0,
+    "loop": true,
+    "frames": 181
+   },
+   {
+    "name": "emote_wave",
+    "seconds": 2.0,
+    "loop": false,
+    "frames": 121
+   },
+   {
+    "name": "emote_stretch",
+    "seconds": 3.0,
+    "loop": false,
+    "frames": 181
+   },
+   {
+    "name": "emote_look",
+    "seconds": 2.8,
+    "loop": false,
+    "frames": 169
+   },
+   {
+    "name": "emote_box",
+    "seconds": 2.2,
+    "loop": false,
+    "frames": 133
+   },
+   {
+    "name": "emote_dance",
+    "seconds": 2.4,
+    "loop": false,
+    "frames": 145
+   },
+   {
+    "name": "sprint_loop",
+    "seconds": 0.361,
+    "loop": true,
+    "frames": 23
+   },
+   {
+    "name": "sprint_start",
+    "seconds": 0.645,
+    "loop": false,
+    "frames": 40
+   },
+   {
+    "name": "skid_stop",
+    "seconds": 0.774,
+    "loop": false,
+    "frames": 47
+   },
+   {
+    "name": "turn_180_left",
+    "seconds": 0.473,
+    "loop": false,
+    "frames": 29
+   },
+   {
+    "name": "turn_180_right",
+    "seconds": 0.473,
+    "loop": false,
+    "frames": 29
+   },
+   {
+    "name": "crouch_walk_loop",
+    "seconds": 1.0,
+    "loop": true,
+    "frames": 61
+   },
+   {
+    "name": "crouch_idle_loop",
+    "seconds": 2.4,
+    "loop": true,
+    "frames": 145
+   },
+   {
+    "name": "balance_walk_loop",
+    "seconds": 1.1,
+    "loop": true,
+    "frames": 67
+   },
+   {
+    "name": "skid_turn_left",
+    "seconds": 0.516,
+    "loop": false,
+    "frames": 32
+   },
+   {
+    "name": "skid_turn_right",
+    "seconds": 0.516,
+    "loop": false,
+    "frames": 32
+   },
+   {
+    "name": "walk_loop",
+    "seconds": 1.1,
+    "loop": true,
+    "frames": 67
+   },
+   {
+    "name": "surge_sprint_loop",
+    "seconds": 0.31,
+    "loop": true,
+    "frames": 20
+   }
+  ],
+  "traversal": [
+   {
+    "name": "jump",
+    "seconds": 1.075,
+    "loop": false,
+    "frames": 65
+   },
+   {
+    "name": "wall_kick",
+    "seconds": 0.946,
+    "loop": false,
+    "frames": 58
+   },
+   {
+    "name": "vault",
+    "seconds": 0.86,
+    "loop": false,
+    "frames": 53
+   },
+   {
+    "name": "wall_run_loop",
+    "seconds": 0.43,
+    "loop": true,
+    "frames": 27
+   },
+   {
+    "name": "wall_run_left_loop",
+    "seconds": 0.43,
+    "loop": true,
+    "frames": 27
+   },
+   {
+    "name": "slide",
+    "seconds": 0.989,
+    "loop": false,
+    "frames": 60
+   },
+   {
+    "name": "side_vault_right",
+    "seconds": 0.86,
+    "loop": false,
+    "frames": 53
+   },
+   {
+    "name": "side_vault_left",
+    "seconds": 0.86,
+    "loop": false,
+    "frames": 53
+   },
+   {
+    "name": "jump_left",
+    "seconds": 1.075,
+    "loop": false,
+    "frames": 65
+   },
+   {
+    "name": "slide_left",
+    "seconds": 0.989,
+    "loop": false,
+    "frames": 60
+   },
+   {
+    "name": "wall_kick_left",
+    "seconds": 0.946,
+    "loop": false,
+    "frames": 58
+   },
+   {
+    "name": "wall_climb_loop",
+    "seconds": 0.344,
+    "loop": true,
+    "frames": 22
+   },
+   {
+    "name": "mantle",
+    "seconds": 0.86,
+    "loop": false,
+    "frames": 53
+   },
+   {
+    "name": "wall_leap_left",
+    "seconds": 0.516,
+    "loop": false,
+    "frames": 32
+   },
+   {
+    "name": "wall_leap_right",
+    "seconds": 0.516,
+    "loop": false,
+    "frames": 32
+   },
+   {
+    "name": "wall_leap_back",
+    "seconds": 0.516,
+    "loop": false,
+    "frames": 32
+   },
+   {
+    "name": "bar_swing_loop",
+    "seconds": 1.548,
+    "loop": true,
+    "frames": 94
+   },
+   {
+    "name": "swing_release",
+    "seconds": 1.032,
+    "loop": false,
+    "frames": 63
+   },
+   {
+    "name": "wall_slide_loop",
+    "seconds": 0.86,
+    "loop": true,
+    "frames": 53
+   },
+   {
+    "name": "tic_tac",
+    "seconds": 0.817,
+    "loop": false,
+    "frames": 50
+   },
+   {
+    "name": "tic_tac_left",
+    "seconds": 0.817,
+    "loop": false,
+    "frames": 50
+   },
+   {
+    "name": "cat_leap",
+    "seconds": 0.946,
+    "loop": false,
+    "frames": 58
+   },
+   {
+    "name": "front_handspring",
+    "seconds": 1.038,
+    "loop": false,
+    "frames": 63
+   },
+   {
+    "name": "butterfly_twist",
+    "seconds": 1.137,
+    "loop": false,
+    "frames": 69
+   },
+   {
+    "name": "stumble_recover",
+    "seconds": 0.946,
+    "loop": false,
+    "frames": 58
+   },
+   {
+    "name": "fall_loop",
+    "seconds": 0.774,
+    "loop": true,
+    "frames": 47
+   }
+  ],
+  "powers": [
+   {
+    "name": "antigrav_flip",
+    "seconds": 1.187,
+    "loop": false,
+    "frames": 72
+   },
+   {
+    "name": "corkscrew",
+    "seconds": 1.236,
+    "loop": false,
+    "frames": 75
+   },
+   {
+    "name": "air_dash",
+    "seconds": 1.032,
+    "loop": false,
+    "frames": 63
+   },
+   {
+    "name": "antigrav_float_loop",
+    "seconds": 1.548,
+    "loop": true,
+    "frames": 94
+   },
+   {
+    "name": "side_flip_right",
+    "seconds": 1.088,
+    "loop": false,
+    "frames": 66
+   },
+   {
+    "name": "back_flip",
+    "seconds": 1.137,
+    "loop": false,
+    "frames": 69
+   },
+   {
+    "name": "dash_right",
+    "seconds": 0.688,
+    "loop": false,
+    "frames": 42
+   },
+   {
+    "name": "side_flip_left",
+    "seconds": 1.088,
+    "loop": false,
+    "frames": 66
+   },
+   {
+    "name": "dash_left",
+    "seconds": 0.688,
+    "loop": false,
+    "frames": 42
+   },
+   {
+    "name": "corkscrew_left",
+    "seconds": 1.236,
+    "loop": false,
+    "frames": 75
+   },
+   {
+    "name": "echo_attune",
+    "seconds": 0.9,
+    "loop": false,
+    "frames": 55
+   },
+   {
+    "name": "zerog_drift_loop",
+    "seconds": 3.2,
+    "loop": true,
+    "frames": 193
+   },
+   {
+    "name": "zerog_pulse",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "echo_pulse",
+    "seconds": 1.0,
+    "loop": false,
+    "frames": 61
+   },
+   {
+    "name": "zerog_pulse_back",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "zerog_pulse_left",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "zerog_pulse_right",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "zerog_pulse_up",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "zerog_pulse_down",
+    "seconds": 0.8,
+    "loop": false,
+    "frames": 49
+   },
+   {
+    "name": "hover_loop",
+    "seconds": 2.4,
+    "loop": true,
+    "frames": 145
+   },
+   {
+    "name": "slam_dive_loop",
+    "seconds": 0.344,
+    "loop": true,
+    "frames": 22
+   },
+   {
+    "name": "slam_land",
+    "seconds": 0.86,
+    "loop": false,
+    "frames": 53
+   },
+   {
+    "name": "transform",
+    "seconds": 5.4,
+    "loop": false,
+    "frames": 325
+   }
+  ],
+  "recovery": [
+   {
+    "name": "roll_land",
+    "seconds": 0.989,
+    "loop": false,
+    "frames": 60
+   },
+   {
+    "name": "roll_land_left",
+    "seconds": 0.989,
+    "loop": false,
+    "frames": 60
+   },
+   {
+    "name": "kip_up",
+    "seconds": 1.5,
+    "loop": false,
+    "frames": 91
+   },
+   {
+    "name": "land_soft",
+    "seconds": 0.55,
+    "loop": false,
+    "frames": 34
+   },
+   {
+    "name": "hard_land",
+    "seconds": 0.95,
+    "loop": false,
+    "frames": 58
+   },
+   {
+    "name": "heavy_land",
+    "seconds": 1.3,
+    "loop": false,
+    "frames": 79
+   },
+   {
+    "name": "lie_dazed_loop",
+    "seconds": 2.4,
+    "loop": true,
+    "frames": 145
+   },
+   {
+    "name": "get_up_slow",
+    "seconds": 1.8,
+    "loop": false,
+    "frames": 109
+   },
+   {
+    "name": "hurt_light",
+    "seconds": 0.75,
+    "loop": false,
+    "frames": 46
+   },
+   {
+    "name": "hurt_light_right",
+    "seconds": 0.75,
+    "loop": false,
+    "frames": 46
+   },
+   {
+    "name": "hurt_light_left",
+    "seconds": 0.75,
+    "loop": false,
+    "frames": 46
+   }
+  ],
+  "ledges": [
+   {
+    "name": "ledge_hang_loop",
+    "seconds": 2.6,
+    "loop": true,
+    "frames": 157
+   },
+   {
+    "name": "ledge_shimmy_right_loop",
+    "seconds": 0.9,
+    "loop": true,
+    "frames": 55
+   },
+   {
+    "name": "ledge_shimmy_left_loop",
+    "seconds": 0.9,
+    "loop": true,
+    "frames": 55
+   },
+   {
+    "name": "ledge_pullup",
+    "seconds": 1.3,
+    "loop": false,
+    "frames": 79
+   },
+   {
+    "name": "ledge_grab",
+    "seconds": 0.7,
+    "loop": false,
+    "frames": 43
+   }
+  ],
+  "grapple": [
+   {
+    "name": "grapple_reach",
+    "seconds": 0.387,
+    "loop": false,
+    "frames": 24
+   },
+   {
+    "name": "grapple_catch",
+    "seconds": 0.43,
+    "loop": false,
+    "frames": 27
+   },
+   {
+    "name": "grapple_swing_loop",
+    "seconds": 1.6,
+    "loop": true,
+    "frames": 97
+   },
+   {
+    "name": "grapple_release",
+    "seconds": 0.473,
+    "loop": false,
+    "frames": 29
+   },
+   {
+    "name": "grapple_land",
+    "seconds": 0.602,
+    "loop": false,
+    "frames": 37
+   }
+  ]
+ }
+}

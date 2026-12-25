@@ -53,7 +53,7 @@ func cancel_traversal() -> void:
 
 
 func before_step(delta: float, wish: Vector3, flat: Vector3) -> bool:
-	if not _loaded or not is_instance_valid(_player):
+	if not _loaded or not is_instance_valid(_player) or int(_player.get("state")) == 9:
 		return false
 	if _bar_swinging:
 		return _step_bar_swing(delta)
@@ -165,7 +165,7 @@ func _try_grapple() -> bool:
 	_grapple_active = true
 	_player.set("state", 1)
 	_player.set("timer", 0.0)
-	_player.call("_play", "bar_swing", 0.1)
+	_player.call("_play", "grapple_catch", 0.06)
 	_create_grapple_rope()
 	_update_grapple_rope()
 	_player.call("_register_combo", "GRAPPLE CATCH")
@@ -180,7 +180,7 @@ func _step_grapple(delta: float, wish: Vector3) -> bool:
 	):
 		_release_grapple(false)
 		return false
-	if Input.is_action_just_pressed("pk_grapple") or Input.is_action_just_pressed("pk_jump"):
+	if not Input.is_action_pressed("pk_grapple") or Input.is_action_just_pressed("pk_jump"):
 		_release_grapple(Input.is_action_just_pressed("pk_jump"))
 		return true
 	_grapple_time += delta
@@ -206,7 +206,7 @@ func _step_grapple(delta: float, wish: Vector3) -> bool:
 		if outward_speed > 0.0:
 			_player.velocity -= outward * outward_speed
 	_player.set("state", 1)
-	_player.call("_play", "bar_swing")
+	_player.call("_play", "grapple_swing")
 	_update_grapple_rope()
 	return true
 
@@ -223,7 +223,7 @@ func _release_grapple(jump_release: bool) -> void:
 	_player.set("timer", 0.18)
 	if jump_release:
 		_player.velocity.y = maxf(_player.velocity.y, 2.1)
-	_player.call("_play", "swing_release", 0.08)
+	_player.call("_play", "grapple_release", 0.08)
 	_player.call("_register_combo", "GRAPPLE RELEASE")
 
 
@@ -304,50 +304,14 @@ func select_jump_clip(flat: Vector3, wish: Vector3, right: Vector3) -> String:
 
 
 func _load_animations() -> void:
-	var instance: Node = FLOW_SCENE.instantiate()
-	var players: Array[Node] = instance.find_children("*", "AnimationPlayer", true, false)
-	if players.is_empty():
-		push_warning("Flow GLB did not import an AnimationPlayer.")
-		instance.free()
-		return
-
-	var source: AnimationPlayer = players[0] as AnimationPlayer
-	var shared_library: AnimationLibrary = _player.anim.get_animation_library("")
-	var library := AnimationLibrary.new()
-	if shared_library:
-		for existing_name: StringName in shared_library.get_animation_list():
-			var existing: Animation = shared_library.get_animation(existing_name).duplicate(true)
-			library.add_animation(existing_name, existing)
-	_player.anim.stop()
-	if _player.anim.get_animation_library(""):
-		_player.anim.remove_animation_library("")
-	var install_error: Error = _player.anim.add_animation_library("", library)
-	if install_error != OK:
-		push_warning("Could not create a per-player animation library.")
-		instance.free()
-		return
-
-	for source_name: String in source.get_animation_list():
-		var animation: Animation = source.get_animation(source_name).duplicate(true) as Animation
-		var clip_name: String = source_name.trim_suffix("_loop")
-		animation.loop_mode = Animation.LOOP_LINEAR if clip_name in LOOP_CLIPS else Animation.LOOP_NONE
-		if library.has_animation(clip_name):
-			library.remove_animation(clip_name)
-		var error: Error = library.add_animation(clip_name, animation)
-		if error != OK:
-			push_warning("Could not add Flow animation: %s" % clip_name)
-
-	instance.free()
+	# The shared library is already retargeted to KaiArmature.
 	_loaded = (
 		_player.anim.has_animation("sprint")
 		and _player.anim.has_animation("front_handspring")
 		and _player.anim.has_animation("echo_attune")
 	)
-	_player.set("current", "")
-	_player.call("_play", "idle", 0.0)
 	if not _loaded:
-		push_warning("Flow animations were not added to Kai's AnimationPlayer.")
-
+		push_warning("Kai's retargeted Flow clips are incomplete.")
 
 func _try_auto_bar_swing() -> bool:
 	var ray_origin: Vector3 = _player.global_position + Vector3.UP * 1.2
